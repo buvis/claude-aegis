@@ -85,7 +85,7 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] Write the subprocess regression test: a transcript file containing the line `["Read", "<target>"]`, an Edit payload for that same, never-actually-Read code file (no deps) - Acceptance: against current code the test FAILS because the hook exits 1 with an AttributeError traceback; the red run is recorded in the task notes (mandatory fail-first for a bug fix).
+- [ ] Write the subprocess regression test: a transcript file containing the line `["Read", "<target>"]`, an Edit payload for that same, never-actually-Read code file; the target path must not be under `/tmp/`, `/var/folders/` or a `scratchpad/` directory (no deps) - Acceptance: against current code the test FAILS because the hook exits 1 with an AttributeError traceback; the red run is recorded in the task notes (mandatory fail-first for a bug fix).
 
 **Exit Criteria**: Red run recorded; the test asserts exit 0 plus a deny decision on stdout (the file was never genuinely Read, so the gate must still deny).
 
@@ -114,7 +114,7 @@ No dependencies - built first.
 
 ### Critical Scenarios
 
-- **Happy path (regression)**: transcript contains `["Read", "/tmp/t.py"]`; Edit payload targets `/tmp/t.py` → Expected: exit 0, deny JSON on stdout (gate still active), no traceback.
+- **Happy path (regression)**: transcript contains `["Read", "/x/y.py"]`; Edit payload targets `/x/y.py` → Expected: exit 0, deny JSON on stdout (gate still active), no traceback.
 - **Edge case**: the same malformed line followed by a genuine assistant Read tool_use entry for the target → Expected: exit 0, allow (no deny) - the guard skips the line, not the scan.
 - **Edge case**: non-dict variants (JSON list, JSON string) containing the pre-filter tokens → Expected: each skipped, exit 0.
 - **Error case**: `evaluate` raises (simulated via monkeypatch) → Expected: `main()` returns 0, stderr carries the one-line diagnostic, stdout empty (allow).

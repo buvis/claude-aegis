@@ -10,10 +10,10 @@ One denial, one retry: the first line of every deny message is a copy-pasteable 
 
 ## Requirements
 
-- R1: prefer_tools, block_poll_loops, block_devlocal_redirects, block_force_push deny messages restructure to: line 1 = concrete replacement built from the blocked command where feasible (e.g. blocked `grep -r foo src` → `rg -n "foo" src`), then the policy sentence. Where synthesis is not feasible, line 1 is the closest template.
+- R1: prefer_tools, block_poll_loops, block_working_document_redirects, block_force_push deny messages restructure to: line 1 = concrete replacement built from the blocked command where feasible (e.g. blocked `grep -r foo src` → `rg -n "foo" src`), then the policy sentence. Where synthesis is not feasible, line 1 is the closest template.
 - R2: block_suppression_markers: when the marker already exists in the file (agent is moving/reformatting, not adding), say so and allow; when newly added, the deny names the fix-it path (fix the finding, or surface it per rules/coding-style.md warnings policy).
 - R3: gateguard deny text gains one closing line for unattended contexts: "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial" - consistent with the buvis unattended contract.
-- R4: Tests updated alongside each message change (the 227-test suite pins message shapes).
+- R4: Tests updated alongside each message change.
 
 ## Acceptance
 
@@ -26,4 +26,4 @@ One denial, one retry: the first line of every deny message is a copy-pasteable 
 
 ## Notes
 
-Evidence: buvis home dev/local/audit-results/2026-07-19-authoring-efficiency-audit.md (F4 omitted-edges, aegis).
+Evidence: `~/.claude/docs/dev/project-management/audit-results/2026-07-19-authoring-efficiency-audit.md` (F4 omitted-edges, aegis).

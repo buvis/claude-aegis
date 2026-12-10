@@ -15,7 +15,7 @@ Solo developer whose agent regularly writes content derived from external source
 - A Write/Edit/MultiEdit whose new content contains any blocked code point is denied with a message naming each offending code point (U+ hex, Unicode name, line number).
 - Clean content, emoji sequences using ZWJ/variation selectors, and a UTF-8 BOM as the very first character of a Write are all allowed.
 - Malformed payloads (non-string content, non-dict input) allow - the hook never crashes a tool call.
-- `python -m pytest hooks/tests/ -q` green; new hook statement coverage >= 80%.
+- `python -m pytest hooks/tests/ -q` green.
 
 ## Functional Decomposition
 
@@ -74,6 +74,7 @@ claude-aegis/
 - **Exports**:
   - `main()` - entrypoint
   - `find_violations(text: str, bom_exempt: bool) -> list` - pure detection helper (unit-test surface)
+- New symbols: `find_violations`, `hooks/block_invisible_unicode.py`
 
 ### Module: hooks/tests/test_block_invisible_unicode.py
 
@@ -118,7 +119,7 @@ No dependencies - built first.
 - [ ] TDD `main()` for Write/Edit/MultiEdit payloads (depends on: Phase 0) - Acceptance: Write content with a Tag-block char blocks (exit 2) and the message contains `U+E0041` and the line number; MultiEdit scans every `new_string`; clean payloads allow with exit 0.
 - [ ] TDD fail-open guards and message cap (depends on: Phase 0) - Acceptance: non-string/non-dict/non-list field payloads each allow + exit 0; 50 violations produce a 10-line report plus a `... and 40 more` tail.
 
-**Exit Criteria**: Full `hooks/tests/` suite green; new hook coverage >= 80%.
+**Exit Criteria**: Full `hooks/tests/` suite green.
 
 ### Phase 2: Integration
 

@@ -31,7 +31,7 @@ Solo developer (and any future aegis installer) relying on gateguard to force in
 - `eval "rm -rf /"`, `eval 'git reset --hard'`, and `find . -delete` each deny on first hit; `eval "echo hi"`, `find . -name '*.tmp'` allow.
 - With `GATEGUARD_BASH_EXTRA_DESTRUCTIVE='terraform\s+destroy'`, both `terraform destroy` and `bash -c "terraform destroy"` deny; unset/empty/invalid-regex leaves behavior unchanged and an invalid regex logs exactly one `[gateguard]` stderr warning (fail-open).
 - `grep -iE 'rm -rf|git reset --hard'` (the quoted-search false-positive) remains allowed.
-- `python -m pytest hooks/tests/ -q` green; gateguard statement coverage stays >= 80%.
+- `python -m pytest hooks/tests/ -q` green.
 
 ## Functional Decomposition
 
@@ -93,6 +93,7 @@ CHANGELOG.md                            # Maps to: release notes (EDIT)
 - **Maps to capability**: all four.
 - **Responsibility**: the destructive-Bash classifier (`_is_destructive`, `DESTRUCTIVE_BASH`).
 - **Exports**: `main()` (unchanged); `_is_destructive()` gains the checkout/switch token check, the eval branch, and the extra-regex check (private).
+- New symbols: `GATEGUARD_BASH_EXTRA_DESTRUCTIVE`
 
 ### Module: hooks/tests/test_gateguard_fact_force.py
 - **Maps to capability**: all four (test surface).
@@ -136,7 +137,7 @@ No dependencies — built first. **git checkout/switch discard gating**: closes 
 **Tasks**:
 - [ ] Add CHANGELOG `[Unreleased]` entries (depends on: Phase 1) - Acceptance: a `### Fixed` entry for the checkout/switch + eval + find-delete bypasses and a `### Added` entry for the env knob, both prefixed `**aegis**:`; README checked for contradicted claims (edit only if one exists).
 
-**Exit Criteria**: CHANGELOG updated; `python -m pytest hooks/tests/ -q` green with gateguard coverage >= 80%.
+**Exit Criteria**: CHANGELOG updated; `python -m pytest hooks/tests/ -q` green.
 
 ## Test Strategy
 

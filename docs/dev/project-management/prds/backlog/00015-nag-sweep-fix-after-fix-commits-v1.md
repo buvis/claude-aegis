@@ -1,6 +1,6 @@
 # Nag for a Portfolio Sweep After a Fix Commit
 
-Source: `~/.claude/dev/local/discovery/00151-sweep-fixes-across-repos.md`
+Source: `~/.claude/docs/dev/project-management/discovery/00151-sweep-fixes-across-repos.md`
 (Q1/Q2, revised at the 2026-08-28 review). Companion to `agent-skills`
 PRD `00002-add-sweep-fix-skill-v1`, which builds the `/sweep-fix` skill this
 nag names.

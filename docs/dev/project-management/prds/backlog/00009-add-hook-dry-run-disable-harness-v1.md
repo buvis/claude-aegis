@@ -6,7 +6,7 @@
 ## Overview
 
 ### Problem Statement
-The user runs many Python hooks across plugins (aegis: `block-suppression-markers`, `protect_config`, `prefer_tools`, `block_devlocal_redirects`, `validate_commit_msg`; plus global `~/.claude/hooks`). There is no way to (a) see what a hook **would** decide for a given tool call without it actually blocking, or (b) temporarily disable one misbehaving hook without editing `settings.json` and reloading. `/warden:yolo` bypasses warden only. Debugging a hook today means editing it or `settings.json`, triggering it live, and reverting - slow and error-prone for a hook-heavy setup.
+The user runs many Python hooks across plugins (aegis: `block-suppression-markers`, `protect_config`, `prefer_tools`, `block_working_document_redirects`, `validate_commit_msg`; plus global `~/.claude/hooks`). There is no way to (a) see what a hook **would** decide for a given tool call without it actually blocking, or (b) temporarily disable one misbehaving hook without editing `settings.json` and reloading. `/warden:yolo` bypasses warden only. Debugging a hook today means editing it or `settings.json`, triggering it live, and reverting - slow and error-prone for a hook-heavy setup.
 
 ECC solved this with a JS dispatcher; the Python equivalent is a tiny shared module each hook imports, gating the existing exit-2-block convention behind two env vars.
 
@@ -57,7 +57,7 @@ hooks/
 ├── block_suppression_markers.py   # adopt emit()
 ├── protect_config.py              # adopt emit()
 ├── prefer_tools.py                # adopt emit()
-├── block_devlocal_redirects.py    # adopt emit()
+├── block_working_document_redirects.py  # adopt emit()
 ├── validate_commit_msg.py         # adopt emit()
 └── tests/
     └── test_hook_flags.py    # dry-run / disabled / normal
@@ -67,6 +67,7 @@ hooks/
 - **Maps to capability**: Hook execution control.
 - **Responsibility**: Read flags; gate the block decision; format the dry-run preview.
 - **Exports**: `is_dry_run`, `disabled_hooks`, `is_disabled`, `emit`.
+- New symbols: `emit`, `is_dry_run`, `disabled_hooks`, `is_disabled`, `BUVIS_HOOK_DRY_RUN`, `BUVIS_DISABLED_HOOKS`, `hooks/lib/hook_flags.py`
 
 ## Dependency Graph
 

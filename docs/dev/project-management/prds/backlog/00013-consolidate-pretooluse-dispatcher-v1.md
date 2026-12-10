@@ -1,7 +1,11 @@
+---
+catchup: force
+---
+
 # Consolidate aegis PreToolUse hooks into one dispatcher
 
 > Source: 2026-07-14 setup-review walkthrough in the buvis home repo (finding 9).
-> Sibling PRD: home `00071-consolidate-hook-dispatchers-v1` does the same for the
+> Sibling PRD: `~/.claude` repo PRD 00071 (done) does the same for the link-ok:
 > operator's personal hooks. Together: a Bash call drops from 11 interpreter
 > spawns to ~4.
 > Prior art: everything-claude-code did the same for its 10 PostToolUse hooks
@@ -14,7 +18,7 @@
 ### Problem Statement
 
 aegis registers six separate `python3` hooks on `PreToolUse[Bash]`
-(validate_commit_msg, block_devlocal_redirects, prefer_tools, block_poll_loops,
+(validate_commit_msg, block_working_document_redirects, prefer_tools, block_poll_loops,
 block_force_push, gateguard_fact_force) and three on
 `PreToolUse[Edit|Write|MultiEdit]` (protect_config, block_suppression_markers,
 gateguard_fact_force). Claude runs each as its own process, so a single Bash
@@ -58,7 +62,7 @@ multiplies across ~100K tool calls per fortnight.
   routing table is the single source of truth and mirrors today's matchers.
 
 #### Feature: Checks as importable modules
-- **Description**: each of the eight check scripts exposes
+- **Description**: every script registered under PreToolUse exposes
   `run(payload: dict) -> tuple[int, str, str]` (exit code, stdout, stderr) while
   keeping its standalone `__main__`.
 - **Inputs**: parsed payload dict.
@@ -100,14 +104,15 @@ claude-aegis/
 │   ├── hooks.json                  # Maps to: hooks.json rewiring
 │   ├── _common.py                  # unchanged (read_input/allow/block)
 │   ├── validate_commit_msg.py      # Maps to: Checks as importable modules (gains run())
-│   ├── block_devlocal_redirects.py # Maps to: Checks as importable modules
+│   ├── block_working_document_redirects.py # Maps to: Checks as importable modules
 │   ├── prefer_tools.py             # Maps to: Checks as importable modules
 │   ├── block_poll_loops.py         # Maps to: Checks as importable modules
 │   ├── block_force_push.py         # Maps to: Checks as importable modules
 │   ├── gateguard_fact_force.py     # Maps to: Checks as importable modules
 │   ├── protect_config.py           # Maps to: Checks as importable modules
 │   ├── block_suppression_markers.py# Maps to: Checks as importable modules
-│   └── tests/test_dispatch.py      # Maps to: dispatcher + parity tests
+│   ├── tests/test_dispatch.py      # Maps to: dispatcher + parity tests
+│   └── tests/test_hooks_json.py    # Maps to: hooks.json rewiring (added by PRD 00005; completeness rule moves onto dispatch.ROUTES)
 └── CHANGELOG.md                    # Changed: one hook process per gated call
 ```
 
@@ -115,6 +120,7 @@ claude-aegis/
 - **Maps to capability**: Single-process dispatch
 - **Responsibility**: route, run, aggregate, isolate
 - **Exports**: `main()`, `ROUTES` (matcher regex -> ordered check list)
+- New symbols: `ROUTES`, `dispatch.ROUTES`
 
 ### Module: checks
 - **Maps to capability**: Single-process dispatch
@@ -152,30 +158,35 @@ No dependencies - built first.
 **Exit Criteria**: dispatcher suite green; fallback proven.
 
 ### Phase 1: Core
-**Goal**: All eight checks callable in-process, provably identical.
+**Goal**: Every script registered under PreToolUse callable in-process, provably identical.
 
 **Tasks**:
-- [ ] Add `run(payload)` to the eight checks, keeping standalone `__main__`
+- [ ] Add `run(payload)` to every script registered under PreToolUse, keeping standalone `__main__`
   (depends on: Phase 0) - Acceptance: per check, a parity test feeds the same
   recorded payloads to the subprocess path and to `run()`; exit code, stdout,
   and stderr identical. Existing per-check suites stay green with zero skips
   (report skip counts).
 
-**Exit Criteria**: parity proven for all eight; full suite green.
+**Exit Criteria**: parity proven for every script registered under PreToolUse; full suite green.
 
 ### Phase 2: Integration
-**Goal**: One process per gated call, released.
+**Goal**: One process per gated call.
 
 **Tasks**:
 - [ ] Rewire `hooks/hooks.json` (depends on: Phase 1) - Acceptance:
   `jq '[.hooks.PreToolUse[].hooks[]] | length'` returns 2 (one per matcher);
   a live pipe-test of a destructive Bash payload still denies with the gateguard
   fact list, and a `head`-piped payload still denies with the prefer_tools message.
-- [ ] Release minor via `dev/bin/release minor` with a CHANGELOG entry under
-  Changed (depends on: rewiring) - Acceptance: release published; CHANGELOG names
-  the spawn reduction (6 -> 1 per Bash call) and the isolation guarantee.
+- [ ] Move the completeness rule of `hooks/tests/test_hooks_json.py` (added by
+  PRD 00005) onto `dispatch.ROUTES` (depends on: rewiring) - Acceptance: the test
+  asserts every hook script in `hooks/` appears in `dispatch.ROUTES` and passes
+  with only `dispatch.py` registered in `hooks/hooks.json`.
+- [ ] Add CHANGELOG `[Unreleased]` `### Changed` entry (depends on: rewiring) -
+  Acceptance: entry names the spawn reduction (6 -> 1 per Bash call) and the
+  isolation guarantee.
 
-**Exit Criteria**: Success Metrics all verifiably true.
+**Exit Criteria**: full suite green; the `hooks/hooks.json` assertion of the
+rewiring task holds. The release stays with the operator after the batch.
 
 ## Test Strategy
 

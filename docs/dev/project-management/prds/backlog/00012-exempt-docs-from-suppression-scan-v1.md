@@ -4,7 +4,7 @@
 
 ### Problem Statement
 
-`block_suppression_markers.py` scans every Edit/Write/MultiEdit regardless of target file type: `count_markers` (:33-41) applies SUPPRESSION_PATTERNS to any text, and `main` (:55-93) never inspects the file's extension (it reads `file_path` only to diff old Write content). Prose that merely names a marker therefore blocks: a doc line quoting Python's hash-prefixed noqa comment or JS's double-slash eslint-disable comment counts as an "added suppression". This is a pure false positive - no linter runs on `.md`/`.rst`/`.txt`, so a marker string in prose suppresses nothing. Live proof (assessment A2, 2026-07-08): writing the evolution assessment itself was blocked because one table row named the markers, and aegis's own `rules/coding-style.md` - the policy document for this very hook - names them too, so editing it is blocked. Gateguard already answers the "is this a working doc" question with `_WORKING_DOC_EXTENSIONS` (gateguard_fact_force.py:133: `.md`/`.markdown`/`.txt`/`.rst`); this hook should reuse that answer, not grow a second one. Severity MED for annoyance frequency, LOW risk.
+`block_suppression_markers.py` scans every Edit/Write/MultiEdit regardless of target file type: `count_markers` (:33-41) applies SUPPRESSION_PATTERNS to any text, and `main` (:55-93) never inspects the file's extension (it reads `file_path` only to diff old Write content). Prose that merely names a marker therefore blocks: a doc line quoting Python's hash-prefixed noqa comment or JS's double-slash eslint-disable comment counts as an "added suppression". This is a pure false positive - no linter runs on `.md`/`.rst`/`.txt`, so a marker string in prose suppresses nothing. Live proof (assessment A2, 2026-07-08): writing the evolution assessment itself was blocked because one table row named the markers, and aegis's own `rules/coding-style.md` - the policy document for this very hook - names them too, so editing it is blocked. Gateguard already answers the "is this a working doc" question with `_WORKING_DOC_EXTENSIONS` (hooks/gateguard_fact_force.py:141: `.md`/`.markdown`/`.txt`/`.rst`); this hook should reuse that answer, not grow a second one. Severity MED for annoyance frequency, LOW risk.
 
 Alternative considered and rejected: anchoring the patterns to line starts. Real suppressions sit mid-line as trailing comments, so anchoring would miss genuine additions in code while still blocking docs whose fenced examples start a line with a marker.
 
@@ -26,9 +26,9 @@ Solo developer writing assessments, PRDs, and rules files that discuss linting p
 #### Feature: Hoist the tuple into _common
 
 - **Description**: One definition of "working-doc extension" for the whole plugin.
-- **Inputs**: The existing tuple at gateguard_fact_force.py:133.
+- **Inputs**: The existing tuple at hooks/gateguard_fact_force.py:141.
 - **Outputs**: `WORKING_DOC_EXTENSIONS = (".md", ".markdown", ".txt", ".rst")` exported from `hooks/_common.py`.
-- **Behavior**: gateguard imports it aliased to the current private name so its call site (:333) stays unchanged. Pure move - zero behavior change in gateguard, locked by its existing tests.
+- **Behavior**: gateguard imports it aliased to the current private name so its call site (:341) stays unchanged. Pure move - zero behavior change in gateguard, locked by its existing tests.
 
 ### Capability: Doc exemption in the suppression hook
 
@@ -60,6 +60,7 @@ claude-aegis/
 - **Maps to capability**: Shared working-doc extension constant
 - **Responsibility**: Unchanged (shared hook helpers); gains one documented constant.
 - **Exports**: existing `read_input`/`block`/`allow` plus `WORKING_DOC_EXTENSIONS`.
+- New symbols: `WORKING_DOC_EXTENSIONS`
 
 ### Module: hooks/block_suppression_markers.py
 
@@ -101,7 +102,7 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] Write the regression test - an Edit payload targeting `notes.md` whose new_string names markers (build fixture strings with the existing `marker()` helper, test_block_suppression_markers.py:22) - and watch it fail red against current code (depends on: Phase 0) - Acceptance: red run recorded (currently exit 2).
+- [ ] Write the regression test - an Edit payload targeting `notes.md` whose new_string names markers (build fixture strings with the existing `marker()` helper, hooks/tests/test_block_suppression_markers.py:21) - and watch it fail red against current code (depends on: Phase 0) - Acceptance: red run recorded (currently exit 2).
 - [ ] Add the extension gate in `main()` (depends on: previous) - Acceptance: regression test green; matrix green: identical content to `app.py` blocks; `NOTES.TXT` (uppercase) allows; MultiEdit on `README.markdown` allows; Write without `file_path` but with marker-bearing content still blocks.
 
 **Exit Criteria**: Full suite green.
@@ -131,4 +132,4 @@ No dependencies - built first.
 
 - **Markers inside doc code fences are never flagged**: accepted - linters do not run on prose, so nothing is suppressed. Noted in the README row.
 - **gateguard file collision**: 00004/00007, 00010, and 00011 also edit gateguard_fact_force.py; this PRD's gateguard change is one import line. Mitigation: mechanical rebase whichever lands first.
-- **Writing the tests trips this very hook**: fixture strings containing literal markers would block the implementing session's own Write into the test file. Mitigation: the existing `marker()` helper (test_block_suppression_markers.py:22) builds markers by concatenation; all new fixtures must use it.
+- **Writing the tests trips this very hook**: fixture strings containing literal markers would block the implementing session's own Write into the test file. Mitigation: the existing `marker()` helper (hooks/tests/test_block_suppression_markers.py:21) builds markers by concatenation; all new fixtures must use it.

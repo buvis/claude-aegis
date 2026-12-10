@@ -15,7 +15,7 @@ Solo developer whose agent sessions burn a deny + apology + retry turn on every 
 ### Success Metrics
 
 - `cargo test | tail -20` and `some-cmd | head -5` are allowed; `tail -100 file.log` and `head file` are still denied.
-- `ps aux | grep foo` is still denied, with a message naming `rg` as the stream replacement and the Grep tool for files.
+- `ps aux | grep foo` is still denied, with a message naming `rg <pattern> <path>` for files and `cmd | rg <pattern>` for streams.
 - GitHub issue #1 is closed referencing the fix.
 - Existing suite stays green; both directions of the new rule are locked by tests.
 
@@ -36,7 +36,7 @@ A denied binary that consumes the upstream pipe with no file operand has no dedi
 
 - **Description**: Keep denying `grep` in pipe positions but point at `rg`, which reads stdin.
 - **Inputs**: A `|`-introduced segment whose first meaningful token is `grep`.
-- **Outputs**: Deny with a message distinguishing the two replacements: Grep tool for file searches, `rg` for filtering a stream.
+- **Outputs**: Deny with a message distinguishing the two replacements: `rg <pattern> <path>` for files, `cmd | rg <pattern>` for streams.
 - **Behavior**: Message-only change; verdict unchanged. Coordinate wording with PRD 00003's "Followable Suggestions" feature (same file, same templates) — if 00003 has landed, extend its wording; if not, write the stream wording so 00003 can extend it.
 
 ### Capability: Documented policy
@@ -120,7 +120,7 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] Update the grep deny message for pipe positions (Grep tool for files, `rg` for streams); coordinate with PRD 00003 wording if landed (depends on: Phase 0) - Acceptance: message test asserts both replacements are named.
+- [ ] Update the grep deny message for pipe positions (`rg <pattern> <path>` for files, `cmd | rg <pattern>` for streams); coordinate with PRD 00003 wording if landed (depends on: Phase 0) - Acceptance: message names `rg` for both cases and does not name the Grep tool.
 - [ ] Update `rules/tools.md` with the stream exception and rationale (depends on: Phase 0) - Acceptance: rule text matches hook behavior; deny messages still cite a truthful path.
 
 **Exit Criteria**: No message or rule text contradicts the implemented verdicts.
