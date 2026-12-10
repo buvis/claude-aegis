@@ -22,10 +22,11 @@ through the Bash tool.
 
 ### Success Metrics
 
-- A `fix:` commit made through the Bash tool prints exactly one nag line naming
-  the short sha and the sweep command.
-- A `feat:` commit prints nothing.
-- The nag never blocks: it is a `PostToolUse` handler, whose exit 2 cannot gate.
+- For a `fix:` commit made through the Bash tool, the handler writes one JSON
+  object to stdout, `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "<nag line>"}}`,
+  and exits 0. The nag line is one line naming the short sha and the sweep command.
+- A `feat:` commit writes nothing to stdout or stderr, and exits 0.
+- The nag never blocks: it is a `PostToolUse` handler that exits 0 on every path.
 
 ## Functional Decomposition
 
@@ -35,12 +36,14 @@ through the Bash tool.
 
 - **Description**: Decide whether the Bash call that just ran created a commit
   whose conventional type is `fix`.
-- **Inputs**: The `PostToolUse` payload for a `Bash` call - the command string and
-  its result.
+- **Inputs**: Two fields of the `PostToolUse` payload for a `Bash` call:
+  `tool_input.command` (the command string) and `tool_response.stdout` (its
+  output).
 - **Outputs**: Either nothing, or the short sha of the new commit.
 - **Behavior**: Fires only for a `git commit` that succeeded. The conventional
-  type is read from the committed message, not from the command line, so
-  `-F`, `-m` and editor commits behave the same. `fix`, `fix(scope)` and the
+  type is read from the committed message, not from the command line: git's
+  summary line in `tool_response.stdout` (`[<branch> <short sha>] <subject>`)
+  carries the sha and the subject, so `-F`, `-m` and editor commits behave the same. `fix`, `fix(scope)` and the
   breaking `fix!:` / `fix(scope)!:` all count; every other type
   (`feat`, `chore`, `refactor`, ...) counts as no.
 
@@ -50,10 +53,13 @@ through the Bash tool.
 
 - **Description**: Tell the model a sweep is available for this sha.
 - **Inputs**: The short sha.
-- **Outputs**: One line on stderr naming the short sha and `/sweep-fix {sha}`.
+- **Outputs**: One JSON object on stdout,
+  `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "<nag line>"}}`,
+  where the nag line names the short sha and `/sweep-fix {sha}`; exit 0.
 - **Behavior**: One line, once, per qualifying commit. Never more than one line,
-  never a block, never a question. `PostToolUse` exit 2 cannot block, so the
-  handler informs and exits 0 on every path, including its own errors.
+  never a block, never a question. On exit 0, stderr never reaches the model,
+  so the line rides `additionalContext`. The handler exits 0 on every path,
+  including its own errors (then with no output).
 
 ## Structural Decomposition
 
@@ -71,10 +77,12 @@ hooks/
 
 - **Maps to capability**: Fix-commit detection, Reminder output
 - **Responsibility**: Read the `PostToolUse` payload, decide whether a `fix`
-  commit just landed, print at most one reminder line.
+  commit just landed, write at most one `additionalContext` nag line.
 - **Exports**:
-  - `is_fix_commit(command, output)` - short sha or `None`
+  - `is_fix_commit(command, output)` - short sha or `None`; `command` is
+    `tool_input.command`, `output` is `tool_response.stdout`
   - `main()` - hook entry point, always exit 0
+- New symbols: `is_fix_commit`, `tool_response.stdout`, `additionalContext`
 
 ### Module: hooks.json
 
@@ -83,6 +91,7 @@ hooks/
   `PreToolUse` only (`Edit|Write|MultiEdit`, `Bash`, `Monitor`); this adds the
   plugin's first `PostToolUse` block, matcher `Bash`.
 - **Exports**: The `PostToolUse` / `Bash` registration entry, timeout 5.
+- New symbols: `PostToolUse`
 
 ## Dependency Graph
 
@@ -99,9 +108,8 @@ No dependencies - built first.
 
 ### Integration Layer (Phase 2)
 
-- **release and install**: Depends on [hooks.json, nag_sweep_fix.py]. A plugin
-  PRD is not done until the plugin is released and `/plugin update` has run;
-  the handler is inert in the installed cache until then.
+- No integration modules. Release and install are post-batch operator steps
+  (see "Post-batch operator steps").
 
 ## Implementation Phases
 
@@ -113,12 +121,16 @@ No dependencies - built first.
 
 - [ ] Add `hooks/nag_sweep_fix.py` with `is_fix_commit()` and a `main()` that
   always exits 0 (no deps)
-  - Acceptance: `is_fix_commit` returns a sha for `fix:`, `fix(scope):`, `fix!:`
+  - Acceptance: given `tool_input.command` and `tool_response.stdout`,
+    `is_fix_commit` returns a sha for `fix:`, `fix(scope):`, `fix!:`
     and `fix(scope)!:`, and `None` for `feat:`, `chore:`, a failed commit, and a
     `git commit` that created nothing.
 - [ ] Add `hooks/tests/test_nag_sweep_fix.py` (no deps)
-  - Acceptance: a `fix:` payload produces exactly one stderr line containing the
-    short sha and `/sweep-fix`; a `feat:` payload produces no output; both exit 0.
+  - Acceptance: a `fix:` payload (`tool_input.command` plus `tool_response.stdout`)
+    makes the handler write exactly one JSON object to stdout,
+    `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "<nag line>"}}`,
+    whose `additionalContext` is one line containing the short sha and `/sweep-fix`,
+    and nothing to stderr; a `feat:` payload produces no output; both exit 0.
 
 **Exit Criteria**: `uv run --with pytest pytest hooks/tests/test_nag_sweep_fix.py`
 passes with zero failures.
@@ -144,32 +156,20 @@ passes with zero failures.
 
 **Exit Criteria**: The manifest parses and the full aegis hook suite passes.
 
-### Phase 2: Integration
-
-**Goal**: The nag is live on this machine, not merely committed.
-
-**Tasks**:
-
-- [ ] Release aegis and install it (depends on: Phase 1)
-  - Acceptance: `nag_sweep_fix.py` is present in the installed cache under
-    `~/.claude/plugins/cache/buvis-plugins/aegis/<version>/hooks/`, and that
-    version's `hooks.json` carries the `PostToolUse` registration - verified in
-    the shipped cache, not from the version string.
-
-**Exit Criteria**: A real `fix:` commit made through the Bash tool prints the nag
-line once.
-
 ## Test Strategy
 
 ### Critical Scenarios
 
-- **Happy path**: `git commit -m "fix(warden): stop swallowing errors"` →
-  exactly one stderr line naming the short sha and `/sweep-fix {sha}`.
+- **Happy path**: `git commit -m "fix(warden): stop swallowing errors"` with
+  git's summary line for that subject in `tool_response.stdout` → exactly one
+  stdout JSON object whose `additionalContext` names the short sha and
+  `/sweep-fix {sha}`; nothing on stderr; exit 0.
 - **Happy path**: `git commit -m "fix!: drop the legacy flag"` → nagged
   (breaking fixes still count).
 - **Edge case**: `git commit -m "feat: add the thing"` → no output at all.
 - **Edge case**: a commit whose message came from `-F` or an editor → the type is
-  still read from the committed message, so the nag behaves identically.
+  still read from the committed message (the subject in `tool_response.stdout`),
+  so the nag behaves identically.
 - **Error case**: the commit failed (nothing created) → no output, exit 0.
 - **Error case**: the handler itself raises → exit 0 with no output; it can never
   interfere with a commit.
@@ -183,8 +183,21 @@ line once.
   git hook (silently overrides any repo's own hooks) and per-repo hooks (26
   installs, lost on clone).
 - **Release gate**: the handler does nothing until aegis is released and
-  installed. Phase 2 exists precisely so the PRD is not called done on an inert
-  file, the failure recorded in `feedback_plugin_prd_not_done_until_released`.
+  installed. Release and install are operator work, so they are post-batch
+  operator steps (below), not a phase of this PRD; until the operator runs them
+  the handler is an inert file, the failure recorded in
+  `feedback_plugin_prd_not_done_until_released`.
 - **Wrong-shape detection**: reading the conventional type off the command line
   instead of the committed message would miss `-F` and editor commits; the tests
   pin the message-side read.
+
+## Post-batch operator steps
+
+These steps need a release, an interactive command and a live session, so they
+run after the batch, outside the loop. They are not tasks of this PRD.
+
+1. Release aegis.
+2. Run `/plugin update aegis@buvis-plugins`. Start a new session.
+3. Make one live `fix:` commit through the Bash tool. Expect one nag line in the
+   model context that names the short sha and `/sweep-fix {sha}`. This also
+   confirms the `tool_response.stdout` field name against the live harness.

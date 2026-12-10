@@ -1,3 +1,7 @@
+---
+catchup: force
+---
+
 # Extract shared shell parser
 
 ## Overview
@@ -47,8 +51,8 @@ Solo developer maintaining eight hooks; any future hook author who needs shell p
 
 - **Description**: Split a command into per-command segments; one separator set for everyone.
 - **Inputs**: A raw command string (string level) or a token list (token level).
-- **Outputs**: `SEPARATORS` constant (`&&`, `||`, `;`, `|`, `&`); `split_segments(command) -> list[str]` (strips quotes, then splits on separators plus `$(`/backtick subshell openers); `split_token_segments(tokens) -> list[list[str]]`.
-- **Behavior**: String level serves the regex-based hooks (prefer_tools); token level serves the shlex-based hooks (block_force_push). Both derive from the same SEPARATORS constant so the sets cannot drift again.
+- **Outputs**: `SEPARATORS` constant (`&&`, `||`, `;`, `|`, `&`); `split_segments(command) -> list[tuple[str, str]]` (strips quotes, then splits on separators plus `$(`/backtick subshell openers; each item is a (separator, segment) pair, where separator is the operator that introduced the segment and `""` for the first segment); `split_token_segments(tokens) -> list[list[str]]`.
+- **Behavior**: String level serves the regex-based hooks (prefer_tools); token level serves the shlex-based hooks (block_force_push). Both derive from the same SEPARATORS constant so the sets cannot drift again. The separator in each pair lets prefer_tools keep the stream rule of PRD 00006 (only a `|`-introduced segment reads a stream).
 
 #### Feature: First-binary resolution
 
@@ -63,8 +67,8 @@ Solo developer maintaining eight hooks; any future hook author who needs shell p
 
 - **Description**: Replace the hook's private parsing with the shared module; close all three A6 holes.
 - **Inputs**: Bash `tool_input.command`.
-- **Outputs**: Same deny/allow decisions plus the three newly-denied A6 cases; DENY table and messages unchanged.
-- **Behavior**: QUOTED_RE, SEGMENT_RE, SUBSHELL_OPEN_RE, WRAPPERS, and `first_meaningful_token` are deleted in favor of `split_segments` + `first_binary`.
+- **Outputs**: Same deny/allow decisions plus the three newly-denied A6 cases; DENY table and messages unchanged; 00006's stream rule unchanged (a `|`-introduced `head`/`tail` with no file operand is allowed).
+- **Behavior**: PRD 00006 runs first and introduces the (separator, segment) pairs in prefer_tools, as a private segment iterator, and keeps `first_meaningful_token`. This migration deletes QUOTED_RE, SEGMENT_RE, SUBSHELL_OPEN_RE, WRAPPERS, `first_meaningful_token` and 00006's private iterator in favor of `split_segments` + `first_binary`. The stream rule stays in prefer_tools and reads the separator from each `split_segments` pair.
 
 #### Feature: block_force_push migration
 
@@ -116,12 +120,12 @@ claude-aegis/
 ### Module: hooks/tests/test_shell_parse.py
 
 - **Maps to capability**: Canonical shell parsing module (test surface)
-- **Responsibility**: Lock the separator set (parametrized: every separator yields a new segment; quoted separators do not; subshell openers do), wrapper peeling including operand wrappers, basenaming, and tokenize's None-on-ValueError contract.
+- **Responsibility**: Lock the separator set (parametrized: every separator yields a new segment and is returned as that segment's separator; quoted separators do not; subshell openers do), wrapper peeling including operand wrappers, basenaming, and tokenize's None-on-ValueError contract.
 - **Exports**: pytest test functions; no public API.
 
 ## Dependency Graph
 
-External sequencing: land after 00005 (CI) so all four migrations run on the ubuntu/macos x 3.10/3.13 matrix, and after the 00004+00007 gateguard merge to avoid rebasing overlapping edits to gateguard_fact_force.py.
+External sequencing: land after 00005 (CI) so all four migrations run on the ubuntu/macos x 3.10/3.13 matrix, and after the 00004+00007 gateguard merge to avoid rebasing overlapping edits to gateguard_fact_force.py. 00006 runs before this PRD: it introduces the (separator, segment) pairs and the stream rule in prefer_tools, and this PRD moves the pairs into `split_segments`.
 
 ### Foundation Layer (Phase 0)
 
@@ -145,7 +149,7 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] TDD `hooks/shell_parse.py` (no deps) - Acceptance: parametrized tests cover every SEPARATORS member, `$(`/backtick openers, quoted-separator immunity, `first_binary` on `/bin/cat file`, `timeout 5 grep pat`, `nice -n 10 find .`, `LC_ALL=C grep x`, and `tokenize` returning None on an unterminated quote; suite green.
+- [ ] TDD `hooks/shell_parse.py` (no deps) - Acceptance: parametrized tests cover every SEPARATORS member, `split_segments` returning (separator, segment) pairs with `""` as the first separator, `$(`/backtick openers, quoted-separator immunity, `first_binary` on `/bin/cat file`, `timeout 5 grep pat`, `nice -n 10 find .`, `LC_ALL=C grep x`, and `tokenize` returning None on an unterminated quote; suite green.
 
 **Exit Criteria**: `python -m pytest hooks/tests/test_shell_parse.py -q` green; existing suite untouched and green.
 
@@ -156,7 +160,7 @@ No dependencies - built first.
 **Tasks**:
 
 - [ ] Write A6 regression tests in test_prefer_tools.py (`/bin/cat f`, `sleep 1 & cat f`, `timeout 5 grep p`) and watch all three fail red (depends on: Phase 0) - Acceptance: three red runs recorded against current code.
-- [ ] Migrate prefer_tools.py onto `split_segments` + `first_binary` (depends on: previous) - Acceptance: A6 tests green; every existing prefer_tools test green.
+- [ ] Migrate prefer_tools.py onto `split_segments` + `first_binary`, keeping 00006's stream rule on the pairs. Premise: 00006 is done, so `hooks/prefer_tools.py` holds its (separator, segment) iterator and stream rule; re-check at execution; if they are absent, skip this task and report (depends on: previous) - Acceptance: A6 tests green; every existing prefer_tools test green, including 00006's stream-rule tests.
 - [ ] Write the A7 regression test in test_block_working_document_redirects.py (`git commit -m "block > docs/dev/tmp/"` allowed), watch it fail red, then migrate the hook to quoted-span filtering (depends on: Phase 0) - Acceptance: A7 test green; `echo x > "docs/dev/tmp/y.md"` and the tee cases still blocked (existing tests green).
 - [ ] Migrate block_force_push.py and gateguard's Bash path onto `tokenize`/`split_token_segments`/`strip_quoted` (depends on: Phase 0) - Acceptance: zero test edits needed; full suite green (behavior-preserving refactor locked by existing tests).
 

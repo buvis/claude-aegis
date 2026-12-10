@@ -1,27 +1,29 @@
 # Backlog review - claude-aegis - 2026-12-10
 
-Verdict: NO-GO (10 Blocking open; 17 of 27 applied 2026-12-10, see "Decisions applied")
+Verdict: GO (0 Blocking open; 27 of 27 applied 2026-12-10: 17 in the apply pass, 10 in the decision walk, see "Decisions applied")
 
 Mode: report-only (steps 1-7). No PRD was edited, moved or renamed. Repo state at review: `master`, 1 commit ahead of `origin/master`, HEAD `201c351`, installed aegis `0.4.1`.
 
-Minimal path to GO: apply the in-place fixes below to 00004, 00008, 00010, 00012 (mechanical, no author input), decide the author questions for 00001, 00005, 00006, 00009, 00011, 00013, 00015, and hold or cut down 00003.
+Minimal path to GO (done 2026-12-10): apply the in-place fixes below to 00004, 00008, 00010, 00012 (mechanical, no author input), decide the author questions for 00001, 00005, 00006, 00009, 00011, 00013, 00015, and hold or cut down 00003 (cut to Loop Exemption).
 
 ## Map
 
 | # | PRD | template | lines | subsystems | depends on | verdict |
 |---|-----|----------|-------|------------|------------|---------|
-| 00001 | lead-deny-messages-with-recovery | none (ad hoc: Problem/Goal/Requirements/Acceptance) | 29 | prefer_tools, block_poll_loops, redirect hook, block_force_push, block_suppression_markers, gateguard messages | none stated; overlaps 00003, 00006, 00012 | FIX |
-| 00003 | exempt-autopilot-loop-from-style-hooks | standard | 114 | prefer_tools, gateguard exemptions | none stated | HOLD |
-| 00004 | close-gateguard-bash-bypasses | standard (frontmatter `rework_cap: 4`) | 157 | gateguard `_is_destructive`, `DESTRUCTIVE_BASH` | none | FIX |
-| 00005 | add-ci-test-workflow | standard | 138 | `.github/workflows`, `hooks/tests/test_hooks_json.py`, README | none | FIX |
-| 00006 | fix-prefer-tools-stream-false-positives | standard | 155 | prefer_tools, `rules/tools.md`, GitHub issue #1, `~/.claude/rules/tools.md` | 00003 (wording) | FIX |
-| 00008 | block-invisible-unicode | standard | 148 | new hook, hooks.json, README | none | FIX |
-| 00009 | add-hook-dry-run-disable-harness | standard (+ `### Non-Goals`) | 122 | new `hooks/lib/hook_flags.py`, five hooks, README | none | FIX |
-| 00010 | guard-gateguard-transcript-parse | standard | 125 | gateguard `transcript_has_read_of`, `main` | none (mentions 00005) | FIX |
-| 00011 | extract-shared-shell-parser | standard | 191 | new `hooks/shell_parse.py`, prefer_tools, block_force_push, redirect hook, gateguard | 00004, 00005 (stated); 00006 (inferred, unstated) | FIX |
-| 00012 | exempt-docs-from-suppression-scan | standard | 134 | `_common`, gateguard import, block_suppression_markers, README | none | FIX |
-| 00013 | consolidate-pretooluse-dispatcher | standard (+ `### Non-Goals`) | 198 | new `hooks/dispatch.py`, all eight hooks, hooks.json, release | 00009, 00011 (stated); 00005, 00008, 00015 (inferred) | FIX |
-| 00015 | nag-sweep-fix-after-fix-commits | standard (RPG-style nested Acceptance) | 190 | new PostToolUse hook, hooks.json, release + install | agent-skills PRD 00002 (done, `/sweep-fix` exists) | FIX |
+| 00001 | lead-deny-messages-with-recovery | none (ad hoc: Problem/Goal/Requirements/Acceptance) | 29 | prefer_tools, block_poll_loops, redirect hook, block_force_push, block_suppression_markers, gateguard messages | none stated; overlaps 00003, 00006, 00012 | READY |
+| 00003 | exempt-autopilot-loop-from-style-hooks | standard | 114 | prefer_tools, gateguard exemptions | none stated | READY |
+| 00004 | close-gateguard-bash-bypasses | standard (frontmatter `rework_cap: 4`) | 157 | gateguard `_is_destructive`, `DESTRUCTIVE_BASH` | none | READY |
+| 00005 | add-ci-test-workflow | standard | 138 | `.github/workflows`, `hooks/tests/test_hooks_json.py`, README | none | READY |
+| 00006 | fix-prefer-tools-stream-false-positives | standard | 155 | prefer_tools, `rules/tools.md`, GitHub issue #1, `~/.claude/rules/tools.md` | 00003 (wording) | READY |
+| 00008 | block-invisible-unicode | standard | 148 | new hook, hooks.json, README | none | READY |
+| 00009 | add-hook-dry-run-disable-harness | standard (+ `### Non-Goals`) | 122 | new `hooks/lib/hook_flags.py`, five hooks, README | none | READY |
+| 00010 | guard-gateguard-transcript-parse | standard | 125 | gateguard `transcript_has_read_of`, `main` | none (mentions 00005) | READY |
+| 00011 | extract-shared-shell-parser | standard | 191 | new `hooks/shell_parse.py`, prefer_tools, block_force_push, redirect hook, gateguard | 00004, 00005 (stated); 00006 (inferred, unstated) | READY |
+| 00012 | exempt-docs-from-suppression-scan | standard | 134 | `_common`, gateguard import, block_suppression_markers, README | none | READY |
+| 00013 | consolidate-pretooluse-dispatcher | standard (+ `### Non-Goals`) | 198 | new `hooks/dispatch.py`, all eight hooks, hooks.json, release | 00009, 00011 (stated); 00005, 00008, 00015 (inferred) | READY |
+| 00015 | nag-sweep-fix-after-fix-commits | standard (RPG-style nested Acceptance) | 190 | new PostToolUse hook, hooks.json, release + install | agent-skills PRD 00002 (done, `/sweep-fix` exists) | READY |
+
+Verdicts updated 2026-12-10 after the decision walk. The other columns show the state at review time. Since the walk: 00001 is on `standard` (278 lines); 00003 covers prefer_tools only (107 lines); 00011 states its dependency on 00006; 00006 no longer touches GitHub or `~/.claude/rules/tools.md`; 00015 no longer releases or installs.
 
 Inventory: `backlog/` holds 12 PRD files, all `NNNNN-{slug}-v{n}.md`; no stray file. `wip/` is empty. `done/` holds 00002 and 00014. `hold/` and `discovery/` do not exist. Sequence numbers are unique across all directories (gap at 00007 is the merge recorded in 00004).
 
@@ -92,10 +94,15 @@ Inventory: `backlog/` holds 12 PRD files, all `NNNNN-{slug}-v{n}.md`; no stray f
 ## Gaps
 
 - No PRD refreshes the project capsule or the README rows that still say "surfaces the Grep/Glob/Read alternative" and "points to the `TaskOutput` tool".
-- No owner for the post-batch release. 00003, 00013 and 00015 each ask the loop to release; the capsule makes that operator work. One hand-off step should cover the whole batch.
+- No owner for the post-batch release. 00003, 00013 and 00015 each ask the loop to release; the capsule makes that operator work. One hand-off step should cover the whole batch. (Since 2026-12-10 no PRD asks the loop to release; the batch release is still the operator's.)
 - Test runner split: `dev/bin/release-checks` runs `unittest`, most PRDs name pytest, and coverage thresholds have no tool. 00005 is the place to settle it (add a dev dependency file or keep unittest).
 - 00009 leaves three hooks on the old exit path (half-migration); nothing finishes it.
-- Closing GitHub issue #1 and aligning `~/.claude/rules/tools.md` after 00006 have no home once the tasks leave the PRD.
+- Closing GitHub issue #1 and aligning `~/.claude/rules/tools.md` after 00006 have no home once the tasks leave the PRD. (Home since 2026-12-10: 00006 "Post-batch operator steps".)
+- Post-batch operator steps from the decision walk (2026-12-10). Each sits in a closing "Post-batch operator steps" note of its PRD, not in a task line:
+  - 00005: push `master` with `.github/workflows/test.yml` (the token needs the `workflow` scope); confirm the first `test` run is green in all four matrix cells; read the `hooks/` coverage in the job log; decide `--cov-fail-under=80` (add it at 80% or more, else record the number and per-file gaps in a PRD or an issue); check that the README badge shows the status.
+  - 00006: close GitHub issue #1 with a link to the fix commit; align `~/.claude/rules/tools.md` with the stream rule (stream trims allowed, file reads denied, `rg` on streams) and commit it in the `~/.buvis` bare repo.
+  - 00015: release aegis; run `/plugin update aegis@buvis-plugins` and start a new session; make one live `fix:` commit through the Bash tool and see the nag line (this also confirms the `tool_response.stdout` field name).
+- Once 00003 lands, a test that runs prefer_tools with an inherited env sees an allow instead of a deny inside an autopilot loop, because the loop exports `_AUTOPILOT_LOOP` to the test run. 00003 (existing and new tests) and 00001 (fixture test) now strip or set the variable; future prefer_tools tests must do the same. No PRD owns that rule beyond these two.
 - Strategic: nothing beyond these. `/assess-evolution` is the tool if a roadmap check is wanted.
 
 ## End state after this batch
@@ -154,3 +161,24 @@ Rejected: none. Deferred: none. Skipped: none (no fix targeted 00003).
 Checks after the edits: `check_links.py` reports no finding under `prds/backlog/` (one finding remains in this report, line 58, which quotes the old 00015 path). `ground_prd.py`: every row named in an applied finding is gone except the three 00011 line-7 rows above. The rows the review judged tool noise remain.
 
 Open Blocking (10, all need the author): 00001 A/B; 00003 D/H; 00003 B; 00005 B; 00006 B; 00009 B/C; 00011 E; 00013 B/C; 00015 B (channel); 00015 B (release phase).
+
+### Decision walk 2026-12-10
+
+The user and the main session decided the 10 open Blocking findings in 8 decisions. Each was applied as decided; no choice was reopened.
+
+- [00001] A/B: applied. Rewritten on `assets/standard.md` (same number and slug): capability R1 (prefer_tools, block_poll_loops, block_working_document_redirects, block_force_push) and R3 (gateguard), each hook's current and new line 1 quoted, a 14-row fixture list (2 or more rows per hook) pinned by a new `hooks/tests/test_deny_first_line.py`, one task line per hook with inline `Acceptance:`, Out of scope kept; R2 dropped because `diff_added` already allows a marker carried through one edit (`test_allows_marker_carried_through_edit`, `test_allows_write_preserving_existing_marker`) and the deny already names the fix-it path and the Warnings section.
+- [00003] D/H and B: applied. Cut to Loop Exemption (capability Scratch-Aware Gateguard, feature Followable Suggestions with its Grep wording, Success Metrics 3 and 4, module scratch-gateguard, Phase 0 task 2 and the `$TMPDIR` risk deleted); replay task replaced by `hooks/tests/test_loop_fixtures.py` over a 14-row in-repo fixture list (11 prefer_tools rows from its `DENY` and segment rules, 3 gateguard rows that stay denied); an empty string counts as set; the `additionalContext` envelope is final; version-bump clause deleted.
+- [00005] B: applied. Phase 1 and Phase 2 acceptance are local (`test.yml` holds `ubuntu-latest`, `macos-latest`, `"3.10"`, `"3.13"`, `--cov=hooks`; README holds the badge URL); feature "Coverage threshold decision" and its task removed; first green run, the four green cells and the `--cov-fail-under` decision moved to a closing "Post-batch operator steps" note.
+- [00006] B: applied. Issue #1 task, `~/.claude/rules/tools.md` task, metric "GitHub issue #1 is closed" and the Exit clause deleted; both steps moved to a closing "Post-batch operator steps" note.
+- [00009] B/C: applied. `hook_id` = script stem; `ctx = {"tool": str, "target": str}`; each hook calls `is_disabled(hook_id)` as the first statement of `main()` (Feature, tasks, Test Strategy and Risk aligned; the disabled warning moved from `emit()` to `is_disabled()`); `ask` dropped: `rg` for `"ask"` and `'ask'` with a `"deny"` control over `hooks/` finds only gateguard's `"deny"`, so no hook emits ask.
+- [00011] E: applied. Frontmatter `catchup: force`; `split_segments(command) -> list[tuple[str, str]]` with `""` as the first separator; prefer_tools keeps 00006's stream rule on the pairs; 00006 named as the PRD that runs first and introduces the pairs, with a premise re-check on the prefer_tools migration task.
+- [00013] B/C: applied. Three matchers kept, each one `dispatch.py` command; jq acceptance returns 3; `dispatch.ROUTES` maps `Monitor` to block_poll_loops only (routing test and a Test Strategy case added); wrapper is "call `run(read_input())`, write stdout and stderr, then `sys.exit(code)`"; per-check timeout deleted, hooks.json command timeout kept.
+- [00015] B (channel) and B (release phase): applied. Output is stdout `{"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": "<nag line>"}}` with exit 0; inputs `tool_input.command` and `tool_response.stdout`; Success Metrics, both Phase 0 acceptance lines and Test Strategy updated; Phase 2 and its Integration Layer entry deleted; release, `/plugin update aegis@buvis-plugins` and one live `fix:` commit moved to a closing "Post-batch operator steps" note.
+
+Edits that follow from the decisions: 00006 had three references to 00003's deleted "Followable Suggestions" (Feature Behavior, Phase 1 task, Risk), now rewritten. 00003's Phase 0 task now makes the existing prefer_tools tests drop `_AUTOPILOT_LOOP` from their subprocess env, because the loop exports it to the test run. 00015 reads the sha and the commit type from git's summary line in `tool_response.stdout`, the only pinned input that carries the committed message. One 00001 fixture targets `docs/dev/tmp/log.md`, not a `docs/dev/project-management/` file, so `check_links.py` does not flag a path that is absent on purpose.
+
+Checks after the walk: `check_links.py` reports no finding under `prds/backlog/`; the one finding left is this report's own quote of the old 00015 path. `ground_prd.py`: 33 non-ok rows, down from 52, no new row. Plain `- New symbols:` lines were added to 00001, 00003 and 00015 (two), and the 00009 line gained `hook_flags`, `hook_id`, `ctx`. The 33 rows left are external names or prose words: `autoclaude` (00003); `ec970f6`, `eval`, `switch` (00004); `e3483fd`, `b068069` (00008); `ECC_DRY_RUN`, `ECC_DISABLED_HOOKS`, `feedback_hooks_python_only`, `warden`, `minimal`, `standard`, `strict`, `reference_hook_permission_decision` (00009); `Exception`, `BaseException` (00010); the three 00011 line-11 citation rows (see the apply pass) and `nohup`, `stdbuf`, `doas` (00011); `_common.WORKING_DOC_EXTENSIONS`, `NOTES.TXT` (00012); `core.hooksPath`, `feedback_plugin_prd_not_done_until_released` (00015). The test suite was not run; no hook code changed.
+
+Non-blocking left: 00001 is 278 lines after the rewrite (quoted message texts and the fixture table; 7 task lines); 00013 is 217 and 00015 is 203. `default_model` is still undecided for 11 PRDs (see "Frontmatter tuning"); 00001 and 00003 now have final contracts.
+
+Open Blocking: 0.

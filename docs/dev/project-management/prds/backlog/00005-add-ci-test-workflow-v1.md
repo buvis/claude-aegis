@@ -12,9 +12,10 @@ Solo developer (and any aegis contributor) who needs a red X on a bad push inste
 
 ### Success Metrics
 
-- Every push to `master` and every PR runs the full `hooks/tests/` suite on ubuntu-latest and macos-latest, on Python 3.10 and 3.13; a failure blocks with a visible red X.
-- A malformed `hooks/hooks.json` (missing top-level `hooks` key, dangling script reference, unregistered hook script) fails the suite locally and in CI.
-- Statement coverage of `hooks/` is measured and recorded in the CI log on every run.
+- `.github/workflows/test.yml` runs the full `hooks/tests/` suite on every push to `master` and every PR, on a matrix of `ubuntu-latest` and `macos-latest` x `"3.10"` and `"3.13"`.
+- A malformed `hooks/hooks.json` (missing top-level `hooks` key, dangling script reference, unregistered hook script) fails the suite locally.
+- The workflow runs the suite with `--cov=hooks --cov-report=term`, so each CI run logs statement coverage of `hooks/`.
+- README.md carries the workflow badge URL.
 
 ## Functional Decomposition
 
@@ -28,13 +29,6 @@ Run the existing suite on a matrix that matches the claimed support surface.
 - **Inputs**: Push to `master`, pull requests; repo checkout; matrix {ubuntu-latest, macos-latest} x {3.10, 3.13}.
 - **Outputs**: Pass/fail status per matrix cell; coverage percentage in the job log.
 - **Behavior**: `actions/checkout` + `actions/setup-python`, `pip install pytest pytest-cov`, run the suite with `--cov=hooks --cov-report=term`. Hooks are stdlib-only, so no other dependencies. Windows is out of scope (hooks run where Claude Code runs the user's shell; the plugin targets POSIX paths today — document this in the workflow comment rather than silently skipping).
-
-#### Feature: Coverage threshold decision
-
-- **Description**: Measure first, then gate.
-- **Inputs**: The coverage number from the first green CI run.
-- **Outputs**: Either `--cov-fail-under=80` added to the CI invocation, or a recorded gap with a follow-up note.
-- **Behavior**: If measured coverage of `hooks/` is >= 80% (the project target per testing rules), turn the threshold on in the same PRD. If below, do NOT add a failing gate; record the actual number and the shortfall per file in the PRD audit notes so the gap is loud, not hidden.
 
 ### Capability: Registration integrity
 
@@ -87,7 +81,7 @@ No dependencies - built first.
 
 ### Integration Layer (Phase 2)
 
-- **README badge + coverage decision**: Depends on [test.yml] - needs a first green run and its coverage number.
+- **README badge**: Depends on [test.yml] - the badge URL names the workflow file.
 
 ## Implementation Phases
 
@@ -107,32 +101,41 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] Add `.github/workflows/test.yml` (matrix ubuntu/macos x 3.10/3.13, pytest + coverage report) (depends on: Phase 0) - Acceptance: pushed branch shows 4 green matrix cells; coverage percentage visible in the log.
+- [ ] Add `.github/workflows/test.yml` (matrix ubuntu/macos x 3.10/3.13, pytest + coverage report) (depends on: Phase 0) - Acceptance: `.github/workflows/test.yml` exists and contains `ubuntu-latest`, `macos-latest`, `"3.10"`, `"3.13"` and `--cov=hooks` (each found by `rg -F` in that file).
 
-**Exit Criteria**: First fully green workflow run on master.
+**Exit Criteria**: The workflow file holds the matrix and the coverage flag.
 
 ### Phase 2: Integration
 
-**Goal**: Coverage decision recorded; CI visible from the README.
+**Goal**: CI visible from the README.
 
 **Tasks**:
 
-- [ ] Apply the coverage threshold decision per the measured number (depends on: Phase 1) - Acceptance: either `--cov-fail-under=80` is active and green, or the actual number + per-file gaps are recorded in the task notes.
-- [ ] Add a workflow status badge to README.md (depends on: Phase 1) - Acceptance: badge renders and points at the `test` workflow. No CHANGELOG entry — CI-only changes are exempt per the changelog rules.
+- [ ] Add a workflow status badge to README.md (depends on: Phase 1) - Acceptance: README.md contains the badge URL `https://github.com/buvis/claude-aegis/actions/workflows/test.yml/badge.svg`, linked to `https://github.com/buvis/claude-aegis/actions/workflows/test.yml`. No CHANGELOG entry — CI-only changes are exempt per the changelog rules.
 
-**Exit Criteria**: CI green on master, badge visible, coverage stance explicit.
+**Exit Criteria**: README carries the badge URL; the workflow file passes the Phase 1 check.
 
 ## Test Strategy
 
 ### Critical Scenarios
 
-- **Happy path**: push to master with green suite → Expected: 4 green matrix cells.
+- **Happy path**: `.github/workflows/test.yml` read as text → Expected: it contains `ubuntu-latest`, `macos-latest`, `"3.10"`, `"3.13"` and `--cov=hooks`.
 - **Edge case**: hooks.json missing the top-level `hooks` wrapper (the 0.1.2 bug) → Expected: `test_hooks_json.py` fails naming the missing key.
 - **Edge case**: a new hook script added to `hooks/` but not registered → Expected: the registration-completeness assertion fails naming the script.
-- **Error case**: a test failing only on Linux or only on 3.10 → Expected: that matrix cell red while others green (the reason the matrix exists).
+- **Error case**: a `command` in hooks.json points at a script that does not exist → Expected: `test_hooks_json.py` fails naming the dangling path.
 
 ## Risks
 
 - **Matrix flakiness from subprocess timing**: the suite spawns ~200 subprocesses; slow runners could hit hook timeouts. Mitigation: tests already use explicit `timeout=5` on subprocess calls; if a cell flakes, bump only the test-side timeout, never weaken assertions.
-- **Coverage gate lands red**: adding `--cov-fail-under=80` before measuring would block unrelated work. Mitigation: the measure-first decision feature; the gate is only enabled at an observed >= 80%.
+- **Coverage gate lands red**: adding `--cov-fail-under=80` before measuring would block unrelated work. Mitigation: this PRD adds no threshold; the operator decides it after the first green run (see "Post-batch operator steps").
 - **macOS runner cost/slowness**: macOS minutes are 10x Linux on private repos. Mitigation: repo is public (free); if that changes, drop macos to a master-only trigger.
+
+## Post-batch operator steps
+
+These steps need a push and GitHub Actions, so they run after the batch, outside the loop. They are not tasks of this PRD.
+
+1. Push `master` with the workflow file. The push needs a token with the `workflow` scope.
+2. Open the Actions tab and wait for the first run of the `test` workflow. Expect four green matrix cells (ubuntu-latest and macos-latest, Python 3.10 and 3.13). A cell that is red on one OS or one Python version only is a real portability bug: fix it there.
+3. Read the coverage percentage of `hooks/` in the job log.
+4. Decide the coverage threshold. If coverage is 80% or more, add `--cov-fail-under=80` to the pytest call in `.github/workflows/test.yml`. If it is less, do not add the flag; record the number and the per-file gaps in a PRD or an issue.
+5. Check that the README badge shows the workflow status.

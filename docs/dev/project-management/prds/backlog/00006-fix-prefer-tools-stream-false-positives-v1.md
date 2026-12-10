@@ -16,7 +16,6 @@ Solo developer whose agent sessions burn a deny + apology + retry turn on every 
 
 - `cargo test | tail -20` and `some-cmd | head -5` are allowed; `tail -100 file.log` and `head file` are still denied.
 - `ps aux | grep foo` is still denied, with a message naming `rg <pattern> <path>` for files and `cmd | rg <pattern>` for streams.
-- GitHub issue #1 is closed referencing the fix.
 - Existing suite stays green; both directions of the new rule are locked by tests.
 
 ## Functional Decomposition
@@ -37,7 +36,7 @@ A denied binary that consumes the upstream pipe with no file operand has no dedi
 - **Description**: Keep denying `grep` in pipe positions but point at `rg`, which reads stdin.
 - **Inputs**: A `|`-introduced segment whose first meaningful token is `grep`.
 - **Outputs**: Deny with a message distinguishing the two replacements: `rg <pattern> <path>` for files, `cmd | rg <pattern>` for streams.
-- **Behavior**: Message-only change; verdict unchanged. Coordinate wording with PRD 00003's "Followable Suggestions" feature (same file, same templates) — if 00003 has landed, extend its wording; if not, write the stream wording so 00003 can extend it.
+- **Behavior**: Message-only change; verdict unchanged. PRD 00003 no longer changes these templates (its "Followable Suggestions" feature was cut on 2026-12-10).
 
 ### Capability: Documented policy
 
@@ -99,7 +98,7 @@ No dependencies - built first.
 
 ### Integration Layer (Phase 2)
 
-- **CHANGELOG + issue closure**: Depends on [Phase 0, Phase 1].
+- **CHANGELOG**: Depends on [Phase 0, Phase 1].
 
 ## Implementation Phases
 
@@ -120,22 +119,20 @@ No dependencies - built first.
 
 **Tasks**:
 
-- [ ] Update the grep deny message for pipe positions (`rg <pattern> <path>` for files, `cmd | rg <pattern>` for streams); coordinate with PRD 00003 wording if landed (depends on: Phase 0) - Acceptance: message names `rg` for both cases and does not name the Grep tool.
+- [ ] Update the grep deny message for pipe positions (`rg <pattern> <path>` for files, `cmd | rg <pattern>` for streams) (depends on: Phase 0) - Acceptance: message names `rg` for both cases and does not name the Grep tool.
 - [ ] Update `rules/tools.md` with the stream exception and rationale (depends on: Phase 0) - Acceptance: rule text matches hook behavior; deny messages still cite a truthful path.
 
 **Exit Criteria**: No message or rule text contradicts the implemented verdicts.
 
 ### Phase 2: Integration
 
-**Goal**: Change is released-ready and the issue is closed.
+**Goal**: Change is release-ready.
 
 **Tasks**:
 
 - [ ] Add CHANGELOG `[Unreleased]` `### Fixed` entry for the stream false positive (depends on: Phase 1) - Acceptance: entry present, prefixed `**aegis**:`, describing the user-visible effect.
-- [ ] Close GitHub issue #1 with a comment linking the fix commit (depends on: Phase 1) - Acceptance: issue state is closed with the reference.
-- [ ] Update the operator's GLOBAL rule `~/.claude/rules/tools.md` (outside this repo, lives in the `~/.buvis` dotfiles bare repo): it currently says "Don't pipe command output to `tail`/`head`/`grep` to trim it. The `prefer_tools.py` hook blocks this" and teaches the redirect-to-file-then-Read workaround. After this PRD ships, that text contradicts the hook. Rewrite it to: stream-trimming `cmd | tail`/`cmd | head` is allowed; file-reading forms are still denied (use Read); use `rg` instead of `grep` on streams. Commit via `git --git-dir=~/.buvis --work-tree=~` (no CHANGELOG there per dotfiles rules) (depends on: Phase 1) - Acceptance: the global rule no longer claims the hook blocks stream pipes; wording matches the shipped behavior.
 
-**Exit Criteria**: CHANGELOG updated; issue #1 closed; global tools rule consistent with the hook; full suite green.
+**Exit Criteria**: CHANGELOG updated; full suite green.
 
 ## Test Strategy
 
@@ -151,5 +148,13 @@ No dependencies - built first.
 
 - **Loophole abuse**: agents could launder file reads as `cmd | tail` (e.g. `true | tail file` is caught by the operand check, but creative forms may not be). Mitigation: the operand check denies any non-flag token; add adversarial tests; accept that a determined launder costs more than complying.
 - **Flag-operand parsing diverges from coreutils reality**: misreading `-n 20` as a file operand re-introduces the false positive; misreading a file as a flag operand opens a hole. Mitigation: enumerate the documented head/tail flag forms (GNU + BSD) in a named constant with tests per form.
-- **Conflict with PRD 00003** (same file, same templates): Mitigation: sequence after 00003 or rebase message wording; both PRDs name the coordination explicitly.
-- **Policy drift with the user's global `~/.claude/rules/tools.md`** (which still teaches redirect-to-file for trimming and claims the hook blocks stream pipes): handled by the dedicated Phase 2 task above — the global rule edit ships with this PRD, not as a someday-followup.
+- **Conflict with PRD 00003** (same file; 00003 adds the loop-mode verdict, not message text): Mitigation: whichever lands second rebases; the two edits touch different code paths.
+- **Policy drift with the user's global `~/.claude/rules/tools.md`**: that file lives outside this repo, in the `~/.buvis` dotfiles bare repo, which the unattended loop cannot write or commit. Mitigation: a post-batch operator step (below) checks and aligns it.
+
+## Post-batch operator steps
+
+These steps write outside this repo, so they run after the batch, outside the loop. They are not tasks of this PRD.
+
+1. Close GitHub issue #1 with a comment that links the fix commit.
+2. Read `~/.claude/rules/tools.md`. If it claims that the hook blocks stream trims (`cmd | tail`, `cmd | head`), change it to the shipped behavior: stream trims are allowed, file-reading forms stay denied (use Read), and `rg` replaces `grep` on streams.
+3. Commit that edit in the dotfiles bare repo with `git --git-dir=~/.buvis --work-tree=~`. No CHANGELOG entry applies there.

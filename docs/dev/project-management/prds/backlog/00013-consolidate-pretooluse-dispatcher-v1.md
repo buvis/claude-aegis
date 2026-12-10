@@ -35,7 +35,8 @@ multiplies across ~100K tool calls per fortnight.
 ### Success Metrics
 
 - `hooks/hooks.json` registers exactly one command per PreToolUse matcher
-  (from 6 on Bash and 3 on Edit/Write/MultiEdit).
+  (from 6 on Bash and 3 on Edit/Write/MultiEdit; Monitor keeps 1). The three
+  matchers stay.
 - Python spawns per gated tool call: 1 (from 6 / 3).
 - Zero behavior change: for every payload in the existing suites, the dispatcher
   produces the same decision, same message text, same exit code.
@@ -67,7 +68,8 @@ multiplies across ~100K tool calls per fortnight.
   keeping its standalone `__main__`.
 - **Inputs**: parsed payload dict.
 - **Outputs**: the same decision each script produces today.
-- **Behavior**: `__main__` becomes a thin `sys.exit(run(read_input()))` wrapper,
+- **Behavior**: `__main__` becomes a thin wrapper: call `run(read_input())`,
+  write stdout and stderr, then `sys.exit(code)`,
   so existing per-script tests and manual pipe-tests keep working unchanged.
   A check without `run()` falls back to subprocess execution (safety net).
 
@@ -79,8 +81,9 @@ multiplies across ~100K tool calls per fortnight.
   verbatim (deny text is the product here - it teaches). JSON stdouts (the
   gateguard `hookSpecificOutput` envelope) merge without losing keys; on
   conflict the earlier check wins and a stderr line names the losing check and
-  dropped key, so nothing drops silently. Each check runs in try/except with a
-  per-check timeout; a raising check logs a traceback and contributes exit 0.
+  dropped key, so nothing drops silently. Each check runs in try/except; a
+  raising check logs a traceback and contributes exit 0. There is no per-check
+  timeout: the hooks.json command timeout bounds the whole dispatcher process.
 
 ### Capability: Registration
 
@@ -88,8 +91,9 @@ multiplies across ~100K tool calls per fortnight.
 - **Description**: replace the nine command entries with one per matcher.
 - **Inputs**: `hooks/hooks.json`.
 - **Outputs**: PreToolUse `Bash` -> one `python3 ${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py`;
-  PreToolUse `Edit|Write|MultiEdit` -> same; the `Monitor` matcher
-  (block_poll_loops) folds into the dispatcher's routing table.
+  PreToolUse `Edit|Write|MultiEdit` -> same; PreToolUse `Monitor` -> the same
+  single `dispatch.py` command, and `dispatch.ROUTES` maps `Monitor` to
+  block_poll_loops only, so a Monitor payload runs that one check.
 - **Behavior**: `${CLAUDE_PLUGIN_ROOT}` interpolation preserved; timeouts set to
   the max of the folded entries.
 
@@ -151,7 +155,7 @@ No dependencies - built first.
   message verbatim), JSON-envelope merge (a key conflict emits the stderr
   warning naming the losing check), crash isolation (raising stub logged,
   siblings still run), routing (a Bash payload runs exactly the six Bash checks;
-  a Read payload runs none).
+  a Monitor payload runs only block_poll_loops; a Read payload runs none).
 - [ ] Subprocess fallback for a check lacking `run()` (no deps) - Acceptance: a
   run()-less fixture script still executes with identical exit code and stdout.
 
@@ -174,7 +178,8 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Rewire `hooks/hooks.json` (depends on: Phase 1) - Acceptance:
-  `jq '[.hooks.PreToolUse[].hooks[]] | length'` returns 2 (one per matcher);
+  `jq '[.hooks.PreToolUse[].hooks[]] | length'` returns 3 (one per matcher:
+  `Edit|Write|MultiEdit`, `Bash`, `Monitor`, each the `dispatch.py` command);
   a live pipe-test of a destructive Bash payload still denies with the gateguard
   fact list, and a `head`-piped payload still denies with the prefer_tools message.
 - [ ] Move the completeness rule of `hooks/tests/test_hooks_json.py` (added by
@@ -195,6 +200,8 @@ rewiring task holds. The release stays with the operator after the batch.
   Expected: byte-identical outcome to six standalone runs.
 - **Edge case**: `rm -rf` payload -> gateguard denies while other checks allow →
   Expected: exit 2, gateguard's fact-list message intact, no check skipped.
+- **Edge case**: Monitor payload with a task-completion poll loop → Expected:
+  block_poll_loops denies with its message; no Bash check runs.
 - **Error case**: one check raises (simulated) → Expected: traceback logged,
   remaining checks still evaluated, decision reflects only the survivors.
 
@@ -202,8 +209,9 @@ rewiring task holds. The release stays with the operator after the batch.
 
 - **Semantics drift vs native multi-hook behavior**: recorded-payload parity tests
   per check + the run-all/no-short-circuit rule.
-- **One process, one crash surface**: per-check try/except and timeouts are Phase 0
-  acceptance criteria, not a later hardening pass.
+- **One process, one crash surface**: per-check try/except is a Phase 0
+  acceptance criterion, not a later hardening pass; the hooks.json command
+  timeout bounds the whole process.
 - **Adjacent PRDs touching the same files**: 00011 (shared shell parser) and 00009
   (hook dry-run harness) overlap these modules; whichever lands second rebases on
   the first - the `run()` contract is additive and does not conflict with either.
