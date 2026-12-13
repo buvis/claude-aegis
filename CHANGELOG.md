@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **aegis**: hook deny messages lead with the recovery step; gateguard denials end with an unattended closing line.
+- **aegis**: in an autopilot loop session, `prefer_tools.py` now allows a previously-blocked `grep`/`find`/`cat`/`head`/`tail` command with an advisory instead of denying it; interactive sessions deny exactly as before.
 
 ## [0.4.1] - 2026-10-11
 
