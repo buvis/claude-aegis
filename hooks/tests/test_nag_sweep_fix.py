@@ -238,6 +238,7 @@ class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
     def test_last_line_wins_for_dash_capital_f_with_multiline_body(self) -> None:
         cmd = 'git commit -F /tmp/msg.txt'
         out = (
+            "[master 1111111] chore: earlier change\n"
             "[master abc1234] fix: handle empty input\n"
             " 1 file changed, 2 insertions(+)\n"
         )
@@ -246,6 +247,7 @@ class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
     def test_last_line_wins_for_plain_commit_with_editor_body(self) -> None:
         cmd = "git commit"
         out = (
+            "[master 1111111] chore: earlier change\n"
             "[master 9f3e2d1] fix: handle empty input\n"
             "\n"
             "Longer explanation written in the editor.\n"
