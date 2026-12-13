@@ -23,9 +23,11 @@ import re
 import sys
 from typing import NoReturn
 
-from _common import allow, block, read_input
+from _common import allow, read_input
+from lib.hook_flags import emit, is_disabled
 
 _AUTOPILOT_LOOP_ENV = "_AUTOPILOT_LOOP"
+_HOOK_ID = "prefer_tools"
 
 DENY = {
     "grep": (
@@ -224,10 +226,13 @@ def allow_with_advisory(advisory: str) -> NoReturn:
 
 
 def main() -> None:
+    if is_disabled(_HOOK_ID):
+        allow()
     data = read_input()
     cmd = ((data.get("tool_input") or {}).get("command") or "").strip()
+    ctx = {"tool": "Bash", "target": cmd}
     if not cmd:
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     loop_mode = _AUTOPILOT_LOOP_ENV in os.environ
     segments = _iter_segments(cmd)
     for i, (separator, segment) in enumerate(segments):
@@ -255,8 +260,8 @@ def main() -> None:
                 f"This applies inside pipes, chains, and subshells too "
                 f"(e.g. `{first} ... | other`). Policy: aegis/rules/tools.md."
             )
-            block(reason)
-    allow()
+            emit("block", reason, hook_id=_HOOK_ID, ctx=ctx)
+    emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
 if __name__ == "__main__":
