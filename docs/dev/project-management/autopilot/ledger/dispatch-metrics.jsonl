@@ -10,3 +10,19 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797168118,"phase":"done","prd":"00001-lead-deny-messages-with-recovery-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797168145,"phase":"done","prd":"00001-lead-deny-messages-with-recovery-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797168204,"phase":"build","prd":"00001-lead-deny-messages-with-recovery-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797168216,"phase":"build","prd":"00003-exempt-autopilot-loop-from-style-hooks-v1.md"}
+{"id":"0f5c07c4","kind":"tess","task":"1","queued_at":1797169136,"prompt_bytes":20347}
+{"id":"cda52eeb","kind":"ivan","task":"1","queued_at":1797169339,"prompt_bytes":15809}
+{"id":"7bcfe495","kind":"pat","task":"1","queued_at":1797169471,"prompt_bytes":16746}
+{"id":"ad76781f","kind":"ivan","task":"2","queued_at":1797169575,"prompt_bytes":13542}
+{"id":"1239d8a8","kind":"ivan","task":"3","queued_at":1797169700,"prompt_bytes":24458}
+{"id":"fbe4cadb","kind":"ivan","task":"3","queued_at":1797169759,"prompt_bytes":76132}
+{"id":"9032d341","kind":"ivan","task":"3","queued_at":1797169770,"prompt_bytes":36279}
+{"id":"0f5c07c4","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"cda52eeb","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"7bcfe495","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"ad76781f","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"1239d8a8","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"fbe4cadb","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"9032d341","ended_at":1797170133,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797170133,"phase":"review","prd":"00003-exempt-autopilot-loop-from-style-hooks-v1.md"}
