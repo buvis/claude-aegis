@@ -1,0 +1,16 @@
+[
+  {
+    "cycle": 4,
+    "finding": "VERIFY — Mechanical replay reports that the continuation test passes at base 0a4976c70149. That conflicts with the base tokenizer's physical-line split. Verify the two subtests with the release suite's unittest runner.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py",
+    "command": "env -u GATEGUARD_BASH_EXTRA_DESTRUCTIVE PYTHONPATH=hooks/tests python3 -m unittest -v test_gateguard_fact_force_destructive.TestDestructiveBash.test_denies_backslash_newline_continuation_checkout_discard",
+    "source": "eve"
+  },
+  {
+    "cycle": 4,
+    "finding": "VERIFY — The carried-forward Git replay records exit 0 without identifying the revision or hook path. This leaves the original question unanswered about whether the path-qualified and individually quoted tests fail against 4212a02785c4.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py",
+    "command": "env -u GATEGUARD_BASH_EXTRA_DESTRUCTIVE PYTHONPATH=hooks/tests python3 -m unittest -v test_gateguard_fact_force_destructive.TestDestructiveBash.test_denies_individually_quoted_checkout_tokens test_gateguard_fact_force_destructive.TestDestructiveBash.test_denies_path_qualified_git_checkout_discard",
+    "source": "eve"
+  }
+]

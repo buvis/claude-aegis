@@ -254,5 +254,53 @@
     "issue": "FIX \u2014 The new test module imports `TestLineOneAndClosingLine` directly. `unittest` discovery collects the imported test class again. The replay lists all six of its methods under the new module.",
     "file": "hooks/tests/test_gateguard_fact_force_destructive.py:15",
     "reason": "real test-hygiene defect (duplicate collection), single-voice medium, so deferred to batch end rather than discarded"
+  },
+  {
+    "cycle": 4,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "KNOWN \u2014 Mechanical replay reports that the quoted-branch allow test passes at base. This is an unchanged-behavior control for the real newline between two commands.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py:373",
+    "reason": "single-voice; a KNOWN row stating a computed fact about a deliberate unchanged-behavior control, not a defect"
+  },
+  {
+    "cycle": 4,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`_extra_destructive_pattern` catches only `re.error`. A pathological operator regex that raises `RecursionError` or `OverflowError` during compile would crash the hook. A catastrophic-backtracking regex would also hang it. This is operator-supplied input and a low risk.",
+    "file": "hooks/gateguard_fact_force.py:83",
+    "reason": "single-voice; operator-supplied regex is a trusted input outside the PRD's bypass-hunt scope"
+  },
+  {
+    "cycle": 4,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new `_is_git_discard` also fires on non-git commands whose tokens contain git words, for example `echo git checkout -f`. This is consistent with the upstream token semantics and is harmless. ",
+    "file": "hooks/gateguard_fact_force.py:260",
+    "reason": "single-voice; the reviewer himself rates it harmless and consistent with upstream token semantics"
+  },
+  {
+    "cycle": 4,
+    "disposition": "settled-deferral",
+    "severity": "high",
+    "issue": "FIX \u2014 A quoted operand containing only a newline still ends the Git segment. `shlex` returns the literal newline as operand data, but the separator check treats it as punctuation. A discard flag after that operand is missed. The new test covers a newline surrounded by other characters.",
+    "file": "hooks/gateguard_fact_force.py:176",
+    "reason": "rework cap (4) reached with this finding unresolved; verified real (`git checkout \"<newline>\" -f` returns False) and deferred to batch end"
+  },
+  {
+    "cycle": 4,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "`_split_newlines_quote_aware` tracks quote state with no backslash-escape handling, so an escaped quote inside a double-quoted operand ends the quote early.",
+    "file": "hooks/gateguard_fact_force.py:189",
+    "reason": "rework cap (4) reached with this finding unresolved; deferred to batch end"
+  },
+  {
+    "cycle": 4,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "The design doc is still stale: it shows `shlex.join(eval_args)` and the whole-string `_punctuation_aware_tokens`, and omits the backslash-newline join and `_split_newlines_quote_aware`.",
+    "file": "docs/dev/project-management/designs/00004-close-gateguard-bash-bypasses-v1-design.md:49",
+    "reason": "rework cap (4) reached with this finding unresolved; deferred to batch end"
   }
 ]
