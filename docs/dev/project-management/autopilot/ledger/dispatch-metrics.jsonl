@@ -166,3 +166,4 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797184599,"phase":"review","prd":"00005-add-ci-test-workflow-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797184614,"phase":"build","prd":"00005-add-ci-test-workflow-v1.md"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797185077,"phase":"done","prd":"00005-add-ci-test-workflow-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797185180,"phase":"build","prd":"00005-add-ci-test-workflow-v1.md"}

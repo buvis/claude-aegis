@@ -31,8 +31,8 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 ### Batch 202612131348
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
 - [x] 00004-close-gateguard-bash-bypasses-v1 (4 cycles)
+- [x] 00005-add-ci-test-workflow-v1 (1 cycle)
 - [ ] 00003-exempt-autopilot-loop-from-style-hooks-v1 (stalled, cap_regression; moved to hold/ for attended resume — see deferred JSON)
-- [ ] 00005-add-ci-test-workflow-v1 (wip, in progress)
 - [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (backlog)
 - [ ] 00008-block-invisible-unicode-v1 (backlog)
 - [ ] 00009-add-hook-dry-run-disable-harness-v1 (backlog)
@@ -41,6 +41,9 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 - [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
 - [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
 - [ ] 00015-nag-sweep-fix-after-fix-commits-v1 (backlog)
+- [ ] 00016-triage-r1-4b4b188-v1 (hold, triage stub)
+- [ ] 00017-triage-r1-self-entercontext-needs-python-3-11-o-v1 (hold, triage stub)
+- [ ] 00018-triage-a-quoted-operand-containing-only-a-newli-v1 (hold, triage stub)
 
 Observations: moved the existing recovery-step text to line 1 of the deny message in `prefer_tools.py`, `block_poll_loops.py`, `block_working_document_redirects.py`, `block_force_push.py`, and added an unattended closing line to gateguard's (now `gateguard_fact_force.py`) six deny texts. Message-text-only change; no verdict logic changes. New test file `hooks/tests/test_deny_first_line.py` pins line 1 via 14 subprocess fixtures. Review converged cycle 1 with no CRITICAL/HIGH findings.
 - Issue #1 (prefer_tools false-positives on piped tail/head) is still open upstream, out of scope.
