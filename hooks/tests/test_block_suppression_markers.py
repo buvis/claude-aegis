@@ -23,19 +23,25 @@ def marker(rest: str, lead: str = "#") -> str:
     return lead + rest
 
 
-def run_hook(payload: dict | str | None) -> subprocess.CompletedProcess[str]:
+def run_hook(
+    payload: dict | str | None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     if payload is None:
         stdin = ""
     elif isinstance(payload, str):
         stdin = payload
     else:
         stdin = json.dumps(payload)
+    run_env = None
+    if env is not None:
+        run_env = {**os.environ, **env}
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=stdin,
         capture_output=True,
         text=True,
         timeout=5,
+        env=run_env,
     )
 
 
@@ -91,6 +97,17 @@ class TestBlocks(unittest.TestCase):
         content = "x;  " + marker(" @ts-ignore", "//")
         r = run_hook({"tool_name": "Write", "tool_input": {"file_path": path, "content": content}})
         self.assertEqual(r.returncode, 2)
+
+    def test_allows_when_disabled_via_env_on_payload_that_would_block(self) -> None:
+        r = run_hook(
+            edit("x = 1", "x = 1  " + marker(" noqa")),
+            env={"BUVIS_DISABLED_HOOKS": "block_suppression_markers"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[HookDisabled] block_suppression_markers is disabled via BUVIS_DISABLED_HOOKS",
+            r.stderr,
+        )
 
 
 class TestAllows(unittest.TestCase):
