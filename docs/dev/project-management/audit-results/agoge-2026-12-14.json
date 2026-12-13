@@ -1,0 +1,598 @@
+{
+  "fixture": "claude-aegis",
+  "authorization": {
+    "route": "invocation",
+    "source": "autoclaude-drain"
+  },
+  "target_integrity": {
+    "status": "unchanged",
+    "violations": [],
+    "touched": []
+  },
+  "findings": [
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/block_force_push.py"
+      ],
+      "title": "A force push runs unblocked when a separator touches the flag or the push is wrapped",
+      "lanes": [
+        "trudy",
+        "heidi"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/prefer_tools.py"
+      ],
+      "title": "In loop mode, one `cat` or `head` makes the hook answer \"allow\" for the whole command line",
+      "lanes": [
+        "heidi",
+        "wendy"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/hooks.json"
+      ],
+      "title": "Every hook command fails when the plugin path contains a space",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "hooks/prefer_tools.py",
+        "hooks/hooks.json",
+        "README.md"
+      ],
+      "title": "On stock macOS Python 3.9 the `cat`/`grep`/`find` guard crashes and blocks nothing",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "hooks/tests/test_loop_fixtures.py",
+        ".github/workflows/test.yml"
+      ],
+      "title": "CI will fail on its first run because three subtests fail on Python 3.10",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "Ordinary spellings of destructive commands pass gateguard without the fact prompt",
+      "lanes": [
+        "trudy",
+        "wendy"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "performance",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "A 900-byte command mentioning \"eval\" 18 times stalls gateguard past its 5 s timeout",
+      "lanes": [
+        "peggy"
+      ],
+      "severity": "HIGH"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "An apostrophe in a comment, or quoted SQL or ssh text, hides a destructive command from gateguard",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "performance",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py",
+        "hooks/block_force_push.py"
+      ],
+      "title": "Commands of 600 KB to 1 MB make the force-push and destructive guards miss the timeout",
+      "lanes": [
+        "peggy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "performance",
+      "status": "verified",
+      "paths": [
+        "hooks/validate_commit_msg.py",
+        "hooks/nag_sweep_fix.py"
+      ],
+      "title": "Text that says \"git\" many times without \"commit\" stalls the commit-message hook and the nag",
+      "lanes": [
+        "peggy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "performance",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "A long heredoc that often says \"find\" makes the destructive gate miss its timeout",
+      "lanes": [
+        "peggy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "An empty GATEGUARD_STATE_DIR makes gateguard delete `state-*.json` files in the project directory",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "A corrupt state file crashes gateguard and the destructive command goes through",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "An unwritable state directory makes gateguard deny every retry forever, with no message",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/block_suppression_markers.py"
+      ],
+      "title": "A Write over a non-UTF-8 file can add a suppression marker because the hook crashes",
+      "lanes": [
+        "heidi",
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "unverified",
+      "paths": [
+        "hooks/hooks.json"
+      ],
+      "title": "Commands sent through Monitor skip the force-push, destructive, redirect and tool guards",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "MEDIUM",
+      "downgraded": "claimed verified; dispatch was simulated, the real host was not run"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/prefer_tools.py"
+      ],
+      "title": "`cat` after a newline, after `&`, or inside brackets is not blocked",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "integration",
+      "status": "unverified",
+      "paths": [
+        "hooks/validate_commit_msg.py",
+        "hooks/block_working_document_redirects.py",
+        "hooks/block_poll_loops.py"
+      ],
+      "title": "Harmless commands are denied when trigger text appears only inside quotes or a heredoc",
+      "lanes": [
+        "heidi",
+        "walter",
+        "trudy"
+      ],
+      "severity": "MEDIUM",
+      "downgraded": "observed only on installed 0.4.1, not on the audited HEAD"
+    },
+    {
+      "domain": "release",
+      "status": "unverified",
+      "paths": [
+        "hooks/block_poll_loops.py",
+        "README.md",
+        "rules/tools.md"
+      ],
+      "title": "The poll-loop denial tells the agent to use TaskOutput, which the host does not offer",
+      "lanes": [
+        "wendy",
+        "walter"
+      ],
+      "severity": "MEDIUM",
+      "downgraded": "denial observed only on installed 0.4.1; HEAD message was read"
+    },
+    {
+      "domain": "journey",
+      "status": "verified",
+      "paths": [
+        "hooks/nag_sweep_fix.py",
+        "README.md"
+      ],
+      "title": "The fix-commit reminder suggests `/sweep-fix`, a command the plugin does not ship",
+      "lanes": [
+        "walter",
+        "wendy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json"
+      ],
+      "title": "README and manifests say eight hooks and nothing fires after the fact; there are nine",
+      "lanes": [
+        "wendy",
+        "walter",
+        "heidi"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/protect_config.py"
+      ],
+      "title": "A new empty or version-pin-only ruff.toml silently replaces the pyproject.toml lint rules",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/protect_config.py"
+      ],
+      "title": "Protected linter config can be edited through another letter case or a symlink",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/protect_config.py"
+      ],
+      "title": "Several standard linter config files are not protected",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/block_suppression_markers.py"
+      ],
+      "title": "Lint suppression comments are accepted in other common spellings",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "security",
+      "status": "unverified",
+      "paths": [
+        "hooks/validate_commit_msg.py"
+      ],
+      "title": "Some bad commit messages and attribution trailers likely pass the commit check",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "hooks/prefer_tools.py",
+        "CHANGELOG.md"
+      ],
+      "title": "`cmd | head` is still denied when a newline, comment or `&` follows",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "dev/bin/release-checks",
+        "hooks/tests/test_hooks_json.py"
+      ],
+      "title": "The release gate skips the four tests that check hook registration",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        ".claude-plugin/marketplace.json",
+        "README.md"
+      ],
+      "title": "The published marketplace entry says aegis has five hooks",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "MEDIUM"
+    },
+    {
+      "domain": "ux",
+      "status": "verified",
+      "paths": [
+        "hooks/block_force_push.py"
+      ],
+      "title": "A normal push followed by `rm -f` on the next line is denied as a force push",
+      "lanes": [
+        "trudy",
+        "heidi"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "performance",
+      "status": "verified",
+      "paths": [
+        "hooks/block_working_document_redirects.py"
+      ],
+      "title": "Heredocs with much `tee` or unspaced `>` text stall the redirect hook",
+      "lanes": [
+        "peggy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "Parallel gate hits on one session lose marks, so some retries are denied again",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "integration",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "A malformed transcript line crashes gateguard and the Edit is allowed",
+      "lanes": [
+        "heidi"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "journey",
+      "status": "verified",
+      "paths": [
+        "hooks/nag_sweep_fix.py"
+      ],
+      "title": "A quiet fix commit (`git commit -q`) gets no reminder",
+      "lanes": [
+        "walter"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "journey",
+      "status": "verified",
+      "paths": [
+        "skills/gateguard/SKILL.md",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "Gateguard silently skips files under temp directories, and the skill does not list it",
+      "lanes": [
+        "walter"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "journey",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "skills/gateguard/SKILL.md"
+      ],
+      "title": "The gateguard skill does not load by itself on a denial, although README says it does",
+      "lanes": [
+        "walter"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "hooks/lib/hook_flags.py"
+      ],
+      "title": "A disabled hook does not show what it would have done, although README says so",
+      "lanes": [
+        "walter"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "hooks/lib/hook_flags.py"
+      ],
+      "title": "Dry-run previews and disabled warnings do not reach the session",
+      "lanes": [
+        "walter"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "CHANGELOG.md",
+        "hooks/protect_config.py",
+        "hooks/block_suppression_markers.py",
+        "hooks/validate_commit_msg.py"
+      ],
+      "title": "Not every denial leads with a recovery step, although the changelog says so",
+      "lanes": [
+        "walter",
+        "wendy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "security",
+      "status": "verified",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "A `..` path reaches a gated file through an exemption",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "security",
+      "status": "unverified",
+      "paths": [
+        "hooks/block_working_document_redirects.py",
+        "hooks/block_poll_loops.py"
+      ],
+      "title": "The redirect and poll-loop guards likely have gaps",
+      "lanes": [
+        "trudy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "unverified",
+      "paths": [
+        "README.md",
+        "hooks/block_suppression_markers.py"
+      ],
+      "title": "README claims the suppression hook covers 12 languages; its patterns name 7",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "LOW",
+      "downgraded": "claimed verified; evidence read the pattern table, no behaviour was run"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "hooks/nag_sweep_fix.py"
+      ],
+      "title": "README does not say the post-commit nag ignores the disable and dry-run flags",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "hooks/prefer_tools.py"
+      ],
+      "title": "README promises Grep/Glob alternatives and omits the pipe exception and loop mode",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "LOW"
+    },
+    {
+      "domain": "release",
+      "status": "verified",
+      "paths": [
+        "README.md",
+        "hooks/protect_config.py",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "title": "README says denials cite `rules/` files; protect_config and gateguard do not",
+      "lanes": [
+        "wendy"
+      ],
+      "severity": "LOW"
+    }
+  ]
+}
