@@ -318,6 +318,32 @@ class TestStreamHeadTailAllows(unittest.TestCase):
     def test_allows_wrapper_between_pipe_and_tail(self) -> None:
         self._assert_plain_allow("cmd | sudo tail -n 20")
 
+    def test_allows_stream_with_unlisted_producer_count_and_spacing(self) -> None:
+        # Producers, counts, and spacing used nowhere else in this file, so a
+        # whitelist of fixture strings cannot pass.
+        for cmd in [
+            "make build | tail -37",
+            "npm test |  head  -n 3",
+            "pytest -x --maxfail=2 | tail --lines=113",
+            "docker compose logs web | head -c 4096",
+        ]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
+    def test_allows_stream_tail_nested_inside_substitution(self) -> None:
+        # tail still reads the pipe inside `$(...)`, with no file operand.
+        self._assert_plain_allow("x=$(cargo test | tail -5)")
+
+    def test_allows_quoted_numeric_count_after_pipe(self) -> None:
+        # A quoted count is not a file operand; quotes alone must not deny.
+        self._assert_plain_allow('cmd | tail -n "20"')
+
+    def test_allows_stderr_redirect_before_pipe(self) -> None:
+        # `2>&1` belongs to the producer; head/tail still reads the pipe.
+        for cmd in ["cmd 2>&1 | tail -20", "make check 2>&1 | head -n 40"]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
     def test_stream_allow_emits_no_advisory_in_loop_mode(self) -> None:
         # An allowed stream tail is not a would-be deny, so loop mode must not
         # wrap it in an advisory envelope; a file tail in loop mode still is.
@@ -350,7 +376,12 @@ class TestStreamHeadTailDenies(unittest.TestCase):
                 self._assert_denied(cmd)
 
     def test_denies_follow_mode_in_and_out_of_pipe(self) -> None:
-        for cmd in ["tail -f log", "cmd | tail -f log"]:
+        for cmd in [
+            "tail -f log",
+            "cmd | tail -f log",
+            "cmd | tail -F log",
+            "cmd | tail --follow=name log",
+        ]:
             with self.subTest(cmd=cmd):
                 self._assert_denied(cmd)
 
@@ -359,6 +390,10 @@ class TestStreamHeadTailDenies(unittest.TestCase):
             "cmd | tail -20 file.log",
             "cmd | head -5 file.log",
             'cmd | tail -n 20 "file.log"',
+            "cmd | tail -n 20 'file.log'",
+            # Extensionless, slash-free operands: no dot or slash to key on.
+            "cmd | tail -20 mylog",
+            "cmd | head -5 README",
         ]:
             with self.subTest(cmd=cmd):
                 self._assert_denied(cmd)
@@ -383,7 +418,19 @@ class TestStreamHeadTailDenies(unittest.TestCase):
             "cargo test; tail out.log",
             "cargo test || tail out.log",
             "cargo test; `tail out.log`",
+            # No operand at all, or an extensionless one.
+            "cargo test && tail -20",
+            "cargo test; head -5 README",
+            # An earlier, unrelated pipe must not count as tail's separator.
+            "ls | wc && tail -20 out",
+            "ls | wc; head -n 3",
         ]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_input_redirect_operand_after_pipe(self) -> None:
+        # `<` makes head/tail read a file, not the pipe.
+        for cmd in ["cmd | tail -20 < file.log", "cmd | head <log"]:
             with self.subTest(cmd=cmd):
                 self._assert_denied(cmd)
 
@@ -397,6 +444,7 @@ class TestStreamHeadTailDenies(unittest.TestCase):
         for cmd in [
             "foo | tail $(echo /etc/passwd)",
             "foo | tail -n $(cat count_file)",
+            "foo | tail `echo /etc/passwd`",
         ]:
             with self.subTest(cmd=cmd):
                 self._assert_denied(cmd)
@@ -404,8 +452,8 @@ class TestStreamHeadTailDenies(unittest.TestCase):
 
 class TestGrepPipeMessage(unittest.TestCase):
     def test_piped_grep_message_names_file_and_stream_forms(self) -> None:
-        # Two different stream producers: the message must not be keyed to one.
-        for cmd in ["ps aux | grep foo", "git log | grep fix"]:
+        # Three different stream producers: the message must not be keyed to one.
+        for cmd in ["ps aux | grep foo", "git log | grep fix", "cargo test | grep FAIL"]:
             with self.subTest(cmd=cmd):
                 r = run_hook(cmd, env=NO_LOOP_ENV)
                 self.assertEqual(r.returncode, 2)
