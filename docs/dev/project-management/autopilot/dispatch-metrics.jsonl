@@ -242,3 +242,11 @@
 {"id":"a741d6b7","ended_at":1797193401,"elapsed_s":52,"outcome":"ok","detail":null}
 {"id":"7140ace2","kind":"ivan","task":"7","queued_at":1797193440,"prompt_bytes":20200}
 {"id":"7140ace2","ended_at":1797193480,"elapsed_s":40,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"resume","at":1797193808,"phase":"build","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
+{"id":"2ddfe704","kind":"pat","task":"7","queued_at":1797193953,"prompt_bytes":84945}
+{"id":"2771e65b","kind":"pat","task":"7","queued_at":1797193962,"prompt_bytes":11763}
+{"id":"2771e65b","ended_at":1797193984,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"d5060569","kind":"ivan","task":"8","queued_at":1797194077,"prompt_bytes":3271}
+{"id":"d5060569","ended_at":1797194117,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"2ddfe704","ended_at":1797194211,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797194211,"phase":"review","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
