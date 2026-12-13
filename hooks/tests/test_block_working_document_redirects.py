@@ -1,6 +1,7 @@
 """Tests for hooks/block_working_document_redirects.py."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -113,6 +114,28 @@ class TestAllows(unittest.TestCase):
     def test_allows_empty_stdin(self) -> None:
         r = run_hook(None)
         self.assertEqual(r.returncode, 0)
+
+
+class TestDisabled(unittest.TestCase):
+    def test_disabled_via_env_allows_blockable_redirect(self) -> None:
+        env = dict(os.environ, BUVIS_DISABLED_HOOKS="block_working_document_redirects")
+        payload = json.dumps(
+            {"tool_input": {"command": "echo x > docs/dev/tmp/foo.txt"}}
+        )
+        r = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=env,
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[HookDisabled] block_working_document_redirects is disabled via "
+            "BUVIS_DISABLED_HOOKS",
+            r.stderr,
+        )
 
 
 if __name__ == "__main__":
