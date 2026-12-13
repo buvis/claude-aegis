@@ -176,6 +176,35 @@ _DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--di
 _SHELL_PUNCTUATION_CHARS = ";&|\n"
 
 
+def _split_newlines_quote_aware(command: str) -> list[str]:
+    """Split on real newlines, but not on one inside a quoted string.
+
+    A quoted operand may contain a literal newline as data (`"a\\nb"`); that
+    newline is not a shell command separator, so it must stay attached to its
+    segment for `shlex` to re-parse as part of the quoted token.
+    """
+    lines: list[str] = []
+    current: list[str] = []
+    quote: str | None = None
+    for ch in command:
+        if quote:
+            current.append(ch)
+            if ch == quote:
+                quote = None
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            current.append(ch)
+            continue
+        if ch == "\n":
+            lines.append("".join(current))
+            current = []
+            continue
+        current.append(ch)
+    lines.append("".join(current))
+    return lines
+
+
 def _punctuation_aware_tokens(command: str) -> list[list[str]]:
     """Tokenize command into shell-separator-delimited segments, quote-aware.
 
@@ -183,13 +212,20 @@ def _punctuation_aware_tokens(command: str) -> list[list[str]]:
     is kept as one token rather than silently dropped, and splits on
     `;`/`&`/`|`/newline so a flag of a later, unrelated command
     (`git checkout x;ls -f`) is not attributed to the checkout.
+
+    A backslash-newline sequence is a shell line continuation, not a
+    separator: it is removed so the next line joins the current logical
+    command. The remaining newlines are split quote-aware, so one embedded
+    inside a quoted operand (data, not a separator) does not split its
+    segment apart.
     """
     # shlex.shlex still treats "\n" as a plain whitespace character even when
     # it's listed in punctuation_chars, so it is consumed before it can ever
     # become a punctuation token below. Split on real newlines ourselves
     # first, then let shlex handle ;/&/| within each line.
+    command = command.replace("\\\n", "")
     segments: list[list[str]] = []
-    for line in command.split("\n"):
+    for line in _split_newlines_quote_aware(command):
         try:
             lexer = shlex.shlex(line, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
             lexer.whitespace_split = True
