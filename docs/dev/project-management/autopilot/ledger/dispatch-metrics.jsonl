@@ -273,3 +273,16 @@
 {"kind":"handoff","site":"build","edge":"resume","at":1797197254,"phase":"build","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797197666,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797198242,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797198256,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797198472,"phase":"build","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
+{"id":"4022db0f","kind":"tess","task":"1","queued_at":1797199397,"prompt_bytes":19552}
+{"id":"97fe8625","kind":"ivan","task":"1","queued_at":1797199756,"prompt_bytes":13497}
+{"id":"079469ee","kind":"pat","task":"1","queued_at":1797199958,"prompt_bytes":19639}
+{"id":"14a2d006","kind":"ivan","task":"2","queued_at":1797200179,"prompt_bytes":6119}
+{"id":"86444a20","kind":"pat","task":"2","queued_at":1797200273,"prompt_bytes":7237}
+{"id":"4022db0f","ended_at":1797200339,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"97fe8625","ended_at":1797200339,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"079469ee","ended_at":1797200339,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"14a2d006","ended_at":1797200339,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"86444a20","ended_at":1797200339,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797200339,"phase":"review","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}

@@ -235,6 +235,13 @@
       "detail": "module_drift; note docs/dev/project-management/autopilot/split-notes/00012-exempt-docs-from-suppression-scan-v1.md",
       "op_id": "6a5f1bbcf57b",
       "prd": "00012-exempt-docs-from-suppression-scan-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "plan_expansion",
+      "detail": "module_drift; note docs/dev/project-management/autopilot/split-notes/00013-consolidate-pretooluse-dispatcher-v1.md",
+      "op_id": "ee25d9bb4080",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
     }
   ]
 }
