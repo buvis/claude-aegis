@@ -529,5 +529,20 @@ class TestXargsStreamLaundering(unittest.TestCase):
         self.assertEqual(r.stderr, "")
 
 
+class TestHookDisable(unittest.TestCase):
+    """`BUVIS_DISABLED_HOOKS=prefer_tools` exits 0 with a warning, even on a
+    payload that would otherwise block."""
+
+    def test_disabled_hook_allows_otherwise_blocked_grep_with_warning(self) -> None:
+        env = dict(NO_LOOP_ENV)
+        env["BUVIS_DISABLED_HOOKS"] = "prefer_tools"
+        r = run_hook("grep -r foo .", env=env)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[HookDisabled] prefer_tools is disabled via BUVIS_DISABLED_HOOKS",
+            r.stderr,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
