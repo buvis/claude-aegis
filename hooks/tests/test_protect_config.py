@@ -1,6 +1,7 @@
 """Tests for hooks/protect_config.py."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -109,6 +110,22 @@ class TestProtectConfig(unittest.TestCase):
             timeout=5,
         )
         self.assertEqual(r.returncode, 0)
+
+    def test_allows_eslintrc_js_when_disabled_via_env_var(self) -> None:
+        env = dict(os.environ, BUVIS_DISABLED_HOOKS="protect_config")
+        r = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps({"tool_input": {"file_path": "/repo/.eslintrc.js"}}),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=env,
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[HookDisabled] protect_config is disabled via BUVIS_DISABLED_HOOKS",
+            r.stderr,
+        )
 
 
 if __name__ == "__main__":
