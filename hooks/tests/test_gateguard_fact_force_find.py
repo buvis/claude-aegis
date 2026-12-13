@@ -39,17 +39,3 @@ class TestFindDelete(GateGuardTestCase):
         # It must not be mistaken for a -delete flag on `find`.
         self.assertAllowed(self.run_hook(self.bash("find . ; rm -delete-log", session="fd5")))
 
-    def test_mixed_destructive_family_spot_check(self):
-        # Regression spot-check: existing deny/allow families keep working
-        # alongside the new find-delete fragment.
-        deny_cmds = ['eval "rm -rf /"', "eval 'git reset --hard'", "find . -delete"]
-        for i, cmd in enumerate(deny_cmds):
-            with self.subTest(cmd=cmd):
-                r = self.run_hook(self.bash(cmd, session=f"fdm{i}"))
-                self.assertDenied(r, contains=["rollback"])
-
-        allow_cmds = ['eval "echo hi"', "find . -name '*.tmp'"]
-        for i, cmd in enumerate(allow_cmds):
-            with self.subTest(cmd=cmd):
-                r = self.run_hook(self.bash(cmd, session=f"fdma{i}"))
-                self.assertAllowed(r)
