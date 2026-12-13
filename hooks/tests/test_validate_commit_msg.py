@@ -1,6 +1,7 @@
 """Tests for hooks/validate_commit_msg.py."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -9,14 +10,18 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[1] / "validate_commit_msg.py"
 
 
-def run_hook(cmd: str) -> subprocess.CompletedProcess[str]:
+def run_hook(cmd: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
     payload = json.dumps({"tool_input": {"command": cmd}})
+    run_env = os.environ.copy()
+    if env:
+        run_env.update(env)
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=payload,
         capture_output=True,
         text=True,
         timeout=5,
+        env=run_env,
     )
 
 
@@ -212,6 +217,20 @@ class TestHeredoc(unittest.TestCase):
         )
         r = run_hook(cmd)
         self.assertEqual(r.returncode, 2)
+
+
+class TestDisable(unittest.TestCase):
+    def test_disabled_via_env_allows_otherwise_blocked_payload(self) -> None:
+        # Co-Authored-By trailer would normally block (see
+        # test_blocks_co_authored_in_inline_message); disabling the hook via
+        # BUVIS_DISABLED_HOOKS must allow it instead, with a warning.
+        cmd = 'git commit -m "fix: thing\n\nCo-authored-by: alice"'
+        r = run_hook(cmd, env={"BUVIS_DISABLED_HOOKS": "validate_commit_msg"})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[HookDisabled] validate_commit_msg is disabled via BUVIS_DISABLED_HOOKS",
+            r.stderr,
+        )
 
 
 if __name__ == "__main__":
