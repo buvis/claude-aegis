@@ -11,7 +11,7 @@
     "cycle": 1,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — The `find` regex can confuse an option operand with a deletion action. In `find . -name -delete`, `-delete` is the name pattern, so the read-only search should allow.",
+    "issue": "FIX \u2014 The `find` regex can confuse an option operand with a deletion action. In `find . -name -delete`, `-delete` is the name pattern, so the read-only search should allow.",
     "file": "hooks/gateguard_fact_force.py:52",
     "reason": "single-voice"
   },
@@ -19,7 +19,7 @@
     "cycle": 1,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — Regex compilation can raise `OverflowError` for an oversized repetition count or `RecursionError` during parsing. The handler catches only `re.error`, so these invalid settings escape the one-warning fail-open path.",
+    "issue": "FIX \u2014 Regex compilation can raise `OverflowError` for an oversized repetition count or `RecursionError` during parsing. The handler catches only `re.error`, so these invalid settings escape the one-warning fail-open path.",
     "file": "hooks/gateguard_fact_force.py:82",
     "reason": "single-voice"
   },
@@ -27,7 +27,7 @@
     "cycle": 1,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — The operator-pattern suite omits the required mixed shell-and-`eval` warning test. It also leaves case-insensitive matching and the quoted-search exemption unpinned.",
+    "issue": "FIX \u2014 The operator-pattern suite omits the required mixed shell-and-`eval` warning test. It also leaves case-insensitive matching and the quoted-search exemption unpinned.",
     "file": "hooks/tests/test_gateguard_fact_force_extra.py:60",
     "reason": "single-voice"
   },
@@ -35,7 +35,7 @@
     "cycle": 1,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — The cache helper docstring repeats the PRD rationale and gives a recursion count unrelated to the helper's contract. Reduce it to the process lifetime, fail-open behavior, and single-warning guarantee.",
+    "issue": "FIX \u2014 The cache helper docstring repeats the PRD rationale and gives a recursion count unrelated to the helper's contract. Reduce it to the process lifetime, fail-open behavior, and single-warning guarantee.",
     "file": "hooks/gateguard_fact_force.py:61",
     "reason": "single-voice"
   },
@@ -91,7 +91,7 @@
     "cycle": 1,
     "disposition": "discarded",
     "severity": "low",
-    "issue": "VERIFY — The diff establishes the changelog edits. It does not record Task 5's required README coverage check.",
+    "issue": "VERIFY \u2014 The diff establishes the changelog edits. It does not record Task 5's required README coverage check.",
     "file": "CHANGELOG.md:19",
     "reason": "single-voice; not queued as a verification check because the item names no exact command"
   },
@@ -131,7 +131,7 @@
     "cycle": 2,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — Prior R9 remains open. The token loop still treats any argument named `eval` as a command. When a benign command passes `eval` followed by one quoted argument containing destructive-looking text, the single-argument branch still inspects that text as executable code.",
+    "issue": "FIX \u2014 Prior R9 remains open. The token loop still treats any argument named `eval` as a command. When a benign command passes `eval` followed by one quoted argument containing destructive-looking text, the single-argument branch still inspects that text as executable code.",
     "file": "hooks/gateguard_fact_force.py:150",
     "reason": "single-voice; recurrence of cycle-1 R9, still raised by one lens only"
   },
@@ -139,7 +139,7 @@
     "cycle": 2,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — The new Git early return skips operator-regex validation. A recognized Git discard command with an invalid setting now denies without the required warning. The previous cycle's placement decision relied on validation running before the Git check.",
+    "issue": "FIX \u2014 The new Git early return skips operator-regex validation. A recognized Git discard command with an invalid setting now denies without the required warning. The previous cycle's placement decision relied on validation running before the Git check.",
     "file": "hooks/gateguard_fact_force.py:159",
     "reason": "single-voice"
   },
@@ -147,7 +147,7 @@
     "cycle": 2,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "FIX — The design still claims the glued-separator cases call `_has_discard_checkout_or_switch` directly. The tests use the hook subprocess and check its output. That part of prior R16 remains open.",
+    "issue": "FIX \u2014 The design still claims the glued-separator cases call `_has_discard_checkout_or_switch` directly. The tests use the hook subprocess and check its output. That part of prior R16 remains open.",
     "file": "docs/dev/project-management/designs/00004-close-gateguard-bash-bypasses-v1-design.md:29",
     "reason": "single-voice; the R3 fix task updates the design doc for the newline contract"
   },
@@ -155,7 +155,7 @@
     "cycle": 2,
     "disposition": "discarded",
     "severity": "medium",
-    "issue": "KNOWN — Fail-first replay reports that the strengthened deep-`eval` test passes against the immediate base. That base already inspects single-argument `eval` payloads. The new deny assertion guards that existing behavior.",
+    "issue": "KNOWN \u2014 Fail-first replay reports that the strengthened deep-`eval` test passes against the immediate base. That base already inspects single-argument `eval` payloads. The new deny assertion guards that existing behavior.",
     "file": "hooks/tests/test_gateguard_fact_force_eval.py:38",
     "reason": "single-voice judgement accepted: the reviewer states the deny assertion guards existing behavior, so the replay pass is by design"
   },
@@ -182,5 +182,77 @@
     "issue": "Scope: the implementation adds basename matching for path-qualified git, quoted-operand tokenization with a segment-splitting lexer, and a `shlex.join` re-quote for multi-argument eval. None of these is in the PRD. They are small, in scope of the same capability, and tested, so I treat them as mild scope growth. Interpreter payloads (`python -c`, `perl -e`) are correctly not handled.",
     "file": "hooks/gateguard_fact_force.py:173",
     "reason": "single-voice; reviewer found no spec violation"
+  },
+  {
+    "cycle": 3,
+    "disposition": "settled-deferral",
+    "severity": "\ud83d\udfe1",
+    "issue": "Global git options before the subcommand bypass the discard check. `git -C . checkout -f` and `git --no-pager checkout .` return not-destructive, because `_has_discard_checkout_or_switch` only looks at the token right after `git`. The PRD names no such form and says to cap the bypass hunt, so I rate this Medium. It is a live data-loss path.",
+    "file": "hooks/gateguard_fact_force.py:214",
+    "reason": "matches the cycle-2 settled discard of the same defect (global git options before the subcommand); the PRD caps the bypass hunt and names no such form"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\ud83d\udfe1",
+    "issue": "KNOWN \u2014 Mechanical replay reports 40 tests green at base. After separating the duplicate collection and redundant single-argument case above, passing moved tests and unchanged-behavior controls are expected. The replay reports four tests that fail at base.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py:18",
+    "reason": "computed fact explained by the behavior-preserving test-file split of cf88611; the reviewer himself files it as KNOWN and four tests do fail at base"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\u26aa",
+    "issue": "The extra-regex check is not at \"the top of `_is_destructive`\". It is a helper called after the token loop. Behavior is equivalent, because the memo cache gives exactly one warning. A hostile or deep nesting of `bash -c` or `eval` could still hit Python's recursion limit. I found no `RecursionError` guard, and `main` does not catch exceptions. I did not test this at depth.",
+    "file": "hooks/gateguard_fact_force.py:138",
+    "reason": "single-voice; the reviewer states behavior is equivalent and the recursion half duplicates the cycle-1 deferral already in this ledger"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\ud83d\udfe1",
+    "issue": "The design doc is stale after this rework. It still shows `payload = ... else shlex.join(eval_args)` and prose defending `shlex.join` (design doc lines 49 and 69-84). Its `_punctuation_aware_tokens` listing (line 97 onward) shows the whole-string lexer, not the per-line split, and the `\\n` in `_SHELL_PUNCTUATION_CHARS` now does nothing.",
+    "file": "docs/dev/project-management/designs/00004-close-gateguard-bash-bypasses-v1-design.md:49",
+    "reason": "single-voice medium; `review-close` refuses a single-voice medium/low as a task; the R1 fix task rewrites the same newline contract, so the doc is corrected there"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\ud83d\udfe1",
+    "issue": "Eval pin coverage is thin. Only the `eval grep \"rm -rf\" x` shape is pinned. The two bypass shapes reported last cycle have no direct test: `eval \"rm -rf\" /` and `eval echo \"x; rm -rf /\"`. I confirmed both now deny, so the code is right.",
+    "file": "hooks/tests/test_gateguard_fact_force_eval.py:61",
+    "reason": "single-voice medium; `review-close` refuses a single-voice medium/low as a task; the reviewer confirms both shapes deny today, so no behavior is at risk"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\ud83d\udfe1",
+    "issue": "FIX \u2014 The restored space join makes the single-argument branch redundant. Joining a one-element list already returns the original argument. Replace the conditional with one join and reduce the comment to Bash's argument-joining rule.",
+    "file": "hooks/gateguard_fact_force.py:151",
+    "reason": "single-voice medium; `review-close` refuses a single-voice medium/low as a task; a behavior-preserving simplification, no defect"
+  },
+  {
+    "cycle": 3,
+    "disposition": "discarded",
+    "severity": "\ud83d\udfe1",
+    "issue": "FIX \u2014 The new single-argument `eval` deny test repeats the same command and outcome already covered by `test_eval_destructive_payload_denies`. Keep the existing test and the two new multi-argument cases.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py:111",
+    "reason": "single-voice medium; `review-close` refuses a single-voice medium/low as a task; a duplicate test costs coverage nothing"
+  },
+  {
+    "cycle": 3,
+    "disposition": "settled-deferral",
+    "severity": "\ud83d\udfe1",
+    "issue": "`git checkout --track origin/x`, `git checkout --quiet main` and `git checkout --detach` still deny. The old `git\\s+checkout\\s+--` fragment stays in DESTRUCTIVE_BASH and matches any long option. The PRD says `--track` and branch switching \"stay allowed\".",
+    "file": "hooks/gateguard_fact_force.py:49",
+    "reason": "real PRD-compliance gap (the PRD allows `--track`), but single-voice medium, so it is deferred to batch end rather than discarded, keeping the false-deny visible"
+  },
+  {
+    "cycle": 3,
+    "disposition": "settled-deferral",
+    "severity": "\ud83d\udfe1",
+    "issue": "FIX \u2014 The new test module imports `TestLineOneAndClosingLine` directly. `unittest` discovery collects the imported test class again. The replay lists all six of its methods under the new module.",
+    "file": "hooks/tests/test_gateguard_fact_force_destructive.py:15",
+    "reason": "real test-hygiene defect (duplicate collection), single-voice medium, so deferred to batch end rather than discarded"
   }
 ]
