@@ -245,8 +245,20 @@ class TestMainNeverCrashesOnBadInput(unittest.TestCase):
         self.assertEqual(r.stdout, "")
         self.assertEqual(r.stderr, "")
 
-    def test_null_fields_exit_zero_with_no_output(self) -> None:
-        payload = json.dumps({"tool_input": None, "tool_response": None})
+    def test_null_tool_input_exits_zero_with_no_output(self) -> None:
+        payload = json.dumps({"tool_input": None, "tool_response": {}})
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
+    def test_null_stdout_exits_zero_with_no_output(self) -> None:
+        payload = json.dumps(
+            {
+                "tool_input": {"command": "git commit -m 'fix: x'"},
+                "tool_response": {"stdout": None},
+            }
+        )
         r = run_hook(payload)
         self.assertEqual(r.returncode, 0)
         self.assertEqual(r.stdout, "")
