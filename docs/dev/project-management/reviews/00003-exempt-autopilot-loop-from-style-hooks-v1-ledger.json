@@ -1,0 +1,42 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The loop-mode tests never assert the advisory's content or that it is one line, so the PRD \"one-line advisory\" requirement is unpinned. A multi-line advisory (R2) passes every test.",
+    "file": "hooks/tests/test_prefer_tools.py:619",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The supplied suite exited 0. The design also requires a live Autopilot check that the active hook allows the command and Claude Code delivers the advisory as a system reminder. The review record has no result for that check.",
+    "file": "hooks/prefer_tools.py:105",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The fixture test runs its env-present and env-absent legs sequentially inside one subTest loop with five subprocess calls per prefer_tools row and a 5s timeout each. The runtime is fine at about 0.7s today, but the design doc's real-chain dogfood check (advisory arriving as a system-reminder in the live loop session) has no recorded evidence in the assumptions or capsule.",
+    "file": "docs/dev/project-management/meta/assumptions.md:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "When several segments match, only the first matching segment produces an advisory. The advisory then ends the hook with `allow()`. This is consistent with the spec's \"one advisory\" but is not checked by a test.",
+    "file": "hooks/prefer_tools.py:105",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The supplied fail-first replay produced no results because its interpreter lacked pytest.",
+    "file": "hooks/tests/test_prefer_tools.py:199",
+    "reason": "single-voice"
+  }
+]
