@@ -62,6 +62,7 @@ def main() -> None:
     tool = payload.get("tool_name", "")
     inp = payload.get("tool_input", {})
     target = inp.get("file_path", "") if isinstance(inp, dict) else ""
+    ctx = {"tool": tool, "target": target}
 
     additions: list[tuple[str, int, str]] = []
 
@@ -84,10 +85,10 @@ def main() -> None:
         for label, n in diff_added(old_text, new_text):
             additions.append((label, n, "Write"))
     else:
-        emit("allow", "", hook_id=_HOOK_ID, ctx={"tool": tool, "target": target})
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
     if not additions:
-        emit("allow", "", hook_id=_HOOK_ID, ctx={"tool": tool, "target": target})
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
     lines = ["BLOCKED: change adds lint/type-checker suppression markers.", ""]
     lines += [f"  + {label} (x{n}, in {where})" for label, n, where in additions]
@@ -96,7 +97,7 @@ def main() -> None:
         "Policy: fix the root cause, don't silence warnings.",
         "See aegis/rules/coding-style.md (Warnings section).",
     ]
-    emit("block", "\n".join(lines), hook_id=_HOOK_ID, ctx={"tool": tool, "target": target})
+    emit("block", "\n".join(lines), hook_id=_HOOK_ID, ctx=ctx)
 
 
 if __name__ == "__main__":
