@@ -258,3 +258,13 @@
 {"id":"fab3ac1d","ended_at":1797194976,"elapsed_s":545,"outcome":"ok","detail":null}
 {"id":"921db0e9","ended_at":1797194976,"elapsed_s":545,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797195033,"phase":"review","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
+{"id":"cb95cdc3","kind":"pat","task":"9","queued_at":1797195137,"prompt_bytes":5481}
+{"id":"0994afe7","kind":"tess","task":"10","queued_at":1797195238,"prompt_bytes":58655}
+{"id":"e317e0f3","kind":"tess","task":"10","queued_at":1797195248,"prompt_bytes":27134}
+{"id":"f77a8dd4","kind":"pat","task":"10","queued_at":1797195429,"prompt_bytes":11120}
+{"id":"cb95cdc3","ended_at":1797195503,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"f77a8dd4","ended_at":1797195503,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"0994afe7","ended_at":1797195503,"elapsed_s":null,"outcome":"lost","detail":"open at done/resume handoff"}
+{"id":"e317e0f3","ended_at":1797195503,"elapsed_s":null,"outcome":"lost","detail":"open at done/resume handoff"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797195503,"phase":"done","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797195570,"phase":"build","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
