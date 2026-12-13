@@ -18,7 +18,7 @@ Pipe patterns have first-class replacements:
 - `grep ... | head` → `rg -m <N> pattern path` (caps matches per file)
 - `cat file | jq '...'` → `jq '...' file`
 - `find ... | xargs y` → `rg --files -g '<glob>'`, then call `y` per file
-- `cmd | head` / `cmd | tail` (trimming command output, no file involved) → run `cmd` bare (the Bash tool already truncates long output), or redirect to a file (`cmd > /tmp/x.log`) and `Read` it with `offset`/`limit`
+- `cmd | head` / `cmd | tail` with no file argument (trimming command output) → **allowed** - Read/Grep only read files, not a process's stdout, so no dedicated-tool replacement exists. `cmd | head -n file` / `cmd | tail -n file` (a file argument present) stay denied; `Read` replaces those.
 
 `rg` for ad-hoc shell recon is allowed (faster than grep, respects `.gitignore`). The native Grep/Glob tools are unregistered in some builds; `rg` works everywhere.
 
