@@ -17,8 +17,12 @@ Policy: see this plugin's rules/tools.md.
 import json
 import os
 import re
+import sys
+from typing import NoReturn
 
 from _common import allow, block, read_input
+
+_AUTOPILOT_LOOP_ENV = "_AUTOPILOT_LOOP"
 
 DENY = {
     "grep": (
@@ -86,35 +90,45 @@ def first_meaningful_token(segment: str) -> str:
     return tokens[i] if i < len(tokens) else ""
 
 
+def _loop_advisory(first: str) -> str:
+    target = DENY[first]
+    return f"Loop mode: allowed bash `{first}` (would be blocked interactively). {target}"
+
+
+def allow_with_advisory(advisory: str) -> NoReturn:
+    print(
+        json.dumps(
+            {
+                "hookSpecificOutput": {
+                    "hookEventName": "PreToolUse",
+                    "permissionDecision": "allow",
+                    "additionalContext": advisory,
+                }
+            }
+        )
+    )
+    sys.exit(0)
+
+
 def main() -> None:
     data = read_input()
     cmd = ((data.get("tool_input") or {}).get("command") or "").strip()
     if not cmd:
         allow()
+    loop_mode = _AUTOPILOT_LOOP_ENV in os.environ
     scan = QUOTED_RE.sub("", cmd)
     for segment in SEGMENT_RE.split(scan):
         first = first_meaningful_token(segment)
         target = DENY.get(first)
         if target:
+            if loop_mode:
+                allow_with_advisory(_loop_advisory(first))
             reason = (
                 f"{target}\n"
                 f"Blocked bash `{first}`. "
                 f"This applies inside pipes, chains, and subshells too "
                 f"(e.g. `{first} ... | other`). Policy: aegis/rules/tools.md."
             )
-            if "_AUTOPILOT_LOOP" in os.environ:
-                print(
-                    json.dumps(
-                        {
-                            "hookSpecificOutput": {
-                                "hookEventName": "PreToolUse",
-                                "permissionDecision": "allow",
-                                "additionalContext": reason,
-                            }
-                        }
-                    )
-                )
-                allow()
             block(reason)
     allow()
 
