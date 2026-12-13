@@ -151,10 +151,11 @@ def _is_destructive(command: str) -> bool:
             eval_args = tokens[i + 1:]
             # A single argument is the whole code string `eval` runs - pass it
             # through unquoted (it is not "data" quoted inside a larger
-            # command). Multiple arguments form their own command line, so
-            # re-quote with shlex.join to keep an individually-quoted operand
-            # (e.g. a grep search pattern) looking quoted on recursion.
-            payload = eval_args[0] if len(eval_args) == 1 else shlex.join(eval_args)
+            # command). Multiple arguments form their own command line; real
+            # `eval` joins them with a single plain space and runs that, so
+            # mirror that join rather than re-quoting (shlex.join would hide
+            # a destructive payload inside one individually-quoted operand).
+            payload = eval_args[0] if len(eval_args) == 1 else " ".join(eval_args)
             if payload and _is_destructive(payload):
                 return True
     if _is_git_discard(command):
@@ -178,18 +179,27 @@ def _punctuation_aware_tokens(command: str) -> list[list[str]]:
     `;`/`&`/`|`/newline so a flag of a later, unrelated command
     (`git checkout x;ls -f`) is not attributed to the checkout.
     """
-    try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
-        lexer.whitespace_split = True
-        tokens = list(lexer)
-    except ValueError:
-        return [command.split()]
-    segments: list[list[str]] = [[]]
-    for tok in tokens:
-        if tok and all(ch in _SHELL_PUNCTUATION_CHARS for ch in tok):
-            segments.append([])
-        else:
-            segments[-1].append(tok)
+    # shlex.shlex still treats "\n" as a plain whitespace character even when
+    # it's listed in punctuation_chars, so it is consumed before it can ever
+    # become a punctuation token below. Split on real newlines ourselves
+    # first, then let shlex handle ;/&/| within each line.
+    segments: list[list[str]] = []
+    for line in command.split("\n"):
+        try:
+            lexer = shlex.shlex(line, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
+            lexer.whitespace_split = True
+            tokens = list(lexer)
+        except ValueError:
+            segments.append(line.split())
+            continue
+        current: list[str] = []
+        for tok in tokens:
+            if tok and all(ch in _SHELL_PUNCTUATION_CHARS for ch in tok):
+                segments.append(current)
+                current = []
+            else:
+                current.append(tok)
+        segments.append(current)
     return [s for s in segments if s]
 
 
