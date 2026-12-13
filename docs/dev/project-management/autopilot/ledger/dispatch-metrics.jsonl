@@ -146,3 +146,5 @@
 {"id":"9221c62e","ended_at":1797182116,"elapsed_s":293,"outcome":"ok","detail":null}
 {"id":"7eb80d2a","ended_at":1797182119,"elapsed_s":296,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797182323,"phase":"done","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797182354,"phase":"done","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797182483,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}

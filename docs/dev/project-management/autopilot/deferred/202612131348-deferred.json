@@ -117,6 +117,69 @@
       "cycle": 2,
       "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
       "op_id": "50d81dcbf45f-dd10"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "issue": "`_is_destructive` has no recursion bound, so a long `eval eval eval ...` chain crashes the hook. A 2000-token `eval` chain raised `RecursionError` when I called `_is_destructive` directly. `main()` has no guard, so the real hook would exit non-zero with a traceback. The module docstring says \"Exit code is always 0\", and the PRD says to bound eval recursion like the `-c` recursion and to assert exit 0 on deep nesting. The only nesting test uses 8 layers. `bash -c` nesting is unbounded in the same way.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/gateguard_fact_force.py:150",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 3,
+      "issue": "`git checkout --track origin/x`, `git checkout --quiet main` and `git checkout --detach` still deny. The old `git\\s+checkout\\s+--` fragment stays in DESTRUCTIVE_BASH and matches any long option. The PRD says `--track` and branch switching \"stay allowed\". I confirmed this by calling `_is_destructive` directly. `git checkout -b x --track origin/x` is allowed, and `git switch --detach` is allowed, so the gate treats checkout and switch inconsistently.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/gateguard_fact_force.py:49",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 3,
+      "issue": "FIX \u2014 The new test module imports `TestLineOneAndClosingLine` directly. `unittest` discovery collects the imported test class again. The replay lists all six of its methods under the new module.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/tests/test_gateguard_fact_force_destructive.py:15",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 4,
+      "issue": "A quoted operand containing only a newline still ends the git segment, so a discard flag after it is missed: `git checkout \"<newline>\" -f` returns not-destructive while bash runs a forced checkout. Verified at head c4472dd.",
+      "severity": "high",
+      "consensus": "1/4",
+      "file": "hooks/gateguard_fact_force.py:176",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 4,
+      "issue": "`_split_newlines_quote_aware` ignores backslash escapes, so an escaped quote inside a double-quoted operand ends the quote early and a following discard flag is missed: `git checkout \"a\\\" <newline>\" -f` returns not-destructive. Pre-existing, not a cycle-3 regression.",
+      "severity": "medium",
+      "consensus": "2/4",
+      "file": "hooks/gateguard_fact_force.py:189",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 4,
+      "issue": "The design doc is stale after the newline rework: it still shows `shlex.join(eval_args)` and the whole-string `_punctuation_aware_tokens`, and omits the backslash-newline join and `_split_newlines_quote_aware` (raised by Alice as R3 and Bob as R4).",
+      "severity": "medium",
+      "consensus": "2/4",
+      "file": "docs/dev/project-management/designs/00004-close-gateguard-bash-bypasses-v1-design.md:49",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00004-close-gateguard-bash-bypasses-v1.md"
     }
   ]
 }

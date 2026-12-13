@@ -30,12 +30,22 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 
 ### Batch 202612131348
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
+- [x] 00004-close-gateguard-bash-bypasses-v1 (4 cycles)
 - [ ] 00003-exempt-autopilot-loop-from-style-hooks-v1 (stalled, cap_regression; moved to hold/ for attended resume — see deferred JSON)
-- [ ] 00004-close-gateguard-bash-bypasses-v1 (in progress, build gate)
+- [ ] 00005-add-ci-test-workflow-v1 (backlog)
+- [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (backlog)
+- [ ] 00008-block-invisible-unicode-v1 (backlog)
+- [ ] 00009-add-hook-dry-run-disable-harness-v1 (backlog)
+- [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)
+- [ ] 00011-extract-shared-shell-parser-v1 (backlog)
+- [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
+- [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
+- [ ] 00015-nag-sweep-fix-after-fix-commits-v1 (backlog)
 
 Observations: moved the existing recovery-step text to line 1 of the deny message in `prefer_tools.py`, `block_poll_loops.py`, `block_working_document_redirects.py`, `block_force_push.py`, and added an unattended closing line to gateguard's (now `gateguard_fact_force.py`) six deny texts. Message-text-only change; no verdict logic changes. New test file `hooks/tests/test_deny_first_line.py` pins line 1 via 14 subprocess fixtures. Review converged cycle 1 with no CRITICAL/HIGH findings.
 - Issue #1 (prefer_tools false-positives on piped tail/head) is still open upstream, out of scope.
 - PRD 00003: add a third hook-signaling shape (allow + `additionalContext` advisory) to `prefer_tools.py`, gated on `_AUTOPILOT_LOOP` presence (empty string counts as set). gateguard stays fully active in loop mode — no exemption there. New `hooks/tests/test_loop_fixtures.py` with 14 subprocess fixtures (11 prefer_tools rows expected to flip to allow+advisory under the env, 3 gateguard rows expected to keep denying).
+- PRD 00004 (close-gateguard-bash-bypasses, 4 cycles): closed git-checkout/switch, eval-recursion, and quote/newline-splitting bash bypasses in `gateguard_fact_force.py`'s `_is_destructive`. Rework cap (4) reached cycle 4 with one unresolved HIGH (a quoted-newline-only operand still ends the git segment early, missing a trailing discard flag) plus 2 MEDIUM findings deferred to batch end (backslash-escape handling in `_split_newlines_quote_aware`; design doc staleness). All 3 cap-overflow findings plus 3 earlier review-close deferrals (eval recursion bound, checkout/switch denial inconsistency, duplicate test collection) are recorded in the batch deferred JSON and minted a hold-triage stub (`00018-triage-a-quoted-operand-containing-only-a-newli-v1.md`) for the HIGH.
 
 ## Related context
 
