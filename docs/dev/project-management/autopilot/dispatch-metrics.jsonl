@@ -55,3 +55,39 @@
 {"id":"1f60c96b","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"4c26198f","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797173894,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797175110,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"id":"7e3b17f1","kind":"tess","task":"2","queued_at":1797175191,"prompt_bytes":64414}
+{"id":"5a8c98fc","kind":"tess","task":"2","queued_at":1797175253,"prompt_bytes":43475}
+{"id":"7e50d56f","kind":"tess","task":"2","queued_at":1797175262,"prompt_bytes":43475}
+{"id":"7e50d56f","ended_at":1797175393,"elapsed_s":131,"outcome":"ok","detail":null}
+{"id":"ee4e2232","kind":"tess","task":"2","queued_at":1797175441,"prompt_bytes":6246}
+{"id":"af19f6f6","kind":"tess","task":"2","queued_at":1797175447,"prompt_bytes":6246}
+{"id":"af19f6f6","ended_at":1797175529,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"453e0881","kind":"ivan","task":"2","queued_at":1797175577,"prompt_bytes":5880}
+{"id":"c0b77140","kind":"ivan","task":"2","queued_at":1797175584,"prompt_bytes":5880}
+{"id":"c0b77140","ended_at":1797175627,"elapsed_s":43,"outcome":"ok","detail":null}
+{"id":"d8da6ecc","kind":"tess","task":"3","queued_at":1797175820,"prompt_bytes":43869}
+{"id":"729321ab","kind":"tess","task":"3","queued_at":1797175826,"prompt_bytes":43869}
+{"id":"729321ab","ended_at":1797175928,"elapsed_s":102,"outcome":"ok","detail":null}
+{"id":"0dd21bfd","kind":"ivan","task":"3","queued_at":1797176014,"prompt_bytes":3140}
+{"id":"0dd21bfd","ended_at":1797176087,"elapsed_s":73,"outcome":"ok","detail":null}
+{"id":"c65c49b4","kind":"pat","task":"3","queued_at":1797176148,"prompt_bytes":10169}
+{"id":"186b7341","kind":"pat","task":"3","queued_at":1797176169,"prompt_bytes":10169}
+{"id":"186b7341","ended_at":1797176172,"elapsed_s":3,"outcome":"error","detail":null}
+{"id":"7f13a6fe","kind":"tess","task":"4","queued_at":1797176253,"prompt_bytes":35675}
+{"id":"b5e69b8e","kind":"tess","task":"4","queued_at":1797176259,"prompt_bytes":35675}
+{"id":"b5e69b8e","ended_at":1797176391,"elapsed_s":132,"outcome":"ok","detail":null}
+{"id":"2c541471","kind":"ivan","task":"4","queued_at":1797176456,"prompt_bytes":4524}
+{"id":"2c541471","ended_at":1797176522,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"e08113aa","kind":"pat","task":"4","queued_at":1797176576,"prompt_bytes":11035}
+{"id":"a77d8dd3","kind":"pat","task":"4","queued_at":1797176593,"prompt_bytes":11035}
+{"id":"a77d8dd3","ended_at":1797176597,"elapsed_s":4,"outcome":"error","detail":null}
+{"id":"c65c49b4","ended_at":1797176792,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"e08113aa","ended_at":1797176792,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"7e3b17f1","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"5a8c98fc","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"ee4e2232","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"453e0881","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"d8da6ecc","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"7f13a6fe","ended_at":1797176792,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797176792,"phase":"review","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
