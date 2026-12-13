@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed after 00002 completion review)
+Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 
 ## Key Invariants
 
@@ -28,20 +28,18 @@ Generated: 2026-06-09 (refreshed after 00002 completion review)
 
 ## Active Work
 
-- **PRD 00002 (gateguard hardening): IMPLEMENTED on master** (commits `c7d2b44..cda911c`, all nine deferrals closed). The PRD file sits in `backlog/` with a status banner; **awaiting user confirmation to move backlog/ -> done/** (rule forbids that move without explicit sign-off).
-- **Dirty working tree (deliberate)**: `hooks/tests/test_gateguard_fact_force.py` carries three uncommitted tests (`bc12`-`bc15`); one is a RED test — `bash -O extglob -c "rm -rf /"` bypasses the gate (operand-taking option before `-c` ends the payload scan). PRD 00004 Phase 0 adopts these tests. Suite: 212 pass / 1 fail until then. `.serena/` is untracked (foreign tool dir, not ours).
-- **Backlog (2026-06-09 review)**: 00003 (loop/style-hook exemption; corrected: real filenames, `additionalContext` advisory mechanism, no-path-resolution fact, CHANGELOG task added), 00004 (close gateguard bypasses: operand-flag `-c`, `eval` quoted payload, `find -delete`), 00005 (add CI: pytest matrix + hooks.json integrity test), 00006 (fix prefer_tools stream false positives, closes issue #1; sequence after 00003 — same file).
-- Suggested order: 00004 (closes a live gate hole, adopts the red test) -> 00005 (CI guards everything after) -> 00003 -> 00006.
+- **master is clean at v0.4.1** (released); PRDs 00002-00006 era is long done. Working tree clean except untracked `docs/dev/project-management/autopilot/` runtime state.
+- **PRD 00001 "lead deny messages with the recovery step" selected for this autopilot run** (`prds/wip/`): moves the existing recovery-step text to line 1 of the deny message in `prefer_tools.py`, `block_poll_loops.py`, `block_working_document_redirects.py`, `block_force_push.py`, and adds an unattended closing line to gateguard's (now `gateguard_fact_force.py`) six deny texts. Message-text-only change; no verdict logic changes. New test file `hooks/tests/test_deny_first_line.py` pins line 1 via 14 subprocess fixtures.
+- Issue #1 (prefer_tools false-positives on piped tail/head) is still open upstream but out of scope for PRD 00001.
 
 ## GitHub State
 
-- Repo `buvis/claude-aegis`, branch `master`. Latest tag v0.1.5 (2026-05-31); no GitHub Releases (tag-only). `[Unreleased]` carries the full gateguard Added + four Fixed entries — **0.2.0 is release-ready once the red test is resolved** (operator runs `dev/bin/release minor` manually).
-- 1 open issue: **#1** prefer_tools piped tail/head false positive → now tracked by PRD 00006.
-- No open PRs, no CI at all (no `.github/` — PRD 00005).
+- Repo `buvis/claude-aegis`, branch `master`. Latest release v0.4.1. CodeQL green on master. No open PRs.
+- 1 open issue: **#1** prefer_tools piped tail/head false positive (unrelated to PRD 00001).
 
 ## Project Health
 
-- Master itself is green (212 tests pass on committed code); the working tree is deliberately red (1 in-flight TDD test, see Active Work). No CI safety net. Debt is low and enumerated in the four backlog PRDs.
+- CI (CodeQL) green on master. No stale PRs. Hook test suite is subprocess-based under `hooks/tests/`.
 
 ## Project Memories
 
