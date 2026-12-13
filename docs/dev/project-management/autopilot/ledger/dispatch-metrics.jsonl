@@ -148,3 +148,11 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797182323,"phase":"done","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797182354,"phase":"done","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797182483,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797182514,"phase":"build","prd":"00005-add-ci-test-workflow-v1.md"}
+{"id":"eaafbdbc","kind":"ivan","task":"1","queued_at":1797183325,"prompt_bytes":18953}
+{"id":"c6169977","kind":"ivan","task":"3","queued_at":1797183761,"prompt_bytes":22256}
+{"id":"6107111e","kind":"ivan","task":"3","queued_at":1797183783,"prompt_bytes":19266}
+{"id":"eaafbdbc","ended_at":1797183970,"elapsed_s":194,"outcome":"ok","detail":"closed-by: commit aeef42070a91720b96225c2c3d6a4c075c74dfd1"}
+{"id":"c6169977","ended_at":1797183970,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"6107111e","ended_at":1797183970,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797183970,"phase":"review","prd":"00005-add-ci-test-workflow-v1.md"}
