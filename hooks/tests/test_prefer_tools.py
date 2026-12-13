@@ -344,6 +344,23 @@ class TestStreamHeadTailAllows(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self._assert_plain_allow(cmd)
 
+    def test_allows_plus_offset_count_forms_after_pipe(self) -> None:
+        # `+N` trims from the start instead of the end; still just a count.
+        for cmd in ["cmd | tail -n +2", "cmd | tail -c +5", "cmd | tail --lines +2"]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
+    def test_allows_stdout_redirect_token_after_count_flag(self) -> None:
+        # The redirect targets tail/head's own stdout, not a file operand to
+        # read, so it must not turn the stream-consumer case into a deny.
+        for cmd in [
+            "cmd | tail -5 2>/dev/null",
+            "cmd | tail -5 1>&2",
+            "cmd | tail -5 > out.txt",
+        ]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
     def test_stream_allow_emits_no_advisory_in_loop_mode(self) -> None:
         # An allowed stream tail is not a would-be deny, so loop mode must not
         # wrap it in an advisory envelope; a file tail in loop mode still is.
@@ -459,6 +476,57 @@ class TestGrepPipeMessage(unittest.TestCase):
                 self.assertEqual(r.returncode, 2)
                 self.assertIn("rg <pattern> <path>", r.stderr)
                 self.assertIn("cmd | rg <pattern>", r.stderr)
+
+    def test_piped_grep_message_does_not_name_grep_tool(self) -> None:
+        # The native Grep tool is unregistered; the deny message must route to
+        # the live alternative without naming the unavailable tool.
+        r = run_hook("cmd | grep foo", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertNotIn("grep tool", r.stderr.lower())
+
+
+class TestQuotedEnvAndWrapperFlagDenial(unittest.TestCase):
+    """A quoted value containing a space must not hide the denied binary
+    behind an env assignment or a wrapper flag."""
+
+    def test_denies_cat_behind_quoted_env_assignment_with_space(self) -> None:
+        r = run_hook('FOO="a b" cat f', env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Read", r.stderr)
+
+    def test_denies_cat_behind_sudo_quoted_flag_value_with_space(self) -> None:
+        r = run_hook('sudo -u "a b" cat f', env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Read", r.stderr)
+
+    def test_allows_rg_behind_quoted_env_assignment_without_space(self) -> None:
+        # Near-miss, same shape (quoted env assignment) but no denied binary
+        # and no embedded space: must still allow.
+        r = run_hook('FOO="bar" rg pattern', env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 0)
+
+
+class TestXargsStreamLaundering(unittest.TestCase):
+    """`xargs` turns piped-in names into file operands for head/tail, so the
+    stream-consumer exception must not apply when xargs is the wrapper."""
+
+    def test_denies_tail_fed_filenames_via_xargs(self) -> None:
+        r = run_hook("ls | xargs tail -5", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Read", r.stderr)
+
+    def test_denies_head_fed_filenames_via_xargs(self) -> None:
+        r = run_hook("ls | xargs head -3", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Read", r.stderr)
+
+    def test_allows_sudo_wrapped_tail_after_pipe_unlike_xargs(self) -> None:
+        # Near-miss: sudo does not turn stdin into operands, so it keeps the
+        # stream-consumer exception that xargs must lose.
+        r = run_hook("cmd | sudo tail -n 20", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
 
 
 if __name__ == "__main__":
