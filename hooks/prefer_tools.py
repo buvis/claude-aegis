@@ -52,8 +52,7 @@ DENY = {
 
 DENY_GREP_PIPE = (
     "Use `rg <pattern> <path>` to search a file, or `cmd | rg <pattern>` to "
-    "search a command's output. Grep is unavailable as a native tool in this "
-    "build."
+    "search a command's output."
 )
 
 # Quoted spans are data, not commands. A separator inside one is never a split
@@ -111,11 +110,13 @@ def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
     return segments
 
 
-def _peel(segment: str) -> tuple[int, list[str]]:
-    """Tokenize a segment and return (index of the command word, tokens).
+def _peel(segment: str) -> tuple[int, list[str], list[str]]:
+    """Tokenize a segment and return (index of the command word, tokens, wrappers).
 
     Peels subshell openers, env-var assignments, and wrappers. A quoted span
     (`FOO="a b"`, `-u "a b"`) stays one token, even when it contains spaces.
+    `wrappers` lists the wrapper tokens peeled, in order (e.g. `["sudo",
+    "xargs"]` for `sudo xargs tail -5`).
     """
     seg = segment.strip()
     # Peel any number of subshell openers
@@ -131,13 +132,15 @@ def _peel(segment: str) -> tuple[int, list[str]]:
         i += 1
     # Peel wrappers (and their flags, including a flag's own quoted value,
     # e.g. `sudo -u "a b" cat f`)
+    wrappers = []
     while i < len(tokens) and tokens[i] in WRAPPERS:
+        wrappers.append(tokens[i])
         i += 1
         while i < len(tokens) and tokens[i].startswith("-"):
             i += 1
             if i < len(tokens) and tokens[i][:1] in ("'", '"'):
                 i += 1
-    return i, tokens
+    return i, tokens, wrappers
 
 
 def first_meaningful_token(segment: str) -> str:
@@ -147,7 +150,7 @@ def first_meaningful_token(segment: str) -> str:
     env-var assignments (`LC_ALL=C grep`) and wrappers (`sudo`, `time`, ...) are
     peeled so the denied binary behind them is still seen.
     """
-    i, tokens = _peel(segment)
+    i, tokens, _ = _peel(segment)
     return tokens[i] if i < len(tokens) else ""
 
 
@@ -156,28 +159,19 @@ def _tokens_after_first(segment: str) -> list[str]:
 
     A trailing `)` closes an enclosing `$(...)` and is not part of the segment.
     """
-    i, tokens = _peel(segment.rstrip().rstrip(")"))
+    i, tokens, _ = _peel(segment.rstrip().rstrip(")"))
     return tokens[i + 1 :]
 
 
 def _wrapped_by_xargs(segment: str) -> bool:
-    """True when `xargs` is the wrapper peeled to reach the command word.
+    """True when `xargs` is among the wrappers peeled to reach the command word.
 
     `xargs` turns piped-in names into file operands, so a head/tail it feeds
     is never reading the pipe directly - the stream-consumer exception must
-    not apply (e.g. `ls | xargs tail -5`).
+    not apply (e.g. `ls | xargs tail -5`, `ls | sudo xargs tail -5`).
     """
-    seg = segment.strip()
-    while True:
-        m = SUBSHELL_OPEN_RE.match(seg)
-        if not m:
-            break
-        seg = seg[m.end() :].lstrip()
-    tokens = TOKEN_RE.findall(seg)
-    i = 0
-    while i < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i]):
-        i += 1
-    return i < len(tokens) and tokens[i] == "xargs"
+    _, _, wrappers = _peel(segment)
+    return "xargs" in wrappers
 
 
 def _is_stream_consumer(rest: list[str]) -> bool:
@@ -190,8 +184,13 @@ def _is_stream_consumer(rest: list[str]) -> bool:
             return i == len(rest) - 1
         if _REDIRECT_RE.match(tok):
             # The rest targets head/tail's own stdout/stderr, not a file to
-            # read, e.g. `tail -5 2>/dev/null` or `tail -5 > out.txt`.
-            return True
+            # read, e.g. `tail -5 2>/dev/null` or `tail -5 > out.txt`. Skip
+            # just this token (and, for the bare `>`/`>>` form, the separate
+            # target token after it) and keep scanning what follows.
+            i += 1
+            if re.match(r"^\d*>{1,2}$", tok) and i < len(rest):
+                i += 1
+            continue
         if not _HEAD_TAIL_FLAG_RE.match(tok):
             return False
         if (
