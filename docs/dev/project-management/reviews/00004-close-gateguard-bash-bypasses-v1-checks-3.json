@@ -4,6 +4,7 @@
     "finding": "Carried forward from cycle 2: the queued verification check never reported a result. The cycle-2 fail-first conflict (both new Git tests passing at base 4212a02785c4) is still unverified, and the two named tests moved to hooks/tests/test_gateguard_fact_force_destructive.py in commit cf88611, so the cycle-2 command's -k selection now matches nothing in the file it names. Command corrected to the tests' new home.",
     "file": "hooks/tests/test_gateguard_fact_force_destructive.py",
     "command": "env -u GATEGUARD_BASH_EXTRA_DESTRUCTIVE uv run --no-project --with pytest python -m pytest -q hooks/tests/test_gateguard_fact_force_destructive.py -k 'test_denies_individually_quoted_checkout_tokens or test_denies_path_qualified_git_checkout_discard'",
-    "source": "verify-check"
+    "source": "verify-check",
+    "result": {"exit": 0}
   }
 ]
