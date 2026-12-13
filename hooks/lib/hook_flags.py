@@ -46,7 +46,7 @@ def emit(
         action = "block" if decision == "block" else "allow"
         print(
             f"[DryRun] {hook_id} would {action}: {reason} "
-            f"(tool={ctx['tool']}, target={ctx['target']})",
+            f"(tool={ctx.get('tool', '')}, target={ctx.get('target', '')})",
             file=sys.stderr,
         )
         sys.exit(0)
