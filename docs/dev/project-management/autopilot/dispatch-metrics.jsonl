@@ -294,3 +294,15 @@
 {"id":"1079001b","ended_at":1797201044,"elapsed_s":598,"outcome":"ok","detail":null}
 {"id":"6e8dee06","ended_at":1797201044,"elapsed_s":598,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797201083,"phase":"review","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797201105,"phase":"build","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
+{"id":"730ab22e","kind":"pat","task":"3","queued_at":1797201287,"prompt_bytes":6876}
+{"id":"ea2189f0","kind":"ivan","task":"4","queued_at":1797201408,"prompt_bytes":13954}
+{"id":"62675749","kind":"pat","task":"4","queued_at":1797201491,"prompt_bytes":6224}
+{"id":"86a541b0","kind":"ivan","task":"4","queued_at":1797201527,"prompt_bytes":14506}
+{"id":"5567fd5c","kind":"pat","task":"4","queued_at":1797201575,"prompt_bytes":3458}
+{"id":"730ab22e","ended_at":1797201683,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"62675749","ended_at":1797201683,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"5567fd5c","ended_at":1797201683,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"ea2189f0","ended_at":1797201683,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"86a541b0","ended_at":1797201683,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797201683,"phase":"review","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
