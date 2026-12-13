@@ -38,7 +38,10 @@ class TestEvalDestructive(GateGuardTestCase):
     def test_deeply_nested_eval_does_not_crash(self):
         # 8 layers of eval "..." around a destructive command. Each layer
         # double-escapes the previous one, so depth must stay small (see
-        # test_deeply_nested_bash_dash_c_does_not_crash). No deny-vs-allow claim.
+        # test_deeply_nested_bash_dash_c_does_not_crash). Asserts both that the
+        # hook survives the recursion AND that it still denies at the bottom -
+        # a hook that simply stopped recursing into eval would also "not
+        # crash" while leaving the payload ungated.
         command = "rm -rf /"
         for _ in range(8):
             escaped = command.replace("\\", "\\\\").replace('"', '\\"')
@@ -53,3 +56,10 @@ class TestEvalDestructive(GateGuardTestCase):
         )
         self.assertEqual(r.returncode, 0, f"hook crashed (non-zero exit): stderr={r.stderr!r}")
         self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+        self.assertDenied(r, contains=["rollback"])
+
+    def test_eval_quoted_search_pattern_allows(self):
+        # The destructive token "rm -rf" is DATA inside a quoted grep pattern,
+        # not a command, even when re-joined after eval's own tokenization.
+        r = self.run_hook(self.bash('eval grep "rm -rf" x', session="ev7"))
+        self.assertAllowed(r)
