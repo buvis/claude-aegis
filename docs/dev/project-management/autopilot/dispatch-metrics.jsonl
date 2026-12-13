@@ -134,3 +134,9 @@
 {"id":"ac778306","kind":"ivan","task":"12","queued_at":1797181273,"prompt_bytes":26145}
 {"id":"5ea8fe29","kind":"pat","task":"12","queued_at":1797181453,"prompt_bytes":10934}
 {"id":"10c658ae","kind":"pat","task":"13","queued_at":1797181615,"prompt_bytes":6041}
+{"id":"ac778306","ended_at":1797181742,"elapsed_s":80,"outcome":"ok","detail":"closed-by: commit fcd7defa74aec8e60062fe8053e7101a51765785"}
+{"id":"5ea8fe29","ended_at":1797181742,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"10c658ae","ended_at":1797181742,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"74197539","ended_at":1797181742,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"id":"1185c3f9","ended_at":1797181742,"elapsed_s":null,"outcome":"lost","detail":"open at review/leave handoff"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797181742,"phase":"review","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
