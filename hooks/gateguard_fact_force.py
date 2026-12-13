@@ -55,6 +55,39 @@ DESTRUCTIVE_BASH = re.compile(
 
 _QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 
+_EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str] | None] = {}
+
+
+def _extra_destructive_pattern() -> re.Pattern[str] | None:
+    """Compile GATEGUARD_BASH_EXTRA_DESTRUCTIVE, or None if unset/empty/invalid.
+
+    Memoized in `_EXTRA_PATTERN_CACHE`, keyed on the raw env string, for the
+    lifetime of the process. `_is_destructive` recurses once per `<shell>
+    -c` or `eval` payload layer (an 8-layer nested command recurses 8
+    times), and without memoization an invalid regex would print its
+    stderr warning once per recursion level - violating the PRD's "exactly
+    one stderr warning" requirement. The cache is per-process; the hook
+    process itself is one-shot per tool call, so "once per process" and
+    "once per hook invocation" coincide here. An invalid regex is caught
+    and logged exactly once to stderr as `[gateguard] invalid
+    GATEGUARD_BASH_EXTRA_DESTRUCTIVE: <error>`, cached as `None`, then
+    treated as unset (fail-open) on every subsequent call in this process -
+    a malformed operator regex must never crash the gate or block Bash,
+    and must never spam stderr once discovered invalid.
+    """
+    raw = os.environ.get("GATEGUARD_BASH_EXTRA_DESTRUCTIVE", "")
+    if not raw:
+        return None
+    if raw in _EXTRA_PATTERN_CACHE:
+        return _EXTRA_PATTERN_CACHE[raw]
+    try:
+        pattern = re.compile(raw, re.IGNORECASE)
+    except re.error as exc:
+        print(f"[gateguard] invalid GATEGUARD_BASH_EXTRA_DESTRUCTIVE: {exc}", file=sys.stderr)
+        pattern = None
+    _EXTRA_PATTERN_CACHE[raw] = pattern
+    return pattern
+
 
 def _strip_quoted(command: str) -> str:
     """Remove quoted substrings so destructive tokens in regex args don't trigger.
@@ -119,6 +152,9 @@ def _is_destructive(command: str) -> bool:
             if payload and _is_destructive(payload):
                 return True
     stripped = _strip_quoted(command)
+    extra = _extra_destructive_pattern()
+    if extra is not None and extra.search(stripped):
+        return True
     return bool(DESTRUCTIVE_BASH.search(stripped)) or _is_git_discard(stripped)
 
 
