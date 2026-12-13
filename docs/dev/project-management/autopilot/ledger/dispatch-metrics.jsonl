@@ -179,3 +179,11 @@
 {"kind":"handoff","site":"build","edge":"leave","at":1797187207,"phase":"build","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
 {"kind":"handoff","site":"build","edge":"resume","at":1797187217,"phase":"build","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797187456,"phase":"review","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797187480,"phase":"review","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
+{"id":"4c3d5c55","kind":"bob","task":"review-00006-c1","queued_at":1797187544,"prompt_bytes":12905}
+{"id":"5157e10b","kind":"carl","task":"review-00006-c1","queued_at":1797187544,"prompt_bytes":6600}
+{"id":"4c3d5c55","ended_at":1797187987,"elapsed_s":443,"outcome":"ok","detail":null}
+{"id":"5157e10b","ended_at":1797187990,"elapsed_s":446,"outcome":"ok","detail":null}
+{"id":"4c3d5c55","ended_at":1797188213,"elapsed_s":669,"outcome":"ok","detail":null}
+{"id":"5157e10b","ended_at":1797188213,"elapsed_s":669,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797188254,"phase":"review","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
