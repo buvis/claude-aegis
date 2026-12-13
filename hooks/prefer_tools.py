@@ -95,7 +95,8 @@ def main() -> None:
         target = DENY.get(first)
         if target:
             block(
-                f"Blocked bash `{first}`. {target} "
+                f"{target}\n"
+                f"Blocked bash `{first}`. "
                 f"This applies inside pipes, chains, and subshells too "
                 f"(e.g. `{first} ... | other`). Policy: aegis/rules/tools.md."
             )
