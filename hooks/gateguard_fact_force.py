@@ -148,38 +148,74 @@ def _is_destructive(command: str) -> bool:
             if payload is not None and _is_destructive(payload):
                 return True
         if base == "eval":
-            payload = " ".join(tokens[i + 1:])
+            eval_args = tokens[i + 1:]
+            # A single argument is the whole code string `eval` runs - pass it
+            # through unquoted (it is not "data" quoted inside a larger
+            # command). Multiple arguments form their own command line, so
+            # re-quote with shlex.join to keep an individually-quoted operand
+            # (e.g. a grep search pattern) looking quoted on recursion.
+            payload = eval_args[0] if len(eval_args) == 1 else shlex.join(eval_args)
             if payload and _is_destructive(payload):
                 return True
+    if _is_git_discard(command):
+        return True
     stripped = _strip_quoted(command)
     extra = _extra_destructive_pattern()
     if extra is not None and extra.search(stripped):
         return True
-    return bool(DESTRUCTIVE_BASH.search(stripped)) or _is_git_discard(stripped)
+    return bool(DESTRUCTIVE_BASH.search(stripped))
 
 
-_SEGMENT_SPLIT_RE = re.compile(r"[;&|\n]")
 _DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--discard-changes"}}
+_SHELL_PUNCTUATION_CHARS = ";&|\n"
+
+
+def _punctuation_aware_tokens(command: str) -> list[list[str]]:
+    """Tokenize command into shell-separator-delimited segments, quote-aware.
+
+    Uses `shlex` (not `str.split`) so a quoted operand (`git checkout "-f"`)
+    is kept as one token rather than silently dropped, and splits on
+    `;`/`&`/`|`/newline so a flag of a later, unrelated command
+    (`git checkout x;ls -f`) is not attributed to the checkout.
+    """
+    try:
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return [command.split()]
+    segments: list[list[str]] = [[]]
+    for tok in tokens:
+        if tok and all(ch in _SHELL_PUNCTUATION_CHARS for ch in tok):
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+    return [s for s in segments if s]
+
+
+def _has_discard_checkout_or_switch(tokens: list[str]) -> bool:
+    for i in range(len(tokens) - 1):
+        sub = tokens[i + 1]
+        if os.path.basename(tokens[i]) != "git" or sub not in _DISCARD_ARGS:
+            continue
+        for arg in tokens[i + 2:]:
+            if arg in _DISCARD_ARGS[sub]:
+                return True
+            if arg.startswith("-") and not arg.startswith("--") and "f" in arg:
+                return True
+    return False
 
 
 def _is_git_discard(command: str) -> bool:
     """True if a `git checkout`/`git switch` segment discards working-tree changes.
 
-    Expects quoted substrings already stripped. Splits on shell separators so a
-    flag of a later, unrelated command (`git checkout x;ls -f`) is not
-    attributed to the checkout. A short-flag bundle containing `f` is a force.
+    Matches git by basename (`/usr/bin/git` counts) and tokenizes with
+    `_punctuation_aware_tokens`, so a quoted operand is not stripped out
+    before the scan runs.
     """
-    for segment in _SEGMENT_SPLIT_RE.split(command):
-        tokens = segment.split()
-        for i in range(len(tokens) - 1):
-            sub = tokens[i + 1]
-            if tokens[i] != "git" or sub not in _DISCARD_ARGS:
-                continue
-            for arg in tokens[i + 2:]:
-                if arg in _DISCARD_ARGS[sub]:
-                    return True
-                if arg.startswith("-") and not arg.startswith("--") and "f" in arg:
-                    return True
+    for tokens in _punctuation_aware_tokens(command):
+        if _has_discard_checkout_or_switch(tokens):
+            return True
     return False
 
 CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")

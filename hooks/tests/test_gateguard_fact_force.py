@@ -586,6 +586,30 @@ class TestDestructiveBash(GateGuardTestCase):
             deny=True,
         )
 
+    def test_denies_path_qualified_git_checkout_discard(self):
+        # Git referenced by absolute path must still be recognized by basename.
+        self._assert_each(
+            [
+                "/usr/bin/git checkout -f",
+                "/usr/local/bin/git switch --force main",
+            ],
+            "pqg",
+            deny=True,
+        )
+
+    def test_denies_individually_quoted_checkout_tokens(self):
+        # Quoting one word of the command (not the whole pattern, as in a grep
+        # search) must not strip it out of the scan - "checkout" and "-f" here
+        # are real shell tokens, not search data.
+        self._assert_each(
+            [
+                'git "checkout" -f',
+                'git checkout "-f"',
+            ],
+            "iqt",
+            deny=True,
+        )
+
     def test_allows_git_checkout_branch_forms(self):
         self._assert_each(
             [
