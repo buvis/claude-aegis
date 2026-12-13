@@ -6,9 +6,9 @@ Pure CI/config addition — no runtime hook code changes. Two new leaves under
 existing trees: a GitHub Actions workflow under `.github/workflows/` (new
 top-level dir, standard GitHub location, not part of the plugin's
 `${CLAUDE_PLUGIN_ROOT}` surface) and a new stdlib-only pytest module under the
-existing `hooks/tests/` tree, following the same subprocess-fixture pattern as
-every other test in that directory (per capsule: "Tests live in
-`hooks/tests/`, subprocess-based"). `README.md` gets a one-line badge edit.
+existing `hooks/tests/` tree, which reads the hook manifest and lists the
+hook scripts (per capsule: "Tests live in `hooks/tests/`"). `README.md` gets
+a one-line badge edit.
 No hook, no `hooks.json` entry, no plugin manifest change.
 
 ## Module placement
