@@ -21,11 +21,11 @@ SEPARATORS = {"&&", "||", ";", "|", "&"}
 FORCE_FLAGS = {"-f", "--force", "--force-with-lease"}
 
 BLOCK_MSG = (
+    "If this force push is genuinely needed, ask the user to run it "
+    "themselves with the `!` prefix (e.g. `! git push --force-with-lease "
+    "origin master`), which bypasses this hook.\n"
     "BLOCKED: force push is not run automatically. `git push` with --force, "
-    "-f, --force-with-lease, or a +refspec rewrites remote history. If this "
-    "force push is genuinely needed, ask the user to run it themselves with "
-    "the `!` prefix (e.g. `! git push --force-with-lease origin master`), "
-    "which bypasses this hook. "
+    "-f, --force-with-lease, or a +refspec rewrites remote history. "
     "Policy: aegis/rules/development-workflow.md (Force Push section)."
 )
 
