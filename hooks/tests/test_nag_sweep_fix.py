@@ -264,6 +264,18 @@ class TestMainNeverCrashesOnBadInput(unittest.TestCase):
         self.assertEqual(r.stdout, "")
         self.assertEqual(r.stderr, "")
 
+    def test_null_tool_response_exits_zero_with_no_output(self) -> None:
+        payload = json.dumps(
+            {
+                "tool_input": {"command": "git commit -m 'fix: x'"},
+                "tool_response": None,
+            }
+        )
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
 
 class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
     def test_last_line_wins_for_dash_capital_f_with_diffstat_trailer(self) -> None:
