@@ -46,3 +46,11 @@
 - (Ivan) A trailing `)` is stripped from a segment before its tokens are checked for flags, to handle a stream tail nested inside a command substitution, e.g. `x=$(cargo test | tail -5)`.
 - (Ivan) The existing `SEGMENT_RE` pattern is reused directly inside the new `_WALK_RE` walker rather than introducing a separate `_SEGMENT_SPLIT_RE` constant the design sketched.
 - (Ivan) The grep pipe-position message swap is inlined in `main()` rather than factored into a separate `_deny_reason` helper, since it has exactly one call site.
+
+### Task 4 ([D1] hooks/prefer_tools.py — decision-gate rework)
+
+- (Tess) For the xargs finding's `find . -name x | xargs head -3` example, substituted `ls | xargs head -3` as the producer: `find` is itself a denied binary, so the literal example would already deny on its first segment and the new test couldn't pin the xargs-laundering behavior specifically.
+- (Tess) Treated "two distinct trigger commands denied, one wrapper-level near-miss allowed" per new test class as sufficient DEVON-proofing, matching the existing file's density, given the small well-scoped task and rule 9 (simplicity first).
+- (Ivan, initial) Assumed a wrapper flag's value is quoted-or-absent (skip exactly one token when quoted) for `sudo -u "a b"`, rather than a full per-wrapper flags-with-values table, since only that one case is exercised by the tests.
+- (Ivan, initial) Duplicated the subshell/env-assignment peeling logic between `_peel` and a new `_wrapped_by_xargs` helper rather than widening `_peel`'s return signature, to keep the diff surgical; Pat's review flagged this (LOW) and the retry fixed it by having `_peel` return the peeled wrapper tokens directly.
+- (Ivan, retry) For the bare two-token redirect form (`>`/`>>` followed by a separate target token), treated the target as consumed by the redirect and continued scanning past it, per the retry instruction's explicit wording.
