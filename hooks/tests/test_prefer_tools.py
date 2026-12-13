@@ -62,12 +62,12 @@ class TestBlocks(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
     def test_piped_tail_message_offers_applicable_fix(self) -> None:
-        # `uv sync 2>&1 | tail -20` has no file for Read to open; the message
-        # must route to running the command bare or redirecting to a file.
+        # `uv sync 2>&1 | tail -20` has no file for Read to open: tail reads
+        # the pipe, so the stream-aware rule now allows it outright.
         r = run_hook("uv sync 2>&1 | tail -20", env=NO_LOOP_ENV)
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("run the command bare", r.stderr)
-        self.assertIn("redirect to a file", r.stderr)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
 
     def test_blocks_grep_piped_to_head(self) -> None:
         # The documented pipe case: blocks on the first denied binary.
@@ -279,6 +279,138 @@ class TestLoopExemption(unittest.TestCase):
         # shape just because the exemption env var is present.
         r = run_hook("", env=_env_with_loop("1"))
         self.assertEqual(r.returncode, 0)
+
+
+class TestStreamHeadTailAllows(unittest.TestCase):
+    """`head`/`tail` reading a pipe (right after `|`, no file operand) is a
+    plain allow: exit 0, empty stdout, no advisory."""
+
+    def _assert_plain_allow(self, cmd: str) -> None:
+        r = run_hook(cmd, env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 0, msg=r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
+    def test_allows_tail_on_piped_command_output(self) -> None:
+        for cmd in ["cargo test | tail -20", "cmd | tail -5", "foo | tail -5"]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
+    def test_allows_head_on_piped_command_output(self) -> None:
+        for cmd in ["some-cmd | head -5", "cmd | head -c 100"]:
+            with self.subTest(cmd=cmd):
+                self._assert_plain_allow(cmd)
+
+    def test_allows_every_count_flag_form_after_pipe(self) -> None:
+        flags = ["-n20", "-n 20", "--lines=20", "-20", "-c 100"]
+        for binary in ["tail", "head"]:
+            for flag in flags:
+                cmd = f"cmd | {binary} {flag}"
+                with self.subTest(cmd=cmd):
+                    self._assert_plain_allow(cmd)
+
+    def test_allows_bare_tail_after_pipe_with_no_operand(self) -> None:
+        self._assert_plain_allow("cmd | tail")
+
+    def test_allows_bare_double_dash_with_nothing_after(self) -> None:
+        self._assert_plain_allow("cmd | tail --")
+
+    def test_allows_wrapper_between_pipe_and_tail(self) -> None:
+        self._assert_plain_allow("cmd | sudo tail -n 20")
+
+    def test_stream_allow_emits_no_advisory_in_loop_mode(self) -> None:
+        # An allowed stream tail is not a would-be deny, so loop mode must not
+        # wrap it in an advisory envelope; a file tail in loop mode still is.
+        for value in ["1", ""]:
+            with self.subTest(loop_value=value):
+                env = _env_with_loop(value)
+                r = run_hook("cargo test | tail -20", env=env)
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, "")
+                r_file = run_hook("cmd | tail -20 file.log", env=env)
+                self.assertEqual(r_file.returncode, 0)
+                hso = json.loads(r_file.stdout)["hookSpecificOutput"]
+                self.assertEqual(hso["permissionDecision"], "allow")
+                self.assertIn("tail", hso["additionalContext"])
+
+
+class TestStreamHeadTailDenies(unittest.TestCase):
+    """`head`/`tail` that reads a file, follows a log, or sits behind a
+    non-pipe separator stays denied."""
+
+    def _assert_denied(self, cmd: str) -> None:
+        r = run_hook(cmd, env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2, msg=f"{cmd!r} was not denied")
+        self.assertEqual(r.stdout, "")
+        self.assertTrue(r.stderr)
+
+    def test_denies_head_and_tail_on_a_file(self) -> None:
+        for cmd in ["tail -100 file.log", "head file", "tail -100 file.log | rg x"]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_follow_mode_in_and_out_of_pipe(self) -> None:
+        for cmd in ["tail -f log", "cmd | tail -f log"]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_file_operand_after_pipe(self) -> None:
+        for cmd in [
+            "cmd | tail -20 file.log",
+            "cmd | head -5 file.log",
+            'cmd | tail -n 20 "file.log"',
+        ]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_piped_tail_with_file_operand_routes_to_read(self) -> None:
+        r = run_hook("cmd | tail -20 file.log", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Read", r.stderr)
+        self.assertIn("tail", r.stderr)
+
+    def test_denies_operand_after_double_dash(self) -> None:
+        # After `--`, even an option-shaped token is a literal file operand.
+        for cmd in ["cmd | tail -- file", "cmd | tail -- -20"]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_tail_behind_non_pipe_separator(self) -> None:
+        for cmd in [
+            "cargo test && tail f.log",
+            "cargo test && tail out.log",
+            "echo $(tail f.log)",
+            "cargo test; tail out.log",
+            "cargo test || tail out.log",
+            "cargo test; `tail out.log`",
+        ]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_count_from_command_substitution(self) -> None:
+        for cmd in ['cmd | tail -n "$(cat file)"', "cmd | tail -n $(cat file)"]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_operand_supplied_by_adjacent_substitution(self) -> None:
+        # The real operand comes from an unchecked `$(...)` segment.
+        for cmd in [
+            "foo | tail $(echo /etc/passwd)",
+            "foo | tail -n $(cat count_file)",
+        ]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+
+class TestGrepPipeMessage(unittest.TestCase):
+    def test_piped_grep_message_names_file_and_stream_forms(self) -> None:
+        # Two different stream producers: the message must not be keyed to one.
+        for cmd in ["ps aux | grep foo", "git log | grep fix"]:
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd, env=NO_LOOP_ENV)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("rg <pattern> <path>", r.stderr)
+                self.assertIn("cmd | rg <pattern>", r.stderr)
 
 
 if __name__ == "__main__":
