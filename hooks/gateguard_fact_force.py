@@ -112,7 +112,33 @@ def _is_destructive(command: str) -> bool:
             payload = _find_shell_c_payload(tokens, i)
             if payload is not None and _is_destructive(payload):
                 return True
-    return bool(DESTRUCTIVE_BASH.search(_strip_quoted(command)))
+    stripped = _strip_quoted(command)
+    return bool(DESTRUCTIVE_BASH.search(stripped)) or _is_git_discard(stripped)
+
+
+_SEGMENT_SPLIT_RE = re.compile(r"[;&|\n]")
+_DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--discard-changes"}}
+
+
+def _is_git_discard(command: str) -> bool:
+    """True if a `git checkout`/`git switch` segment discards working-tree changes.
+
+    Expects quoted substrings already stripped. Splits on shell separators so a
+    flag of a later, unrelated command (`git checkout x;ls -f`) is not
+    attributed to the checkout. A short-flag bundle containing `f` is a force.
+    """
+    for segment in _SEGMENT_SPLIT_RE.split(command):
+        tokens = segment.split()
+        for i in range(len(tokens) - 1):
+            sub = tokens[i + 1]
+            if tokens[i] != "git" or sub not in _DISCARD_ARGS:
+                continue
+            for arg in tokens[i + 2:]:
+                if arg in _DISCARD_ARGS[sub]:
+                    return True
+                if arg.startswith("-") and not arg.startswith("--") and "f" in arg:
+                    return True
+    return False
 
 CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
 
