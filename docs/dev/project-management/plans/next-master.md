@@ -16,3 +16,4 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Commit it in the dotfiles repo (warrant).
 3. Release aegis
    Then: `/plugin update aegis@buvis-plugins`, a new session, and one live `fix:` commit to see the nag line (PRD 00015).
+4. Walk the 45 agoge findings before the push: /run-agoge --resume docs/dev/project-management/audit-results/agoge-2026-12-14.md

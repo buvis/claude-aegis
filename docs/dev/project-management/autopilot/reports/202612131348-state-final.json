@@ -1,0 +1,246 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612131348",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00001-lead-deny-messages-with-recovery-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 3,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00004-close-gateguard-bash-bypasses-v1.md",
+        "cycles": 4,
+        "autonomous_decisions": 30,
+        "escalated_decisions": 0,
+        "tasks_completed": 13,
+        "tasks_total": 13,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00005-add-ci-test-workflow-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 19,
+        "escalated_decisions": 0,
+        "tasks_completed": 5,
+        "tasks_total": 5,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00009-add-hook-dry-run-disable-harness-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 8,
+        "escalated_decisions": 0,
+        "tasks_completed": 10,
+        "tasks_total": 10,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00015-nag-sweep-fix-after-fix-commits-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 12,
+        "escalated_decisions": 0,
+        "tasks_completed": 5,
+        "tasks_total": 5,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.4.1",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "parks_consecutive": 0,
+    "catchup_completed_at": "2026-12-13T19:30:00Z",
+    "catchup_head_sha": "b2abd024af578e85cc371c36fb7b569cf3339024",
+    "minted_stubs": [
+      "00016-triage-r1-4b4b188-v1.md",
+      "00017-triage-r1-self-entercontext-needs-python-3-11-o-v1.md",
+      "00018-triage-a-quoted-operand-containing-only-a-newli-v1.md",
+      "00019-triage-r2-d4c0054-v1.md",
+      "00020-triage-r2-the-output-redirect-skip-in-is-stream-v1.md"
+    ]
+  },
+  "prd": "00015-nag-sweep-fix-after-fix-commits-v1.md",
+  "catchup_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "qwen_preflight": {
+    "batch_id": "202612131348",
+    "outcome": "healthy"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "cycle": 2,
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00001-lead-deny-messages-with-recovery-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00003-exempt-autopilot-loop-from-style-hooks-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00004-close-gateguard-bash-bypasses-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00004-close-gateguard-bash-bypasses-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00004-close-gateguard-bash-bypasses-v1-review-3.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00005-add-ci-test-workflow-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00005-add-ci-test-workflow-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00006-fix-prefer-tools-stream-false-positives-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00009-add-hook-dry-run-disable-harness-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00009-add-hook-dry-run-disable-harness-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00015-nag-sweep-fix-after-fix-commits-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00015-nag-sweep-fix-after-fix-commits-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00015-nag-sweep-fix-after-fix-commits-v1-review-2.md::tail-sweep"
+  ],
+  "phases_completed": [
+    "review"
+  ],
+  "replan_count": 0,
+  "prd_budget_since": "2026-12-13T21:47:52Z",
+  "design_mode": "run",
+  "design_doc": "docs/dev/project-management/designs/00015-nag-sweep-fix-after-fix-commits-v1-design.md",
+  "autonomous_decisions": [
+    {
+      "type": "autonomous",
+      "cycle": 0,
+      "severity": "n/a",
+      "issue": "Design choice for PRD 00015 nag_sweep_fix hook",
+      "action": "Chose a new PostToolUse/Bash hook reading gits commit summary line from tool_response.stdout, gated on a git-commit command check, reading the last bracket-shaped summary match for fix: type detection.",
+      "reason": "3 review dispatches (claude, codex, codex) found 3 real blockers (missing command gate, hooks.json nesting ambiguity, first-match-vs-last-match ordering), all fixed in the design doc; remaining non-blockers/questions (amend re-nag, --quiet detection gap, exotic ] branch names, no is_disabled kill switch) accepted as documented low-impact gaps on an advisory-only hook that never blocks."
+    },
+    {
+      "cycle": 1,
+      "issue": "`main()` has no catch-all, so the handler exits 1 on some payloads. The PRD and design require exit 0 with no output on every path, including the handler's own errors. I ran the hook with three payloads: `{\"tool_input\":null}`, a string `tool_response`, and a non-string `command`. All three gave exit 1 and a traceback (`AttributeError` on `None.get`, `AttributeError` on `str.get`, and `TypeError` from `re.search(int)`). A try/except around the body that exits 0 would fix it.",
+      "severity": "high",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "No test covers the PRD's \"handler itself raises, so exit 0 with no output\" error case. The design's test outline requires a non-dict `tool_input`, a non-string `command` or `tool_response`, and similar. `TestMainNeverCrashesOnBadInput` only covers malformed JSON and empty stdin, which `read_input()` already absorbs. A test with such a payload would fail against the current code, so it would pin the missing catch-all.",
+      "severity": "high",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The last-summary-line rule is untested against multi-line editor or `-F` bodies. The type is read from the subject in stdout, as the spec requires. Existing tests simulate this only through the `-m` payload shape. No test uses a `-F` or editor command line with a matching stdout.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "`COMMIT_LINE_RE` departs from the design contract's `COMMIT_SUMMARY_RE` (`^\\[[^\\]\\n]*? sha\\] (.+)$`) and is looser in three ways the reviewers name separately. ALICE: the implemented `.+?` tolerates a `]` inside a branch name, so the design's documented accepted gap does not apply, and `\\s*(.*)` also accepts an empty subject; either align with the contract or note the deliberate change, and add a test for whichever is intended. BOB: the summary matcher accepts `[master abc1234]fix: x` as a completed fix, while the specified Git summary requires a space after the closing bracket. CARL: COMMIT_LINE_RE uses .+? instead of [^\\]\\n]*?, allowing cross-bracket matching on multi-bracket lines.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "issue": "R4/R6/R10: three reviewers raised the same COMMIT_LINE_RE looseness at hooks/nag_sweep_fix.py:20 in three wordings the consolidator did not merge",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "merged model-side into one R4 row at three-of-four consensus and classified it as a fix (cycle 1)",
+      "reason": "the single-voice discard rule exists to drop lone opinions; three of four reviewers naming the same line is consensus, and review-close enforces the rule from the Consensus cell, so the cell had to state the real consensus"
+    },
+    {
+      "issue": "R1 (4/4 high) missing catch-all in main(); R2 (3/4 high) no test for the handler-raises path; R3 (2/4 medium) no -F/editor coverage; R4 (3/4 medium) summary-line regex looser than the design contract",
+      "severity": "high",
+      "cycle": 1,
+      "action": "auto-fixed: queued as rework tasks 3 and 4 at sonnet (cycle 1)",
+      "reason": "each fix is additive (a try/except boundary, tighter regex, extra tests) and changes no signature or schema, so the auto-fix row applies; no CRITICAL row, so no rework design was run"
+    },
+    {
+      "issue": "R5, R7, R8, R9, R11, R12, R13: seven single-voice medium/low rows",
+      "severity": "low",
+      "cycle": 1,
+      "action": "discarded as single-voice and ledgered (cycle 1)",
+      "reason": "the Classification single-voice rule; each is recorded in the PRD ledger with its reason so a re-raise is auto-dismissed next cycle"
+    },
+    {
+      "cycle": 2,
+      "issue": "test_malformed_payload_shapes_exit_zero_with_no_output puts two bad shapes in one payload. `tool_input` is a string, so `.get` raises on line 50 of hooks/nag_sweep_fix.py before `tool_response.stdout: 12345` is read. The non-string-stdout path (`(output or \"\").splitlines()` on an int) and the `null` field cases are never exercised. Split it into one payload per shape. Give the numeric-stdout case a matching `git commit` command so it reaches the splitlines call.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 2,
+      "issue": "The new class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes pins existing behaviour, so both tests would also pass on the pre-change code. That is acceptable, since they close the R3 coverage gap. The method name `..._with_multiline_body` is misleading for the `-F` case, whose stdout has only a diffstat line after the summary.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "issue": "R1/R2 (cycle 2): malformed-payload test covers only one shape; tail-sweep method name misleading for the -F case",
+      "severity": "medium",
+      "cycle": 2,
+      "action": "auto-fix via tail sweep task 5",
+      "reason": "two-reviewer consensus, additive test-only fixes, no CRITICAL/HIGH remained so the cycle converged"
+    },
+    {
+      "issue": "R3, R4, R5 (cycle 2): untested tightened COMMIT_LINE_RE; exact /sweep-fix {sha} string unasserted; no end-to-end -F/editor test through main()",
+      "severity": "low",
+      "cycle": 2,
+      "action": "discarded, ledgered",
+      "reason": "single-voice (1/4) medium or low findings; recorded in the settled-decisions ledger so a re-raise is auto-dismissed"
+    }
+  ],
+  "tasks": [],
+  "work_start_sha": "770945f9830578ba71e7433d4e95c113a3d19d46",
+  "repo_root": "/Users/bob/git/src/github.com/buvis/claude-aegis",
+  "contract_card": "step: cycle 2 tail sweep finished for 00015-nag-sweep-fix-after-fix-commits-v1 (task 5 micro-lane rework, Pat review resolved both closures); phase-done --outcome converged committed phase/next_phase=done\ninvariants: do NOT reopen review; cycle stays 2; next session enters Phase 9 (phase-done.md) directly via the \"review\" in phases_completed loop-level skip\nnext: Phase 9 finalize - verified wip->done move, batch report append, continuation check",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "done",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "rework_task_ids": [
+    "5"
+  ]
+}
