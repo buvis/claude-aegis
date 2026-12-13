@@ -411,6 +411,26 @@ class TestDestructiveBash(GateGuardTestCase):
         r = self.run_hook(self.bash("bash -c \"grep -iE 'rm -rf' f\"", session="bc6"))
         self.assertAllowed(r)
 
+    def test_eval_multi_arg_destructive_payload_denies(self):
+        # Real `eval` joins its multiple arguments with a plain space before
+        # running them: `eval "rm -rf" /` executes `rm -rf /`. A recursive
+        # check that re-quotes the args with shlex.join instead would hide
+        # "rm -rf" as a quoted substring and wrongly allow this.
+        r = self.run_hook(self.bash('eval "rm -rf" /', session="ev1"))
+        self.assertDenied(r)
+
+    def test_eval_multi_arg_with_quoted_operand_destructive_payload_denies(self):
+        # Same space-joined-args bypass, but the destructive text sits inside
+        # one individually-quoted argument of a multi-argument eval call.
+        r = self.run_hook(self.bash('eval echo "x; rm -rf /"', session="ev2"))
+        self.assertDenied(r)
+
+    def test_eval_single_arg_destructive_payload_still_denies(self):
+        # Single-argument eval: the whole string is the code eval runs.
+        # Regression guard that the single-argument path still denies.
+        r = self.run_hook(self.bash('eval "rm -rf /"', session="ev3"))
+        self.assertDenied(r)
+
     def test_path_qualified_shell_destructive_payload_denies(self):
         # Shell referenced by absolute path (/bin/bash, /bin/sh) with -c and a
         # destructive payload. A hook that only matches the bare name will allow.
@@ -625,6 +645,21 @@ class TestDestructiveBash(GateGuardTestCase):
             "coa",
             deny=False,
         )
+
+    def test_allows_newline_separated_unrelated_flag_on_second_line(self):
+        # Two real shell lines: line 1 is a benign branch checkout, line 2 is
+        # an unrelated "-f" flag use that is NOT a checkout discard. The
+        # newline must split them into separate segments, so the line-2 flag
+        # is never attributed to the line-1 checkout.
+        r = self.run_hook(self.bash("git checkout feature\nls -f", session="nl1"))
+        self.assertAllowed(r)
+
+    def test_denies_checkout_discard_on_second_newline_segment(self):
+        # Line 1 is benign; line 2 BY ITSELF is a destructive checkout
+        # discard form. The newline split must still let each segment be
+        # scanned for its own destructive form.
+        r = self.run_hook(self.bash("echo hi\ngit checkout -f", session="nl2"))
+        self.assertDenied(r)
 
     def test_allows_git_switch_branch_forms(self):
         # A branch named "force" is not --force; --detach is a non-discard flag.
