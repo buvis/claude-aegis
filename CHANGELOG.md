@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **aegis**: prefer_tools no longer denies `cmd | head` / `cmd | tail` when trimming a command's stdout (closes GitHub issue #1); a file-reading form (`cmd | tail -n file`) still denies.
 - **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed, a path-qualified git such as `/usr/bin/git checkout -f`, and an individually-quoted operand such as `git checkout "-f"`), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check.
 - **aegis**: gateguard's command tokenizer no longer misses a destructive `git checkout`/`git switch` discard form split across a shell line continuation or hidden behind a quoted operand containing a literal newline.
 
