@@ -196,10 +196,10 @@ class TestLoopExemption(unittest.TestCase):
     """`_AUTOPILOT_LOOP` presence in the subprocess environment flips a
     would-be deny into an allow-with-advisory envelope."""
 
-    def test_loop_env_set_nonempty_allows_every_deny_fixture_with_envelope(
-        self,
+    def _assert_allows_every_deny_fixture_with_envelope(
+        self, loop_value: str
     ) -> None:
-        env = _env_with_loop("1")
+        env = _env_with_loop(loop_value)
         for cmd in DENY_FIXTURE_COMMANDS:
             with self.subTest(cmd=cmd):
                 r = run_hook(cmd, env=env)
@@ -211,21 +211,16 @@ class TestLoopExemption(unittest.TestCase):
                 self.assertIsInstance(hso["additionalContext"], str)
                 self.assertTrue(hso["additionalContext"])
 
+    def test_loop_env_set_nonempty_allows_every_deny_fixture_with_envelope(
+        self,
+    ) -> None:
+        self._assert_allows_every_deny_fixture_with_envelope("1")
+
     def test_loop_env_set_empty_string_allows_every_deny_fixture_with_envelope(
         self,
     ) -> None:
         # Presence, not truthiness: an empty string still counts as "set".
-        env = _env_with_loop("")
-        for cmd in DENY_FIXTURE_COMMANDS:
-            with self.subTest(cmd=cmd):
-                r = run_hook(cmd, env=env)
-                self.assertEqual(r.returncode, 0)
-                payload = json.loads(r.stdout)
-                hso = payload["hookSpecificOutput"]
-                self.assertEqual(hso["hookEventName"], "PreToolUse")
-                self.assertEqual(hso["permissionDecision"], "allow")
-                self.assertIsInstance(hso["additionalContext"], str)
-                self.assertTrue(hso["additionalContext"])
+        self._assert_allows_every_deny_fixture_with_envelope("")
 
     def test_loop_env_values_both_produce_nonempty_distinct_advisories(
         self,
@@ -246,12 +241,9 @@ class TestLoopExemption(unittest.TestCase):
         ]
         self.assertTrue(ctx_cat)
         self.assertTrue(ctx_grep)
-
-    def test_loop_env_absent_denies_exactly_as_without_the_feature(self) -> None:
-        r = run_hook("cat file", env=NO_LOOP_ENV)
-        self.assertEqual(r.returncode, 2)
-        self.assertIn("Read", r.stderr)
-        self.assertEqual(r.stdout, "")
+        self.assertIn("cat", ctx_cat)
+        self.assertIn("grep", ctx_grep)
+        self.assertNotEqual(ctx_cat, ctx_grep)
 
     def test_similarly_named_env_var_does_not_satisfy_the_exemption(self) -> None:
         # Near-miss sharing a prefix with the real variable name: presence of
@@ -278,9 +270,9 @@ class TestLoopExemption(unittest.TestCase):
         r = run_hook("rg foo", env=_env_with_loop("1"))
         self.assertEqual(r.returncode, 0)
 
-    def test_non_denied_command_allowed_with_loop_env_absent(self) -> None:
-        r = run_hook("rg foo", env=NO_LOOP_ENV)
-        self.assertEqual(r.returncode, 0)
+    # test_allows_rg (TestAllows) already pins the env-absent, non-denied
+    # case; test_blocks_bare_cat (TestBlocks) already pins the env-absent
+    # deny case for `cat` — neither is repeated here.
 
     def test_empty_command_allowed_with_loop_env_set(self) -> None:
         # Boundary: the empty-input short circuit must not crash or change
