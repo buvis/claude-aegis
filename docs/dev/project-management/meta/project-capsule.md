@@ -28,9 +28,11 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 
 ## Active Work
 
-- **master is clean at v0.4.1** (released); PRDs 00002-00006 era is long done. Working tree clean except untracked `docs/dev/project-management/autopilot/` runtime state.
-- **PRD 00001 "lead deny messages with the recovery step" selected for this autopilot run** (`prds/wip/`): moves the existing recovery-step text to line 1 of the deny message in `prefer_tools.py`, `block_poll_loops.py`, `block_working_document_redirects.py`, `block_force_push.py`, and adds an unattended closing line to gateguard's (now `gateguard_fact_force.py`) six deny texts. Message-text-only change; no verdict logic changes. New test file `hooks/tests/test_deny_first_line.py` pins line 1 via 14 subprocess fixtures.
-- Issue #1 (prefer_tools false-positives on piped tail/head) is still open upstream but out of scope for PRD 00001.
+### Batch 202612131348
+- [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
+
+Observations: moved the existing recovery-step text to line 1 of the deny message in `prefer_tools.py`, `block_poll_loops.py`, `block_working_document_redirects.py`, `block_force_push.py`, and added an unattended closing line to gateguard's (now `gateguard_fact_force.py`) six deny texts. Message-text-only change; no verdict logic changes. New test file `hooks/tests/test_deny_first_line.py` pins line 1 via 14 subprocess fixtures. Review converged cycle 1 with no CRITICAL/HIGH findings.
+- Issue #1 (prefer_tools false-positives on piped tail/head) is still open upstream, out of scope.
 
 ## GitHub State
 
