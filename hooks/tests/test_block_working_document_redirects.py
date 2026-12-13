@@ -10,17 +10,23 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[1] / "block_working_document_redirects.py"
 
 
-def run_hook(cmd: str | None) -> subprocess.CompletedProcess[str]:
+def run_hook(
+    cmd: str | None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     if cmd is None:
         payload = ""
     else:
         payload = json.dumps({"tool_input": {"command": cmd}})
+    run_env = None
+    if env is not None:
+        run_env = {**os.environ, **env}
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=payload,
         capture_output=True,
         text=True,
         timeout=5,
+        env=run_env,
     )
 
 
@@ -77,6 +83,20 @@ class TestBlocks(unittest.TestCase):
     def test_blocks_tee_to_dev_tmp(self) -> None:
         r = run_hook("echo foo | tee docs/dev/tmp/x.md")
         self.assertEqual(r.returncode, 2)
+
+    def test_dry_run_previews_block_without_blocking(self) -> None:
+        r = run_hook(
+            "echo foo | tee docs/dev/project-management/x.md",
+            env={"BUVIS_HOOK_DRY_RUN": "1"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[DryRun] block_working_document_redirects would block:", r.stderr
+        )
+        self.assertIn("tool=Bash", r.stderr)
+        self.assertIn(
+            "target=echo foo | tee docs/dev/project-management/x.md", r.stderr
+        )
 
 
 class TestAllows(unittest.TestCase):

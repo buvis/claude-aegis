@@ -11,14 +11,20 @@ from pathlib import Path
 HOOK = Path(__file__).resolve().parents[1] / "protect_config.py"
 
 
-def run_hook(payload: dict | None) -> subprocess.CompletedProcess[str]:
+def run_hook(
+    payload: dict | None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
     stdin_text = json.dumps(payload) if payload is not None else ""
+    run_env = None
+    if env is not None:
+        run_env = {**os.environ, **env}
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=stdin_text,
         capture_output=True,
         text=True,
         timeout=5,
+        env=run_env,
     )
 
 
@@ -110,6 +116,16 @@ class TestProtectConfig(unittest.TestCase):
             timeout=5,
         )
         self.assertEqual(r.returncode, 0)
+
+    def test_dry_run_previews_block_without_blocking(self) -> None:
+        r = run_hook(
+            {"tool_input": {"file_path": "/repo/.eslintrc.js"}},
+            env={"BUVIS_HOOK_DRY_RUN": "1"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("[DryRun] protect_config would block:", r.stderr)
+        self.assertIn("tool=", r.stderr)
+        self.assertIn("target=/repo/.eslintrc.js", r.stderr)
 
     def test_allows_eslintrc_js_when_disabled_via_env_var(self) -> None:
         env = dict(os.environ, BUVIS_DISABLED_HOOKS="protect_config")

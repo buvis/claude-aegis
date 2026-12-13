@@ -179,6 +179,16 @@ class TestBlocks(unittest.TestCase):
         r = run_hook('git -c core.editor=true commit -m "Bad capital"')
         self.assertEqual(r.returncode, 2)
 
+    def test_dry_run_previews_block_without_blocking(self) -> None:
+        cmd = 'git commit -m "fix: something\n\nSigned-Off-By: someone"'
+        r = run_hook(cmd, env={"BUVIS_HOOK_DRY_RUN": "1"})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[DryRun] validate_commit_msg would block:", r.stderr
+        )
+        self.assertIn("tool=Bash", r.stderr)
+        self.assertIn(f"target={cmd}", r.stderr)
+
 
 class TestHeredoc(unittest.TestCase):
     """Heredoc commit construction is forbidden outright (policy: plain -m)."""

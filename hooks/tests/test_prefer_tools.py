@@ -113,6 +113,15 @@ class TestBlocks(unittest.TestCase):
         r = run_hook("time grep -r foo .", env=NO_LOOP_ENV)
         self.assertEqual(r.returncode, 2)
 
+    def test_dry_run_previews_block_without_blocking(self) -> None:
+        env = dict(NO_LOOP_ENV)
+        env["BUVIS_HOOK_DRY_RUN"] = "1"
+        r = run_hook("cat file", env=env)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("[DryRun] prefer_tools would block:", r.stderr)
+        self.assertIn("tool=Bash", r.stderr)
+        self.assertIn("target=cat file", r.stderr)
+
 
 class TestAllows(unittest.TestCase):
     def test_allows_rg(self) -> None:

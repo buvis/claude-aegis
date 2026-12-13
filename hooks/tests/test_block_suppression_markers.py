@@ -98,6 +98,18 @@ class TestBlocks(unittest.TestCase):
         r = run_hook({"tool_name": "Write", "tool_input": {"file_path": path, "content": content}})
         self.assertEqual(r.returncode, 2)
 
+    def test_dry_run_previews_block_without_blocking(self) -> None:
+        r = run_hook(
+            edit("x = 1", "x = 1  " + marker(" noqa")),
+            env={"BUVIS_HOOK_DRY_RUN": "1"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[DryRun] block_suppression_markers would block:", r.stderr
+        )
+        self.assertIn("tool=Edit", r.stderr)
+        self.assertIn("target=)", r.stderr)
+
     def test_allows_when_disabled_via_env_on_payload_that_would_block(self) -> None:
         r = run_hook(
             edit("x = 1", "x = 1  " + marker(" noqa")),
