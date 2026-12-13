@@ -108,9 +108,14 @@ def _is_destructive(command: str) -> bool:
     except ValueError:
         tokens = []
     for i, tok in enumerate(tokens):
-        if os.path.basename(tok) in _SHELL_C_NAMES:
+        base = os.path.basename(tok)
+        if base in _SHELL_C_NAMES:
             payload = _find_shell_c_payload(tokens, i)
             if payload is not None and _is_destructive(payload):
+                return True
+        if base == "eval":
+            payload = " ".join(tokens[i + 1:])
+            if payload and _is_destructive(payload):
                 return True
     stripped = _strip_quoted(command)
     return bool(DESTRUCTIVE_BASH.search(stripped)) or _is_git_discard(stripped)
