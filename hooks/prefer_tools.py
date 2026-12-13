@@ -7,6 +7,9 @@ pipe/chain/subshell. `cat|head|tail` have a dedicated Read tool (`offset`/
 native-build bug), so `grep`/`find` route to `rg` for a targeted search or the
 `Explore` agent for broad fan-out, not to Grep/Glob.
 
+Exception: `head`/`tail` right after a `|` with no file operand (only count
+flags, e.g. `cmd | tail -20`) reads the pipe, not a file, so it is allowed.
+
 `rg` is allowed (faster than grep, respects .gitignore).
 `jq` is allowed; the right replacement for `cat file | jq '...'` is
 `jq '...' file`, not Read.
@@ -47,14 +50,33 @@ DENY = {
     ),
 }
 
-# Quoted spans are data, not commands. Strip them before splitting so a denied
-# word inside a string (`git commit -m 'see a | grep b'`) is never parsed as a
-# real pipeline segment and wrongly blocked. Safe here because the input is a
-# shell command, where quotes are genuine delimiters.
+DENY_GREP_PIPE = (
+    "Use `rg <pattern> <path>` to search a file, or `cmd | rg <pattern>` to "
+    "search a command's output. The native Grep tool is unavailable in this "
+    "build."
+)
+
+# Quoted spans are data, not commands. A separator inside one is never a split
+# point, so a denied word inside a string (`git commit -m 'see a | grep b'`) is
+# never parsed as a real pipeline segment and wrongly blocked. Safe here because
+# the input is a shell command, where quotes are genuine delimiters.
 QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 
 # Split a command into segments on shell separators: | ; && || and subshell openers $( `
 SEGMENT_RE = re.compile(r"\|\|?|&&|;|\$\(|`")
+
+# Walk a command: a quoted span is skipped, a separator (group 1) splits.
+_WALK_RE = re.compile(f"{QUOTED_RE.pattern}|({SEGMENT_RE.pattern})")
+
+# head/tail flags that never name a file. `-f`/`-F`/`--follow` are absent on
+# purpose: follow mode stays denied even after a pipe.
+_HEAD_TAIL_FLAG_RE = re.compile(
+    r"^(-[nc]\d*|--lines(=\d+)?|--bytes(=\d+)?|-\d+|-[qvz]+|--quiet|--silent|--verbose|--zero-terminated)$"
+)
+# Flags whose count may come as the next token (`-n 20`).
+_SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
+# A count token, bare or quoted (`20`, `"20"`).
+_COUNT_RE = re.compile(r"^(['\"]?)\d+\1$")
 
 # Inside one segment, strip leading subshell openers like $(  or `
 SUBSHELL_OPEN_RE = re.compile(r"^\s*(\$\(|`)\s*")
@@ -63,12 +85,27 @@ SUBSHELL_OPEN_RE = re.compile(r"^\s*(\$\(|`)\s*")
 WRAPPERS = {"xargs", "time", "nice", "sudo", "command", "env"}
 
 
-def first_meaningful_token(segment: str) -> str:
-    """Return the first token of a segment, peeling subshell openers and wrappers.
+def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
+    """Split `cmd` into (separator, raw segment) pairs, never inside quotes.
 
-    For `xargs grep foo` returns `grep`. For `$(cat file)` returns `cat`. Leading
-    env-var assignments (`LC_ALL=C grep`) and wrappers (`sudo`, `time`, ...) are
-    peeled so the denied binary behind them is still seen.
+    The first segment has separator None.
+    """
+    segments: list[tuple[str | None, str]] = []
+    separator: str | None = None
+    start = 0
+    for m in _WALK_RE.finditer(cmd):
+        if m.group(1) is None:
+            continue
+        segments.append((separator, cmd[start : m.start()]))
+        separator, start = m.group(1), m.end()
+    segments.append((separator, cmd[start:]))
+    return segments
+
+
+def _peel(segment: str) -> tuple[int, list[str]]:
+    """Tokenize a segment and return (index of the command word, tokens).
+
+    Peels subshell openers, env-var assignments, and wrappers.
     """
     seg = segment.strip()
     # Peel any number of subshell openers
@@ -87,7 +124,47 @@ def first_meaningful_token(segment: str) -> str:
         i += 1
         while i < len(tokens) and tokens[i].startswith("-"):
             i += 1
+    return i, tokens
+
+
+def first_meaningful_token(segment: str) -> str:
+    """Return the first token of a segment, peeling subshell openers and wrappers.
+
+    For `xargs grep foo` returns `grep`. For `$(cat file)` returns `cat`. Leading
+    env-var assignments (`LC_ALL=C grep`) and wrappers (`sudo`, `time`, ...) are
+    peeled so the denied binary behind them is still seen.
+    """
+    i, tokens = _peel(segment)
     return tokens[i] if i < len(tokens) else ""
+
+
+def _tokens_after_first(segment: str) -> list[str]:
+    """Return the raw tokens after the command word.
+
+    A trailing `)` closes an enclosing `$(...)` and is not part of the segment.
+    """
+    i, tokens = _peel(segment.rstrip().rstrip(")"))
+    return tokens[i + 1 :]
+
+
+def _is_stream_consumer(rest: list[str]) -> bool:
+    """True when head/tail gets only count flags, so it reads stdin, not a file."""
+    i = 0
+    while i < len(rest):
+        tok = rest[i]
+        if tok == "--":
+            # End of flags: anything after it is a file operand.
+            return i == len(rest) - 1
+        if not _HEAD_TAIL_FLAG_RE.match(tok):
+            return False
+        if (
+            tok in _SEPARATE_COUNT_FLAGS
+            and i + 1 < len(rest)
+            and _COUNT_RE.match(rest[i + 1])
+        ):
+            i += 1
+        i += 1
+    return True
 
 
 def _loop_advisory(first: str) -> str:
@@ -116,13 +193,25 @@ def main() -> None:
     if not cmd:
         allow()
     loop_mode = _AUTOPILOT_LOOP_ENV in os.environ
-    scan = QUOTED_RE.sub("", cmd)
-    for segment in SEGMENT_RE.split(scan):
+    segments = _iter_segments(cmd)
+    for i, (separator, segment) in enumerate(segments):
         first = first_meaningful_token(segment)
         target = DENY.get(first)
         if target:
+            next_sep = segments[i + 1][0] if i + 1 < len(segments) else None
+            # A pipe-fed head/tail with no file operand has no tool replacement.
+            # A following `$(`/backtick segment may supply an operand: deny.
+            if (
+                separator == "|"
+                and first in ("head", "tail")
+                and next_sep not in ("$(", "`")
+                and _is_stream_consumer(_tokens_after_first(segment))
+            ):
+                continue
             if loop_mode:
                 allow_with_advisory(_loop_advisory(first))
+            if first == "grep" and separator == "|":
+                target = DENY_GREP_PIPE
             reason = (
                 f"{target}\n"
                 f"Blocked bash `{first}`. "
