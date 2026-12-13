@@ -152,9 +152,14 @@ def _is_destructive(command: str) -> bool:
             # A single argument is the whole code string `eval` runs - pass it
             # through unquoted (it is not "data" quoted inside a larger
             # command). Multiple arguments form their own command line; real
-            # `eval` joins them with a single plain space and runs that, so
-            # mirror that join rather than re-quoting (shlex.join would hide
-            # a destructive payload inside one individually-quoted operand).
+            # `eval` concatenates them with a plain space and re-parses the
+            # result as a brand-new command line - the original quoting is
+            # already gone by the time eval sees its arguments (the shell's
+            # first pass removed it), so eval's own re-parse sees none of it
+            # either. Mirror that loss by joining with a plain space rather
+            # than re-quoting with shlex.join, which would invent quoting
+            # `eval` itself never has and hide a destructive payload inside
+            # one individually-quoted operand.
             payload = eval_args[0] if len(eval_args) == 1 else " ".join(eval_args)
             if payload and _is_destructive(payload):
                 return True
