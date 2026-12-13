@@ -1,6 +1,7 @@
 # Aegis
 
 [![GitHub license](https://img.shields.io/github/license/buvis/claude-aegis)](https://github.com/buvis/claude-aegis/blob/master/LICENSE)
+[![tests](https://github.com/buvis/claude-aegis/actions/workflows/test.yml/badge.svg)](https://github.com/buvis/claude-aegis/actions/workflows/test.yml)
 
 > "What [Athena] holds is the aegis, terror of mortal men." — *Iliad*, V.738
 
