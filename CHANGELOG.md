@@ -7,10 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **aegis**: gateguard denies a destructive Bash command matching an operator-supplied `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` regex, in addition to its built-in checks.
+
 ### Changed
 
 - **aegis**: hook deny messages lead with the recovery step; gateguard denials end with an unattended closing line.
 - **aegis**: in an autopilot loop session, `prefer_tools.py` now allows a previously-blocked `grep`/`find`/`cat`/`head`/`tail` command with an advisory instead of denying it; interactive sessions deny exactly as before.
+
+### Fixed
+
+- **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check.
 
 ## [0.4.1] - 2026-10-11
 
