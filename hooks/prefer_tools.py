@@ -52,7 +52,7 @@ DENY = {
 
 DENY_GREP_PIPE = (
     "Use `rg <pattern> <path>` to search a file, or `cmd | rg <pattern>` to "
-    "search a command's output. The native Grep tool is unavailable in this "
+    "search a command's output. Grep is unavailable as a native tool in this "
     "build."
 )
 
@@ -75,14 +75,23 @@ _HEAD_TAIL_FLAG_RE = re.compile(
 )
 # Flags whose count may come as the next token (`-n 20`).
 _SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
-# A count token, bare or quoted (`20`, `"20"`).
-_COUNT_RE = re.compile(r"^(['\"]?)\d+\1$")
+# A count token, bare or quoted, with an optional leading `+` (`20`, `"20"`,
+# `+2`): `+N` trims from the start instead of the end, but is still just a count.
+_COUNT_RE = re.compile(r"^(['\"]?)\+?\d+\1$")
 
 # Inside one segment, strip leading subshell openers like $(  or `
 SUBSHELL_OPEN_RE = re.compile(r"^\s*(\$\(|`)\s*")
 
 # Wrappers whose effective command is their next argument
 WRAPPERS = {"xargs", "time", "nice", "sudo", "command", "env"}
+
+# Tokenize on whitespace, but keep a quoted span (which may contain spaces,
+# e.g. `FOO="a b"` or `-u "a b"`) fused into its surrounding token.
+TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
+
+# An output redirect (`>`, `2>`, `1>&2`, `2>/dev/null`, ...): targets the
+# command's own stdout/stderr, never a file operand it reads.
+_REDIRECT_RE = re.compile(r"^\d*>{1,2}.*$")
 
 
 def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
@@ -105,7 +114,8 @@ def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
 def _peel(segment: str) -> tuple[int, list[str]]:
     """Tokenize a segment and return (index of the command word, tokens).
 
-    Peels subshell openers, env-var assignments, and wrappers.
+    Peels subshell openers, env-var assignments, and wrappers. A quoted span
+    (`FOO="a b"`, `-u "a b"`) stays one token, even when it contains spaces.
     """
     seg = segment.strip()
     # Peel any number of subshell openers
@@ -114,16 +124,19 @@ def _peel(segment: str) -> tuple[int, list[str]]:
         if not m:
             break
         seg = seg[m.end() :].lstrip()
-    tokens = re.split(r"\s+", seg)
+    tokens = TOKEN_RE.findall(seg)
     # Skip env var assignments like `FOO=bar grep ...`
     i = 0
     while i < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i]):
         i += 1
-    # Peel wrappers (and their flags)
+    # Peel wrappers (and their flags, including a flag's own quoted value,
+    # e.g. `sudo -u "a b" cat f`)
     while i < len(tokens) and tokens[i] in WRAPPERS:
         i += 1
         while i < len(tokens) and tokens[i].startswith("-"):
             i += 1
+            if i < len(tokens) and tokens[i][:1] in ("'", '"'):
+                i += 1
     return i, tokens
 
 
@@ -147,6 +160,26 @@ def _tokens_after_first(segment: str) -> list[str]:
     return tokens[i + 1 :]
 
 
+def _wrapped_by_xargs(segment: str) -> bool:
+    """True when `xargs` is the wrapper peeled to reach the command word.
+
+    `xargs` turns piped-in names into file operands, so a head/tail it feeds
+    is never reading the pipe directly - the stream-consumer exception must
+    not apply (e.g. `ls | xargs tail -5`).
+    """
+    seg = segment.strip()
+    while True:
+        m = SUBSHELL_OPEN_RE.match(seg)
+        if not m:
+            break
+        seg = seg[m.end() :].lstrip()
+    tokens = TOKEN_RE.findall(seg)
+    i = 0
+    while i < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i]):
+        i += 1
+    return i < len(tokens) and tokens[i] == "xargs"
+
+
 def _is_stream_consumer(rest: list[str]) -> bool:
     """True when head/tail gets only count flags, so it reads stdin, not a file."""
     i = 0
@@ -155,6 +188,10 @@ def _is_stream_consumer(rest: list[str]) -> bool:
         if tok == "--":
             # End of flags: anything after it is a file operand.
             return i == len(rest) - 1
+        if _REDIRECT_RE.match(tok):
+            # The rest targets head/tail's own stdout/stderr, not a file to
+            # read, e.g. `tail -5 2>/dev/null` or `tail -5 > out.txt`.
+            return True
         if not _HEAD_TAIL_FLAG_RE.match(tok):
             return False
         if (
@@ -204,6 +241,7 @@ def main() -> None:
             if (
                 separator == "|"
                 and first in ("head", "tail")
+                and not _wrapped_by_xargs(segment)
                 and next_sep not in ("$(", "`")
                 and _is_stream_consumer(_tokens_after_first(segment))
             ):
