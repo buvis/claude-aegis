@@ -221,10 +221,22 @@ class TestMainNeverCrashesOnBadInput(unittest.TestCase):
         self.assertEqual(r.stdout, "")
         self.assertEqual(r.stderr, "")
 
-    def test_malformed_payload_shapes_exit_zero_with_no_output(self) -> None:
+    def test_non_dict_tool_input_exits_zero_with_no_output(self) -> None:
         payload = json.dumps(
             {
                 "tool_input": "not a dict",
+                "tool_response": {"stdout": "[master abc1234] fix: x\n"},
+            }
+        )
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
+    def test_non_string_stdout_exits_zero_with_no_output(self) -> None:
+        payload = json.dumps(
+            {
+                "tool_input": {"command": "git commit -m 'fix: x'"},
                 "tool_response": {"stdout": 12345},
             }
         )
@@ -233,9 +245,16 @@ class TestMainNeverCrashesOnBadInput(unittest.TestCase):
         self.assertEqual(r.stdout, "")
         self.assertEqual(r.stderr, "")
 
+    def test_null_fields_exit_zero_with_no_output(self) -> None:
+        payload = json.dumps({"tool_input": None, "tool_response": None})
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
 
 class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
-    def test_last_line_wins_for_dash_capital_f_with_multiline_body(self) -> None:
+    def test_last_line_wins_for_dash_capital_f_with_diffstat_trailer(self) -> None:
         cmd = 'git commit -F /tmp/msg.txt'
         out = (
             "[master 1111111] chore: earlier change\n"
