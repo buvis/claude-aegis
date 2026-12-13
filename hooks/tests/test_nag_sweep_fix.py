@@ -221,6 +221,38 @@ class TestMainNeverCrashesOnBadInput(unittest.TestCase):
         self.assertEqual(r.stdout, "")
         self.assertEqual(r.stderr, "")
 
+    def test_malformed_payload_shapes_exit_zero_with_no_output(self) -> None:
+        payload = json.dumps(
+            {
+                "tool_input": "not a dict",
+                "tool_response": {"stdout": 12345},
+            }
+        )
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
+
+class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
+    def test_last_line_wins_for_dash_capital_f_with_multiline_body(self) -> None:
+        cmd = 'git commit -F /tmp/msg.txt'
+        out = (
+            "[master abc1234] fix: handle empty input\n"
+            " 1 file changed, 2 insertions(+)\n"
+        )
+        self.assertEqual(is_fix_commit(cmd, out), "abc1234")
+
+    def test_last_line_wins_for_plain_commit_with_editor_body(self) -> None:
+        cmd = "git commit"
+        out = (
+            "[master 9f3e2d1] fix: handle empty input\n"
+            "\n"
+            "Longer explanation written in the editor.\n"
+            "With a second paragraph.\n"
+        )
+        self.assertEqual(is_fix_commit(cmd, out), "9f3e2d1")
+
 
 if __name__ == "__main__":
     unittest.main()
