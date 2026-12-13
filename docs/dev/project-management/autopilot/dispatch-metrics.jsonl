@@ -321,3 +321,4 @@
 {"id":"ee56a909","ended_at":1797202450,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"id":"5a2e5211","ended_at":1797202450,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797202450,"phase":"done","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797202545,"phase":"done","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
