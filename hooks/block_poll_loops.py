@@ -48,6 +48,7 @@ INFINITE_HEADER = r"true\b|:|\[\s*1\s*\]|\[\s*true\s*\]|\[\[\s*1\s*\]\]|\(\(\s*1
 EXIT_RE = re.compile(rf"\bbreak\b|\buntil\b|\bwhile\s+(?!{INFINITE_HEADER})")
 
 MSG = """\
+Use the TaskOutput tool instead: TaskOutput(task_id, block=true, timeout=600000), then Read the task's output file.
 BLOCKED: hand-rolled task-completion poll loop detected.
 
 Polling a background task in a shell loop (`while`/`until` + `sleep`, with a
@@ -56,10 +57,8 @@ or a `kill -0` / `pgrep` process-liveness check) is fragile - a slow stream
 looks "stable" and you read a truncated result - and its shell control flow
 forces a permission prompt that stalls unattended runs.
 
-Use the TaskOutput tool instead:
-  TaskOutput(task_id, block=true, timeout=600000)
-It blocks until the task completes or the deadline (600000 ms = 10 min, the max
-per call) and returns status. Then Read the task's output file.
+TaskOutput blocks until the task completes or the deadline (600000 ms = 10 min,
+the max per call) and returns status.
 Policy: aegis/rules/tools.md."""
 
 
