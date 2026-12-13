@@ -1,0 +1,9 @@
+[
+  {
+    "cycle": 2,
+    "finding": "VERIFY — Fail-first replay reports that both new Git tests pass at base `4212a02785c4`. That conflicts with the base diff, whose literal `git` match and quote stripping should miss these fixtures. Check which hook and environment the replay subprocess used.",
+    "file": "hooks/tests/test_gateguard_fact_force.py:589",
+    "command": "env -u GATEGUARD_BASH_EXTRA_DESTRUCTIVE uv run --no-project --with pytest python -m pytest -q hooks/tests/test_gateguard_fact_force.py -k 'test_denies_individually_quoted_checkout_tokens or test_denies_path_qualified_git_checkout_discard'",
+    "source": "bob"
+  }
+]

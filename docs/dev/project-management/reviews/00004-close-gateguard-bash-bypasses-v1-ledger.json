@@ -1,15 +1,186 @@
 [
-  {"cycle": 1, "disposition": "discarded", "severity": "medium", "issue": "There is no test for `\\n` as a segment separator in `_SEGMENT_SPLIT_RE`, nor for a path-qualified or quoted `git` form. The first bypass above is therefore unpinned. Add `git checkout feature\\nls -f` (allow) and `/usr/bin/git checkout -f` (deny) cases to the checkout tests.", "file": "hooks/tests/test_gateguard_fact_force.py:589", "reason": "single-voice; the R1/R2 fix task pins the path-qualified and quoted git forms with its own tests"},
-  {"cycle": 1, "disposition": "discarded", "severity": "medium", "issue": "FIX — The `find` regex can confuse an option operand with a deletion action. In `find . -name -delete`, `-delete` is the name pattern, so the read-only search should allow.", "file": "hooks/gateguard_fact_force.py:52", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "medium", "issue": "FIX — Regex compilation can raise `OverflowError` for an oversized repetition count or `RecursionError` during parsing. The handler catches only `re.error`, so these invalid settings escape the one-warning fail-open path.", "file": "hooks/gateguard_fact_force.py:82", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "medium", "issue": "FIX — The operator-pattern suite omits the required mixed shell-and-`eval` warning test. It also leaves case-insensitive matching and the quoted-search exemption unpinned.", "file": "hooks/tests/test_gateguard_fact_force_extra.py:60", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "medium", "issue": "FIX — The cache helper docstring repeats the PRD rationale and gives a recursion count unrelated to the helper's contract. Reduce it to the process lifetime, fail-open behavior, and single-warning guarantee.", "file": "hooks/gateguard_fact_force.py:61", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "Only one blank line separates the end of `_is_git_discard` from `CLAUDE_SETTINGS_PATH`, where PEP 8 and the file's own style use two. The `_SEGMENT_SPLIT_RE` and `_DISCARD_ARGS` constants sit between functions, after their first use site, instead of with the other module constants near the top.", "file": "hooks/gateguard_fact_force.py:185", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "The PRD says to compile the env var \"at the top of `_is_destructive`\". The code compiles it after the token loop, via a memoized helper (`_extra_destructive_pattern`). Behavior is the same, because recursion re-enters the function and the cache gives exactly one warning, so this is only a placement difference.", "file": "hooks/gateguard_fact_force.py:155", "reason": "single-voice; reviewer states behavior is identical"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "The PRD asks for the \"compile-once-per-process vs upstream memoization\" divergence to be documented in the module docstring. It is documented only in the helper's docstring. The module docstring never mentions `GATEGUARD_BASH_EXTRA_DESTRUCTIVE`.", "file": "hooks/gateguard_fact_force.py:1", "reason": "single-voice"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "The new tests are in three sibling files, not in `test_gateguard_fact_force.py` as the PRD's structure section says. The files are `test_gateguard_fact_force_eval.py`, `_find.py` and `_extra.py`. The checkout and switch tests are in the main file. The coverage matches the spec, so this is a layout deviation only.", "file": "hooks/tests/test_gateguard_fact_force_eval.py:1", "reason": "single-voice; layout only, coverage matches the spec"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "`git -C <dir> checkout -f` is not detected. `_is_git_discard` requires `sub` to be the token right after `git`. This is a known class of bypass and the PRD caps the bypass hunt, so I count it as out of scope and note it for visibility.", "file": "hooks/gateguard_fact_force.py:176", "reason": "single-voice; the reviewer himself scopes it out under the PRD's bypass-hunt cap"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "The checkout and switch detection is extra code beyond the PRD's stated \"token loop inside `_is_destructive`\". It adds `_is_git_discard`, `_SEGMENT_SPLIT_RE` and `_DISCARD_ARGS`, and it splits segments on separators. This segment-awareness is not in the PRD, and the code is correct for it. I found no spec violation.", "file": "hooks/gateguard_fact_force.py:161", "reason": "single-voice; reviewer found no spec violation"},
-  {"cycle": 1, "disposition": "discarded", "severity": "low", "issue": "VERIFY — The diff establishes the changelog edits. It does not record Task 5's required README coverage check.", "file": "CHANGELOG.md:19", "reason": "single-voice; not queued as a verification check because the item names no exact command"},
-  {"cycle": 1, "disposition": "settled-deferral", "severity": "medium", "issue": "`_is_destructive` has no recursion bound, so a long `eval eval eval ...` chain crashes the hook. A 2000-token `eval` chain raised `RecursionError` when I called `_is_destructive` directly. `main()` has no guard, so the real hook would exit non-zero with a traceback. The module docstring says \"Exit code is always 0\", and the PRD says to bound eval recursion like the `-c` recursion and to assert exit 0 on deep nesting. The only nesting test uses 8 layers. `bash -c` nesting is unbounded in the same way.", "file": "hooks/gateguard_fact_force.py:150", "reason": "requirements gap (PRD asks for a bounded eval recursion, the code is unbounded), raised by one lens only: deferred to batch end rather than discarded, so the verified crash stays visible"}
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "There is no test for `\\n` as a segment separator in `_SEGMENT_SPLIT_RE`, nor for a path-qualified or quoted `git` form. The first bypass above is therefore unpinned. Add `git checkout feature\\nls -f` (allow) and `/usr/bin/git checkout -f` (deny) cases to the checkout tests.",
+    "file": "hooks/tests/test_gateguard_fact_force.py:589",
+    "reason": "single-voice; the R1/R2 fix task pins the path-qualified and quoted git forms with its own tests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — The `find` regex can confuse an option operand with a deletion action. In `find . -name -delete`, `-delete` is the name pattern, so the read-only search should allow.",
+    "file": "hooks/gateguard_fact_force.py:52",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — Regex compilation can raise `OverflowError` for an oversized repetition count or `RecursionError` during parsing. The handler catches only `re.error`, so these invalid settings escape the one-warning fail-open path.",
+    "file": "hooks/gateguard_fact_force.py:82",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — The operator-pattern suite omits the required mixed shell-and-`eval` warning test. It also leaves case-insensitive matching and the quoted-search exemption unpinned.",
+    "file": "hooks/tests/test_gateguard_fact_force_extra.py:60",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — The cache helper docstring repeats the PRD rationale and gives a recursion count unrelated to the helper's contract. Reduce it to the process lifetime, fail-open behavior, and single-warning guarantee.",
+    "file": "hooks/gateguard_fact_force.py:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Only one blank line separates the end of `_is_git_discard` from `CLAUDE_SETTINGS_PATH`, where PEP 8 and the file's own style use two. The `_SEGMENT_SPLIT_RE` and `_DISCARD_ARGS` constants sit between functions, after their first use site, instead of with the other module constants near the top.",
+    "file": "hooks/gateguard_fact_force.py:185",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD says to compile the env var \"at the top of `_is_destructive`\". The code compiles it after the token loop, via a memoized helper (`_extra_destructive_pattern`). Behavior is the same, because recursion re-enters the function and the cache gives exactly one warning, so this is only a placement difference.",
+    "file": "hooks/gateguard_fact_force.py:155",
+    "reason": "single-voice; reviewer states behavior is identical"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The PRD asks for the \"compile-once-per-process vs upstream memoization\" divergence to be documented in the module docstring. It is documented only in the helper's docstring. The module docstring never mentions `GATEGUARD_BASH_EXTRA_DESTRUCTIVE`.",
+    "file": "hooks/gateguard_fact_force.py:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The new tests are in three sibling files, not in `test_gateguard_fact_force.py` as the PRD's structure section says. The files are `test_gateguard_fact_force_eval.py`, `_find.py` and `_extra.py`. The checkout and switch tests are in the main file. The coverage matches the spec, so this is a layout deviation only.",
+    "file": "hooks/tests/test_gateguard_fact_force_eval.py:1",
+    "reason": "single-voice; layout only, coverage matches the spec"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`git -C <dir> checkout -f` is not detected. `_is_git_discard` requires `sub` to be the token right after `git`. This is a known class of bypass and the PRD caps the bypass hunt, so I count it as out of scope and note it for visibility.",
+    "file": "hooks/gateguard_fact_force.py:176",
+    "reason": "single-voice; the reviewer himself scopes it out under the PRD's bypass-hunt cap"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The checkout and switch detection is extra code beyond the PRD's stated \"token loop inside `_is_destructive`\". It adds `_is_git_discard`, `_SEGMENT_SPLIT_RE` and `_DISCARD_ARGS`, and it splits segments on separators. This segment-awareness is not in the PRD, and the code is correct for it. I found no spec violation.",
+    "file": "hooks/gateguard_fact_force.py:161",
+    "reason": "single-voice; reviewer found no spec violation"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "VERIFY — The diff establishes the changelog edits. It does not record Task 5's required README coverage check.",
+    "file": "CHANGELOG.md:19",
+    "reason": "single-voice; not queued as a verification check because the item names no exact command"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "medium",
+    "issue": "`_is_destructive` has no recursion bound, so a long `eval eval eval ...` chain crashes the hook. A 2000-token `eval` chain raised `RecursionError` when I called `_is_destructive` directly. `main()` has no guard, so the real hook would exit non-zero with a traceback. The module docstring says \"Exit code is always 0\", and the PRD says to bound eval recursion like the `-c` recursion and to assert exit 0 on deep nesting. The only nesting test uses 8 layers. `bash -c` nesting is unbounded in the same way.",
+    "file": "hooks/gateguard_fact_force.py:150",
+    "reason": "requirements gap (PRD asks for a bounded eval recursion, the code is unbounded), raised by one lens only: deferred to batch end rather than discarded, so the verified crash stays visible"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "No test pins either of the above. There is no multi-argument `eval` test where a quoted argument carries a destructive command, such as `eval \"rm -rf\" /`. There is no newline-separated checkout allow case, such as `git checkout feature\\nls -f`. The new `eval grep \"rm -rf\" x` allow test passes against the `shlex.join` bypass, so it cannot catch the regression above. Add a deny test for the `eval echo \"x; rm -rf /\"` shape and an allow test for the newline case.",
+    "file": "hooks/tests/test_gateguard_fact_force_eval.py:62",
+    "reason": "single-voice; the R1/R2/R3 fix tasks write their own regression tests for the eval and newline shapes"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`find -delete` with no path argument (GNU find defaults to `.`) is not denied. The regex needs `find\\s[^|;&]*\\s-delete`, so `find -delete` fails to match; I ran it and `_is_destructive` returned False. The spec's examples all carry a path, so this is a narrow gap, but it is a real recursive-delete form.",
+    "file": "hooks/gateguard_fact_force.py:51",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The `find` fragment's `[^|;&]*` class does not exclude newline. A multi-line command such as `find . -name x` newline `ls -delete-log` is denied, although the PRD requires `-delete` to belong to the same command segment as `find`. This is a false positive, and the cross-segment test only covers `;`.",
+    "file": "hooks/gateguard_fact_force.py:51",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — Prior R9 remains open. The token loop still treats any argument named `eval` as a command. When a benign command passes `eval` followed by one quoted argument containing destructive-looking text, the single-argument branch still inspects that text as executable code.",
+    "file": "hooks/gateguard_fact_force.py:150",
+    "reason": "single-voice; recurrence of cycle-1 R9, still raised by one lens only"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — The new Git early return skips operator-regex validation. A recognized Git discard command with an invalid setting now denies without the required warning. The previous cycle's placement decision relied on validation running before the Git check.",
+    "file": "hooks/gateguard_fact_force.py:159",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "FIX — The design still claims the glued-separator cases call `_has_discard_checkout_or_switch` directly. The tests use the hook subprocess and check its output. That part of prior R16 remains open.",
+    "file": "docs/dev/project-management/designs/00004-close-gateguard-bash-bypasses-v1-design.md:29",
+    "reason": "single-voice; the R3 fix task updates the design doc for the newline contract"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "KNOWN — Fail-first replay reports that the strengthened deep-`eval` test passes against the immediate base. That base already inspects single-argument `eval` payloads. The new deny assertion guards that existing behavior.",
+    "file": "hooks/tests/test_gateguard_fact_force_eval.py:38",
+    "reason": "single-voice judgement accepted: the reviewer states the deny assertion guards existing behavior, so the replay pass is by design"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "On a `ValueError` (unbalanced quote), `_punctuation_aware_tokens` returns one unsplit `command.split()` segment. A later command's `-f` can then be attributed to an earlier `git checkout`, for example `git checkout x; ls -f 'oops` returns True. This only errs toward a deny, and the old code behaved similarly. It is noted for visibility only.",
+    "file": "hooks/gateguard_fact_force.py:186",
+    "reason": "single-voice; errs toward deny and matches pre-change behavior"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The CHANGELOG puts the checkout/switch, eval and find-delete items in a single `### Fixed` bullet, and the env knob in an Added bullet (CHANGELOG.md:12 and CHANGELOG.md:21), both prefixed `**aegis**:`. That satisfies the spec. The stricter `HEAD -- path` behavior is noted. The eval entry adds scope text about quoted search patterns. I did not verify the README for contradicted claims.",
+    "file": "CHANGELOG.md:21",
+    "reason": "single-voice; reviewer states the CHANGELOG satisfies the spec"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Scope: the implementation adds basename matching for path-qualified git, quoted-operand tokenization with a segment-splitting lexer, and a `shlex.join` re-quote for multi-argument eval. None of these is in the PRD. They are small, in scope of the same capability, and tested, so I treat them as mild scope growth. Interpreter payloads (`python -c`, `perl -e`) are correctly not handled.",
+    "file": "hooks/gateguard_fact_force.py:173",
+    "reason": "single-voice; reviewer found no spec violation"
+  }
 ]
