@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00006 autopilot catchup)
+Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00008 autopilot catchup)
 
 ## Key Invariants
 
@@ -33,8 +33,9 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00006 autopilot catchup)
 - [x] 00004-close-gateguard-bash-bypasses-v1 (4 cycles)
 - [x] 00005-add-ci-test-workflow-v1 (1 cycle)
 - [ ] 00003-exempt-autopilot-loop-from-style-hooks-v1 (stalled, cap_regression; moved to hold/ for attended resume — see deferred JSON)
-- [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (wip, in progress)
-- [ ] 00008-block-invisible-unicode-v1 (backlog)
+- [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (stalled, cap_regression on cycle-2 rework; moved to hold/ — redirect-token regression needs a human fix; minted 00019 + 00020 triage stubs)
+- [ ] 00008-block-invisible-unicode-v1 (stalled, plan_expansion module_drift 3 > 1 — README.md/CHANGELOG.md root-level edits don't map to the PRD's Repository Structure tree groupings; moved to hold/, design doc already written and reviewed, split note at autopilot/split-notes/)
+- [ ] 00009-add-hook-dry-run-disable-harness-v1 (wip, in progress — shared `hooks/lib/hook_flags.py` dry-run/disable harness for Python hooks, adopted by 5 existing hooks)
 - [ ] 00009-add-hook-dry-run-disable-harness-v1 (backlog)
 - [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)
 - [ ] 00011-extract-shared-shell-parser-v1 (backlog)
@@ -52,12 +53,12 @@ Observations: moved the existing recovery-step text to line 1 of the deny messag
 
 ## Related context
 
-engram hits for topic "exempt autopilot loop from style hooks" are all self-references to PRD 00003 itself (no prior-work signal) plus one unrelated backlog PRD (00012, suppression-hook doc exemption — different hook, different mechanism). Portfolio scope staleness: `engram status --scope portfolio` exited 1 (stale/dead rows present across several scopes — memory stale=22/dead=1, transcripts stale=8/dead=25031 — pre-existing index drift, not from this session).
+engram hits for topic "block invisible unicode" (repo and portfolio scopes, same 5 results) are all self-references to PRD 00008's own text — no prior-work signal elsewhere in the portfolio. Portfolio scope staleness: `engram status --scope portfolio` exited 1 (stale/dead rows present across several scopes — memory stale=22/dead=1, transcripts stale=8/dead=25110 — pre-existing index drift, not from this session).
 
 ## GitHub State
 
-- Repo `buvis/claude-aegis`, branch `master`. Latest release v0.4.1. CodeQL green on master. No open PRs.
-- 1 open issue: **#1** prefer_tools piped tail/head false positive (unrelated to PRD 00001).
+- Repo `buvis/claude-aegis`, branch `master`. Latest release v0.4.1. CodeQL green on master (2026-12-13, 2026-12-11). No open PRs.
+- 1 open issue: **#1** prefer_tools piped tail/head false positive (unrelated to PRD 00008).
 
 ## Project Health
 

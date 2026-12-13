@@ -207,6 +207,13 @@
       "cycle": 2,
       "prd": "00006-fix-prefer-tools-stream-false-positives-v1.md",
       "op_id": "87146e25f854-dd1"
+    },
+    {
+      "type": "stall",
+      "site": "plan_expansion",
+      "detail": "module_drift 3 > 1 (., hooks, hooks/tests); note docs/dev/project-management/autopilot/split-notes/00008-block-invisible-unicode-v1.md",
+      "op_id": "4f13123c205a",
+      "prd": "00008-block-invisible-unicode-v1.md"
     }
   ]
 }
