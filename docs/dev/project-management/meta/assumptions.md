@@ -33,3 +33,16 @@
 - (Tess) The warning message format is exactly `[gateguard] invalid GATEGUARD_BASH_EXTRA_DESTRUCTIVE:` as a stderr line prefix, per the task's literal wording; asserted only via `startswith`, no inferred suffix content.
 - (Tess) `None` means "pop the var from env" (unset sentinel); empty string `""` is tested as a distinct, separate case, since the task explicitly distinguishes "unset or empty string" as two values that must both have no effect.
 - (Tess) Added one near-miss case (`terraform plan` against the `terraform\s+destroy` pattern) and one regression case (built-in destructive detection still works when the extra regex is invalid) beyond the literal spec list, as direct applications of the DEVON-PROOF rubric rather than new scope.
+
+## PRD 00006-fix-prefer-tools-stream-false-positives-v1
+
+### Task 1: Implement stream-aware head/tail verdicts and grep pipe message in prefer_tools.py
+
+- (Tess) The message for the `cmd | tail -20 file.log` deny was not pinned by the task; asserted only that stderr contains `Read` and `tail`, matching the existing file-case wording, rather than inventing a new message string.
+- (Tess) Read "each flag form after `|`" as covering `head` as well as `tail`; added `head` versions of every flag form and a matching `cmd | head -5 file.log` deny case.
+- (Tess) Read "allow" as exit 0 with empty stdout even in loop mode, so a stream `tail` that is allowed must not produce the loop advisory envelope.
+- (Tess) Added extra adversarial cases not named in the task: `tail -100 file.log | rg x` (a file `tail` at the start of a pipe still denies) and `git log | grep fix` (a second command in front of `grep`).
+- (Ivan) A quoted digit-only count (`-n "20"`) counts as a count operand, not a file operand, to satisfy `test_allows_quoted_numeric_count_after_pipe`.
+- (Ivan) A trailing `)` is stripped from a segment before its tokens are checked for flags, to handle a stream tail nested inside a command substitution, e.g. `x=$(cargo test | tail -5)`.
+- (Ivan) The existing `SEGMENT_RE` pattern is reused directly inside the new `_WALK_RE` walker rather than introducing a separate `_SEGMENT_SPLIT_RE` constant the design sketched.
+- (Ivan) The grep pipe-position message swap is inlined in `main()` rather than factored into a separate `_deny_reason` helper, since it has exactly one call site.

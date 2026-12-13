@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
+Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00006 autopilot catchup)
 
 ## Key Invariants
 
@@ -33,7 +33,7 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00001 autopilot catchup)
 - [x] 00004-close-gateguard-bash-bypasses-v1 (4 cycles)
 - [x] 00005-add-ci-test-workflow-v1 (1 cycle)
 - [ ] 00003-exempt-autopilot-loop-from-style-hooks-v1 (stalled, cap_regression; moved to hold/ for attended resume — see deferred JSON)
-- [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (backlog)
+- [ ] 00006-fix-prefer-tools-stream-false-positives-v1 (wip, in progress)
 - [ ] 00008-block-invisible-unicode-v1 (backlog)
 - [ ] 00009-add-hook-dry-run-disable-harness-v1 (backlog)
 - [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)

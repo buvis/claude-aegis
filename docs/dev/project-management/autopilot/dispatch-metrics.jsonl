@@ -167,3 +167,13 @@
 {"kind":"handoff","site":"build","edge":"resume","at":1797184614,"phase":"build","prd":"00005-add-ci-test-workflow-v1.md"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797185077,"phase":"done","prd":"00005-add-ci-test-workflow-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797185180,"phase":"build","prd":"00005-add-ci-test-workflow-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797185209,"phase":"build","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
+{"id":"4baae33b","kind":"tess","task":"1","queued_at":1797186451,"prompt_bytes":25672}
+{"id":"11e2ea7f","kind":"devon","task":"1","queued_at":1797186609,"prompt_bytes":4097}
+{"id":"11e2ea7f","ended_at":1797186772,"elapsed_s":163,"outcome":"ok","detail":null}
+{"id":"98aee2e1","kind":"ivan","task":"1","queued_at":1797186883,"prompt_bytes":49730}
+{"id":"b3696058","kind":"pat","task":"1","queued_at":1797187061,"prompt_bytes":24635}
+{"id":"b3696058","ended_at":1797187110,"elapsed_s":49,"outcome":"error","detail":null}
+{"id":"98aee2e1","ended_at":1797187207,"elapsed_s":105,"outcome":"ok","detail":"closed-by: commit 80603bff133cb362cf4b64b1b833275cab9c8237"}
+{"id":"4baae33b","ended_at":1797187207,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797187207,"phase":"build","prd":"00006-fix-prefer-tools-stream-false-positives-v1.md"}
