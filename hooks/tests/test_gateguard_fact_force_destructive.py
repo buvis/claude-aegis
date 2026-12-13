@@ -344,6 +344,40 @@ class TestDestructiveBash(GateGuardTestCase):
         r = self.run_hook(self.bash("echo hi\ngit checkout -f", session="nl2"))
         self.assertDenied(r)
 
+    def test_denies_backslash_newline_continuation_checkout_discard(self):
+        # A backslash-newline shell line continuation joins "git checkout
+        # feature \" with the next line into one logical command, so the
+        # trailing "-f"/"--force" IS the discard flag of that checkout, not
+        # an unrelated second command. A naive split-on-every-newline
+        # tokenizer would wrongly attribute the flag to a separate segment
+        # and allow this.
+        self._assert_each(
+            [
+                "git checkout feature \\\n-f",
+                "git checkout feature \\\n--force",
+            ],
+            "cont",
+            deny=True,
+        )
+
+    def test_denies_checkout_discard_with_embedded_newline_in_quoted_arg(self):
+        # The quoted argument "a\nb" contains a literal newline as DATA, not
+        # a shell command separator; the whole thing is one logical command
+        # where "-f" is the checkout's own discard flag. A tokenizer that
+        # splits on every literal newline before quote-aware lexing would
+        # split the quoted argument apart and lose the attribution of "-f"
+        # to this git checkout.
+        r = self.run_hook(self.bash('git checkout "a\nb" -f', session="eqn1"))
+        self.assertDenied(r)
+
+    def test_allows_quoted_arg_on_first_real_newline_separated_line(self):
+        # Line 1 has a quoted operand on a benign branch checkout; line 2 is
+        # a genuinely separate shell line with an unrelated "-f" flag use.
+        # Proves quote-handling inside a line doesn't disable the real
+        # newline split between two independent commands.
+        r = self.run_hook(self.bash('git checkout "feature"\nls -f', session="eqn2"))
+        self.assertAllowed(r)
+
     def test_allows_git_switch_branch_forms(self):
         # A branch named "force" is not --force; --detach is a non-discard flag.
         self._assert_each(
