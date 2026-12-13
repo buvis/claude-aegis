@@ -1,0 +1,58 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Simplification: the loop that keeps the last match can be `matches = [m for m in map(COMMIT_LINE_RE.match, (output or \"\").splitlines()) if m]` followed by `matches[-1]`. It would drop the mutable `match = None` sentinel. Behaviour is unchanged.",
+    "file": "hooks/nag_sweep_fix.py:34",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The output test checks the SHA and command name separately. It would accept `/sweep-fix` with no SHA argument and would miss a newline inside `additionalContext`.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:150",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The plain `cat` and plain `echo` helper tests exercise the same rejection path with identical output. Keep the echo case, which ties the command to the fixture output.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:118",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Top-level sys.path.insert in hook module mutates global sys.path contrary to test docstring and repo hook conventions",
+    "file": "hooks/nag_sweep_fix.py:15",
+    "reason": "single-voice; the sys.path.insert idiom is the existing convention across this repo's hooks (9 files), so changing it here would be style drift"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The design left open whether to extend `hooks/tests/test_hooks_json.py` to assert that the entry sits at `hooks.PostToolUse` with matcher `Bash`. The current suite only checks registration and timeouts generically. A nesting-level assertion for `PostToolUse` was not added.",
+    "file": "hooks/tests/test_hooks_json.py",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "Housekeeping files are bundled into this diff: autopilot metrics, the deferred JSON, the split-note, and the 00013 PRD move to hold. I treat them as loop-state artifacts, not scope creep.",
+    "file": "N/A",
+    "reason": "single-voice; the reviewer itself judged these loop-state artifacts, not scope creep"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The GIT_COMMIT_RE detector is loose. It matches `git log --grep commit` and `git -C x commit-tree`, and `\\bcommit\\b` also matches `commit-graph`. The summary-line requirement in stdout limits false positives. The risk is low, since git output would also need to match `[branch sha] fix: ...`.",
+    "file": "hooks/nag_sweep_fix.py:19",
+    "reason": "single-voice; the stdout summary-line requirement already gates every false positive the reviewer names"
+  }
+]
