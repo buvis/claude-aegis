@@ -15,7 +15,10 @@ Policy: aegis/rules/development-workflow.md (Commit Messages section).
 
 import re
 
-from _common import allow, block, read_input
+from _common import allow, read_input
+from lib.hook_flags import emit, is_disabled
+
+_HOOK_ID = "validate_commit_msg"
 
 CONVENTIONAL_RE = re.compile(
     r"^(fix|feat|perf|refactor|style|test|docs|build|ops|chore)"
@@ -84,29 +87,42 @@ def extract_messages(command: str) -> list[str]:
 
 
 def main() -> None:
+    if is_disabled(_HOOK_ID):
+        allow()
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
+    ctx = {"tool": "Bash", "target": command}
     if not GIT_COMMIT_RE.search(command):
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if HEREDOC_TRIGGER_RE.search(command):
-        block(HEREDOC_MSG)
+        emit("block", HEREDOC_MSG, hook_id=_HOOK_ID, ctx=ctx)
     msgs = extract_messages(command)
     if not msgs:
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     full = "\n".join(msgs)
     if BOILERPLATE_RE.search(full):
-        block(BOILERPLATE_MSG)
+        emit("block", BOILERPLATE_MSG, hook_id=_HOOK_ID, ctx=ctx)
     subject = next(
         (line.strip() for line in full.splitlines() if line.strip()),
         "",
     )
     if not subject:
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if not CONVENTIONAL_RE.match(subject):
-        block(NOT_CONVENTIONAL_TEMPLATE.format(subject=subject))
+        emit(
+            "block",
+            NOT_CONVENTIONAL_TEMPLATE.format(subject=subject),
+            hook_id=_HOOK_ID,
+            ctx=ctx,
+        )
     if subject.endswith("."):
-        block(TRAILING_PERIOD_TEMPLATE.format(subject=subject))
-    allow()
+        emit(
+            "block",
+            TRAILING_PERIOD_TEMPLATE.format(subject=subject),
+            hook_id=_HOOK_ID,
+            ctx=ctx,
+        )
+    emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
 if __name__ == "__main__":
