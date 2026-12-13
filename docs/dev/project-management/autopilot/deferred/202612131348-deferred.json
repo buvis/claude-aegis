@@ -1,0 +1,122 @@
+{
+  "batch_id": "202612131348",
+  "items": [
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R1 4b4b188",
+      "op_id": "50d81dcbf45f",
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R1: self.enterContext(...) needs Python 3.11 or later, but hooks/_common.py declares a Python 3.10+ floor. On 3.10 every row of the fixture test raises AttributeError (hooks/tests/test_loop_fixtures.py:120). Introduced by this cycle's own rework (commit 4b4b188).",
+      "severity": "high",
+      "consensus": "2/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R2: The interactive matrix pins prefer_tools text, but GateGuard still checks only selected JSON fields and ignores stderr; text-mode capture normalizes line endings (hooks/tests/test_loop_fixtures.py:140).",
+      "severity": "medium",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd1"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R3: The cycle-2 replay shows the fixture matrix and three touched advisory tests pass with the cycle-1 hook, so the assertions accept the old denial wording.",
+      "severity": "medium",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd2"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R4: _temp_state_dir assigns d and returns it on the next line (hooks/tests/test_loop_fixtures.py:120).",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd3"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R5: A free-floating comment documents two tests that were removed (hooks/tests/test_prefer_tools.py:273).",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd4"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R6: rules/tools.md and README.md still describe prefer_tools.py as always blocking; docs not updated for loop mode (optional per spec).",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd5"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R7: Loop mode reports only the first denied binary in a multi-segment command (hooks/prefer_tools.py:120); matches the one-advisory spec but is untested.",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd6"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R8: The comment claims TestAllows.test_allows_rg covers the env-absent case, but that test inherits _AUTOPILOT_LOOP from the runner, so deterministic env-absent coverage for an unmatched command was lost (hooks/tests/test_prefer_tools.py:273).",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd7"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R9: dispatch-metrics.jsonl repeats a review-resume event and records two completions with different timestamps for the same two dispatch IDs, giving conflicting durations.",
+      "severity": "low",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd8"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R10 (mech-check): 1 touched test passes against the pre-change code: test_loop_fixtures_verdicts (hooks/tests/test_loop_fixtures.py).",
+      "severity": "medium",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd9"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R11 (mech-check): 3 touched tests pass against the pre-change code in hooks/tests/test_prefer_tools.py (loop env empty-string, non-empty, distinct advisories).",
+      "severity": "medium",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00003-exempt-autopilot-loop-from-style-hooks-v1.md",
+      "op_id": "50d81dcbf45f-dd10"
+    }
+  ]
+}
