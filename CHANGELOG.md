@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **aegis**: gateguard denies a destructive Bash command matching an operator-supplied `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` regex, in addition to its built-in checks.
+- **aegis**: `BUVIS_HOOK_DRY_RUN` previews a hook's allow/block decision on stderr without enforcing it, and `BUVIS_DISABLED_HOOKS` (comma-separated hook ids) makes a listed hook pass through with a warning; `block_suppression_markers` is the first hook to honor both.
 
 ### Changed
 
