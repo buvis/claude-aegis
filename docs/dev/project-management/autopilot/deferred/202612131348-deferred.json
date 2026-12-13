@@ -180,6 +180,33 @@
       "action": "deferred",
       "reason": "rework cap reached with this finding unresolved",
       "prd": "00004-close-gateguard-bash-bypasses-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R2 d4c0054",
+      "op_id": "87146e25f854",
+      "prd": "00006-fix-prefer-tools-stream-false-positives-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R2: the output-redirect skip in `_is_stream_consumer` consumes an adjacent input redirect inside the same whitespace token, so `echo hi | tail -5 2>/dev/null<FILE` is ALLOWED (verified exit 0) while the equivalent `| tail -5 <FILE` denies (exit 2). `_REDIRECT_RE` is `^\\d*>{1,2}.*$`, whose trailing `.*` swallows the `<FILE` part. This is a live file-read bypass of the hook, and `autopilot cap-check` classified it as a regression introduced by this PRD's own cycle-1 rework (commit d4c0054). Fix: split a token at redirect-operator boundaries and refuse any input redirect (`<`, `N<`, `<<`, `<<<`) before skipping an output target; add deny tests for the adjacent-redirect forms plus an output-only control.",
+      "severity": "high",
+      "consensus": "1/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00006-fix-prefer-tools-stream-false-positives-v1.md",
+      "op_id": "87146e25f854-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "R1: glued `+N` count forms still deny after a pipe - `tail -n+2`, `tail --lines=+2`, `tail -c+5`. The cycle-1 rework added the optional `+` only to the separate-token `_COUNT_RE`, not to `_HEAD_TAIL_FLAG_RE`, which accepts `\\d*` after `-n`/`-c` and `=\\d+` after `--lines`/`--bytes`. `tail -n+2` is a common idiom and is the same false-positive class the PRD exists to remove. Fix: extend `_HEAD_TAIL_FLAG_RE` to accept an attached `+` in both the short and long forms, and add the glued forms to the offset test matrix.",
+      "severity": "medium",
+      "consensus": "2/4",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00006-fix-prefer-tools-stream-false-positives-v1.md",
+      "op_id": "87146e25f854-dd1"
     }
   ]
 }
