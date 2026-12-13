@@ -9,10 +9,16 @@ suggesting /sweep-fix. Non-fatal on any malformed or non-matching input.
 import json
 import re
 import sys
+from pathlib import Path
 from typing import Optional
 
-COMMIT_LINE_RE = re.compile(r"^\[(.+?)\s+([0-9a-f]{7,40})\]\s*(.*)$")
-FIX_SUBJECT_RE = re.compile(r"^fix(\([^)]+\))?!?:\s")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from _common import read_input
+
+GIT_COMMIT_RE = re.compile(r"\bgit\b[^|;&]*\bcommit\b")
+COMMIT_LINE_RE = re.compile(r"^\[.+?\s+([0-9a-f]{4,40})\]\s*(.*)$")
+FIX_SUBJECT_RE = re.compile(r"^fix(\([a-zA-Z0-9_./-]+\))?!?: ")
 
 
 def is_fix_commit(cmd: Optional[str], output: Optional[str]) -> Optional[str]:
@@ -23,53 +29,39 @@ def is_fix_commit(cmd: Optional[str], output: Optional[str]) -> Optional[str]:
     (`[<branch info> <sha>] <subject>`), which must have a subject that is
     a conventional "fix" commit.
     """
-    if not cmd or not output:
-        return None
-    tokens = cmd.split()
-    if len(tokens) < 2 or tokens[0] != "git" or tokens[1] != "commit":
+    if not GIT_COMMIT_RE.search(cmd or ""):
         return None
     match = None
-    for line in output.splitlines():
+    for line in (output or "").splitlines():
         candidate = COMMIT_LINE_RE.match(line)
         if candidate:
             match = candidate
     if match is None:
         return None
-    sha = match.group(2)
-    subject = match.group(3)
+    sha, subject = match.group(1), match.group(2)
     if not FIX_SUBJECT_RE.match(subject):
         return None
     return sha
 
 
 def main() -> None:
-    if sys.stdin.isatty():
-        return
-    raw = sys.stdin.read()
-    if not raw.strip():
-        return
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError:
-        return
-    if not isinstance(data, dict):
-        return
-
+    data = read_input()
     cmd = data.get("tool_input", {}).get("command")
     output = data.get("tool_response", {}).get("stdout")
     sha = is_fix_commit(cmd, output)
     if sha is None:
-        return
+        sys.exit(0)
 
     envelope = {
         "hookSpecificOutput": {
             "hookEventName": "PostToolUse",
             "additionalContext": (
-                f"Commit {sha} looks like a fix. Consider running /sweep-fix."
+                f"Commit {sha} looks like a fix. Consider running /sweep-fix {sha}."
             ),
         }
     }
     print(json.dumps(envelope))
+    sys.exit(0)
 
 
 if __name__ == "__main__":
