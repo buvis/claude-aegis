@@ -41,3 +41,17 @@
 {"id":"dd4e8eca","ended_at":1797171518,"elapsed_s":236,"outcome":"ok","detail":null}
 {"id":"b883a456","ended_at":1797171521,"elapsed_s":239,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797171684,"phase":"build","prd":"00003-exempt-autopilot-loop-from-style-hooks-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797171704,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
+{"id":"f19cc73e","kind":"tess","task":"1","queued_at":1797172827,"prompt_bytes":67535}
+{"id":"b860af43","kind":"tess","task":"1","queued_at":1797172880,"prompt_bytes":15857}
+{"id":"784e14cd","kind":"devon","task":"1","queued_at":1797173033,"prompt_bytes":5482}
+{"id":"784e14cd","ended_at":1797173217,"elapsed_s":184,"outcome":"ok","detail":null}
+{"id":"1f60c96b","kind":"tess","task":"1","queued_at":1797173367,"prompt_bytes":7811}
+{"id":"4c26198f","kind":"ivan","task":"1","queued_at":1797173505,"prompt_bytes":34219}
+{"id":"44b21d9d","kind":"pat","task":"1","queued_at":1797173793,"prompt_bytes":15762}
+{"id":"44b21d9d","ended_at":1797173894,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"id":"f19cc73e","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"b860af43","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"1f60c96b","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"4c26198f","ended_at":1797173894,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797173894,"phase":"build","prd":"00004-close-gateguard-bash-bypasses-v1.md"}
