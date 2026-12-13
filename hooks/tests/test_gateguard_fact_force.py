@@ -515,6 +515,89 @@ class TestDestructiveBash(GateGuardTestCase):
                 r = self.run_hook(self.bash(cmd, session=f"rg{i}"))
                 self.assertAllowed(r)
 
+    def _assert_each(self, commands, prefix, *, deny):
+        # Fresh session per command so every case is a first hit.
+        for i, cmd in enumerate(commands):
+            with self.subTest(cmd=cmd):
+                r = self.run_hook(self.bash(cmd, session=f"{prefix}{i}"))
+                if deny:
+                    self.assertDenied(r, contains=["rollback"])
+                else:
+                    self.assertAllowed(r)
+
+    def test_denies_git_checkout_discard_forms(self):
+        self._assert_each(
+            [
+                "git checkout -f",
+                "git checkout .",
+                "git checkout --force",
+                "git checkout -qf",
+                "git checkout HEAD -- src/x.py",
+                "git checkout -- src/x.py",
+            ],
+            "cod",
+            deny=True,
+        )
+
+    def test_denies_git_switch_discard_forms(self):
+        self._assert_each(
+            [
+                "git switch -f main",
+                "git switch --force main",
+                "git switch --discard-changes main",
+            ],
+            "swd",
+            deny=True,
+        )
+
+    def test_denies_glued_separator_bypass(self):
+        # The discard form is the second command, glued to the first with no
+        # surrounding spaces.
+        self._assert_each(
+            ["echo hi;git checkout -f", "foo&&git switch -f main"],
+            "glu",
+            deny=True,
+        )
+
+    def test_allows_git_checkout_branch_forms(self):
+        self._assert_each(
+            [
+                "git checkout -b feature",
+                "git checkout feature",
+                "git checkout feature-branch",
+                # The ";" starts an unrelated command; its -f is not a checkout flag.
+                "git checkout feature;ls -f",
+            ],
+            "coa",
+            deny=False,
+        )
+
+    def test_allows_git_switch_branch_forms(self):
+        # "force" as a branch name is a near-miss of --force, not a flag.
+        self._assert_each(
+            ["git switch main", "git switch -c new", "git switch -c force"],
+            "swa",
+            deny=False,
+        )
+
+    def test_allows_quoted_checkout_and_switch_search(self):
+        self._assert_each(
+            ["grep 'git checkout -f'", 'rg "git switch --discard-changes"'],
+            "qsa",
+            deny=False,
+        )
+
+    def test_allows_empty_command(self):
+        self.assertAllowed(self.run_hook(self.bash("", session="emp1")))
+
+    def test_checkout_discard_retry_is_tracked_per_session(self):
+        # First hit denies, a retry in the same session allows, and a different
+        # session still gets its own first-hit deny.
+        cmd = "git checkout -f"
+        self.assertDenied(self.run_hook(self.bash(cmd, session="cps1")))
+        self.assertAllowed(self.run_hook(self.bash(cmd, session="cps1")))
+        self.assertDenied(self.run_hook(self.bash(cmd, session="cps2")))
+
 
 class TestStatePersistence(GateGuardTestCase):
     def _write_state(self, session, checked, last_active):
