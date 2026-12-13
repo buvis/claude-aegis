@@ -141,3 +141,14 @@ R13: pass
 
 Verdict: 13 findings
 Tests: 298 passed, 0 failed, 0 skipped (suite run this cycle)
+
+## Mutation checks (task 4 rework, R1/R11)
+
+Manually mutated `hooks/hooks.json`, ran `hooks/tests/test_hooks_json.py`
+against each mutation, then restored the file via `git checkout --`:
+
+- Dropped the top-level `hooks` key (renamed to `hooksX`): `test_top_level_hooks_key_present` FAILED.
+- Pointed one registered command at a nonexistent script (`protect_config_typo.py`): `test_every_registered_script_exists` FAILED.
+- Removed both `gateguard_fact_force.py` registrations: `test_every_hook_script_is_registered` FAILED.
+
+Post-restore: `hooks/tests/test_hooks_json.py` - 4 passed, 0 failed.

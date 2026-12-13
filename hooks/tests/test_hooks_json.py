@@ -31,32 +31,41 @@ def test_every_registered_script_exists():
     data = _load_hooks_json()
     for entry in _registered_commands(data):
         command = entry["command"]
-        relative_path = command.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
-        assert (REPO_ROOT / relative_path).is_file(), (
-            f"dangling command script: {command!r}"
+        assert "${CLAUDE_PLUGIN_ROOT}/" in command, (
+            f"command missing ${{CLAUDE_PLUGIN_ROOT}}/ placeholder: {command!r}"
         )
+        relative_path = command.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
+        resolved = (REPO_ROOT / relative_path).resolve()
+        assert resolved.is_relative_to(HOOKS_DIR), (
+            f"command script resolves outside hooks/: {command!r}"
+        )
+        assert resolved.is_file(), f"dangling command script: {command!r}"
 
 
 def test_every_hook_script_is_registered():
     data = _load_hooks_json()
-    registered = _registered_commands(data)
+    registered_paths = {
+        entry["command"].partition("${CLAUDE_PLUGIN_ROOT}/")[2]
+        for entry in _registered_commands(data)
+    }
     scripts = [
         p.name
         for p in HOOKS_DIR.glob("*.py")
         if p.name not in EXCLUDED_SCRIPTS
     ]
     for script in scripts:
-        assert any(script in entry["command"] for entry in registered), (
-            f"unregistered hook script: {script}"
-        )
+        assert any(
+            Path(path).name == script for path in registered_paths
+        ), f"unregistered hook script: {script}"
 
 
 def test_every_entry_has_type_and_numeric_timeout():
     data = _load_hooks_json()
     for entry in _registered_commands(data):
-        assert entry["type"] == "command", (
+        assert entry.get("type") == "command", (
             f"entry missing type=command: {entry}"
         )
-        assert isinstance(entry["timeout"], int), (
+        timeout = entry.get("timeout")
+        assert isinstance(timeout, int) and not isinstance(timeout, bool), (
             f"entry missing numeric timeout: {entry}"
         )
