@@ -250,3 +250,11 @@
 {"id":"d5060569","ended_at":1797194117,"elapsed_s":40,"outcome":"ok","detail":null}
 {"id":"2ddfe704","ended_at":1797194211,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797194211,"phase":"review","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797194357,"phase":"review","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
+{"id":"fab3ac1d","kind":"bob","task":"review-202612132040","queued_at":1797194431,"prompt_bytes":13617}
+{"id":"921db0e9","kind":"carl","task":"review-202612132040","queued_at":1797194431,"prompt_bytes":6612}
+{"id":"fab3ac1d","ended_at":1797194834,"elapsed_s":403,"outcome":"ok","detail":null}
+{"id":"921db0e9","ended_at":1797194837,"elapsed_s":406,"outcome":"ok","detail":null}
+{"id":"fab3ac1d","ended_at":1797194976,"elapsed_s":545,"outcome":"ok","detail":null}
+{"id":"921db0e9","ended_at":1797194976,"elapsed_s":545,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797195033,"phase":"review","prd":"00009-add-hook-dry-run-disable-harness-v1.md"}
