@@ -26,6 +26,17 @@ Most hooks read a single JSON object from stdin and signal via exit code (0 = al
 
 The `rules/` directory documents the policy each hook enforces. Hooks cite these paths in their error messages so you can look up the "why" without leaving the terminal.
 
+### Debug flags
+
+Two environment variables help you experiment with the hooks safely:
+
+- **`BUVIS_HOOK_DRY_RUN`** — **any non-empty value** (including `"0"` and `"false"`, not just `"1"`) makes an adopting hook print a `[DryRun] <hook_id> would <decision>: <reason> (tool=..., target=...)` preview to stderr and exit 0 instead of applying its real effect. This is not a shell boolean: `BUVIS_HOOK_DRY_RUN=0` still turns dry-run mode on. Unset the variable, or set it to the empty string, to turn it off.
+- **`BUVIS_DISABLED_HOOKS`** — a comma-separated list of hook ids (script stems, e.g. `protect_config,prefer_tools`) that pass through (exit 0) without running their logic. A disabled hook warns on stderr every time it fires, so you can see what it would have done.
+
+Five hooks honor these flags: `block_suppression_markers`, `protect_config`, `prefer_tools`, `block_working_document_redirects`, and `validate_commit_msg`. Coverage is partial: `gateguard_fact_force.py`, `block_force_push.py`, and `block_poll_loops.py` do NOT honor them. These are not global dry-run or disable switches.
+
+Both are debug-only, per-invocation flags. Do not export them in your shell profile — a lingering `BUVIS_HOOK_DRY_RUN` disables blocking everywhere for every adopting hook.
+
 ## Operator skill
 
 aegis bundles one skill, `skills/gateguard/SKILL.md`. It auto-loads when `gateguard_fact_force.py` denies a tool call with a `[Fact-Forcing Gate]` message and explains how to respond: run the requested investigation (Grep for importers, Glob for duplicates, Read for schemas), present the facts, then retry the original call. The retry is allowed once the same target is hit again in the session.
