@@ -29,8 +29,8 @@ All edits are to two existing files; no new files.
 
 ### `_is_destructive(command: str) -> bool` (existing signature, unchanged)
 
-New internal order of checks inside the function body (all before the final
-`DESTRUCTIVE_BASH.search` fallback, which stays last):
+Shipped internal order of checks inside the function body (all before the
+final `DESTRUCTIVE_BASH.search` fallback, which stays last):
 
 ```python
 def _is_destructive(command: str) -> bool:
@@ -45,129 +45,119 @@ def _is_destructive(command: str) -> bool:
             if payload is not None and _is_destructive(payload):
                 return True
         if base == "eval":
-            payload = " ".join(tokens[i + 1 :])
+            eval_args = tokens[i + 1:]
+            payload = eval_args[0] if len(eval_args) == 1 else shlex.join(eval_args)
             if payload and _is_destructive(payload):
                 return True
-    if _has_discard_checkout_or_switch(command):
+    if _is_git_discard(command):
         return True
+    stripped = _strip_quoted(command)
     extra = _extra_destructive_pattern()
-    if extra is not None and extra.search(_strip_quoted(command)):
+    if extra is not None and extra.search(stripped):
         return True
-    return bool(DESTRUCTIVE_BASH.search(_strip_quoted(command)))
+    return bool(DESTRUCTIVE_BASH.search(stripped))
 ```
 
 The `eval` branch sits in the same token loop as the existing `_SHELL_C_NAMES`
 branch (not a new loop) — same bounded recursion shape, same stack-depth limit
-as today's nested `bash -c` recursion (Python's default recursion limit; no new
-explicit bound is added, matching the existing `_find_shell_c_payload`
-recursion's implicit bound).
+as today's nested `bash -c` recursion.
 
-**Deliberate scoping decision (review finding: cycle 1, non-blocker).**
-`" ".join(tokens[i + 1 :])` joins every token to the end of the command, not
-just `eval`'s own argument — unlike `_find_shell_c_payload`, which precisely
-bounds the `-c` argument. For `eval "echo hi" && git checkout -b wip` the
-recursed-on payload is `echo hi && git checkout -b wip`, folding in the
-trailing statement. This is accepted as-is: the over-inclusion is safe-side
-only (it can make `_is_destructive` return `True` on a command that is
-already evaluated fully at the top level regardless, never `False` on a
-command that should deny), and gateguard is a speed bump, not a sandbox —
-precise argument boundary-detection for `eval` is not worth the added parsing
-complexity this PRD's scope philosophy argues against. Not fixed.
+**`eval`'s payload is built on one rule, not a flat join (fixed cycle-1
+finding).** A single argument after `eval` is the whole code string `eval`
+runs, so it is recursed into unquoted exactly as typed (`eval 'git reset
+--hard'` recurses on `git reset --hard`). Two or more arguments form their own
+command line, so they are rejoined with `shlex.join`, which re-quotes any
+token that itself contains whitespace — this is what keeps a quoted search
+pattern looking quoted on recursion: `eval grep "rm -rf" x` rejoins to `grep
+'rm -rf' x`, and the recursive call's own `_strip_quoted` then strips the
+quoted `rm -rf` as data before the `DESTRUCTIVE_BASH` regex runs, so the
+command allows. A flat, unconditional `shlex.join` (or the original flat `"
+".join`) fails one side or the other of that split: joining the single-token
+case re-quotes a payload that was never "data" to begin with, and a flat
+space-join of the multi-token case drops the quoting that marks the search
+pattern as data in the first place.
 
-### `_has_discard_checkout_or_switch(command: str) -> bool` (new, private)
+`_is_git_discard` runs on the raw `command` (not `_strip_quoted`'s output) and
+before the stripped-text fallback, because its own tokenizer already does
+quote-aware splitting (see below); running it on already-quote-stripped text
+would delete a quoted operand before the git-token scan ever saw it.
+
+### `_is_git_discard(command: str) -> bool` and helpers (new, private)
 
 ```python
-_GIT_DISCARD_BUNDLE_CHARS = frozenset({"f"})
-_SHELL_PUNCTUATION_CHARS = ";&|"
+_DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--discard-changes"}}
+_SHELL_PUNCTUATION_CHARS = ";&|\n"
 
 
-def _punctuation_aware_tokens(command: str) -> list[str]:
-    """Tokenize command, respecting quotes, with ;, &, |, &&, || always their
-    own tokens regardless of surrounding whitespace.
+def _punctuation_aware_tokens(command: str) -> list[list[str]]:
+    """Tokenize command into shell-separator-delimited segments, quote-aware.
 
-    Plain `shlex.split` only splits a shell metacharacter into its own token
-    when it is whitespace-delimited from its neighbors — `git checkout
-    feature;ls -f` comes back as one token `'feature;ls'`, not three. That
-    broke the discard-form scan two ways at once (review finding: cycle 2,
-    blocker): `git checkout feature;ls -f` false-denied (the scan never saw
-    a `;` to stop at, so it walked into `ls`'s own `-f` and matched the
-    bundle check), and `echo hi;git checkout -f` false-allowed (`hi;git`
-    is one glued token, so `os.path.basename(tok) == "git"` never matched —
-    a live bypass of exactly the class this PRD exists to close). Passing
-    `punctuation_chars` to `shlex.shlex` fixes both: it keeps posix quote
-    handling (a quoted `'git checkout -f'` still comes back as one token)
-    while forcing `;`/`&`/`|` (and their doubled forms `&&`/`||`, since shlex
-    groups adjacent punctuation characters into one token) to split off even
-    with no surrounding whitespace.
+    Uses `shlex` (not `str.split`) so a quoted operand (`git checkout "-f"`)
+    is kept as one token rather than silently dropped, and splits on
+    `;`/`&`/`|`/newline so a flag of a later, unrelated command
+    (`git checkout x;ls -f`) is not attributed to the checkout.
     """
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
-    lexer.whitespace_split = True
     try:
-        return list(lexer)
+        lexer = shlex.shlex(command, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
+        lexer.whitespace_split = True
+        tokens = list(lexer)
     except ValueError:
-        return []
+        return [command.split()]
+    segments: list[list[str]] = [[]]
+    for tok in tokens:
+        if tok and all(ch in _SHELL_PUNCTUATION_CHARS for ch in tok):
+            segments.append([])
+        else:
+            segments[-1].append(tok)
+    return [s for s in segments if s]
 
 
-def _is_shell_separator(token: str) -> bool:
-    return bool(token) and all(c in _SHELL_PUNCTUATION_CHARS for c in token)
-
-
-def _has_discard_checkout_or_switch(command: str) -> bool:
-    """True when command contains a `git checkout`/`git switch` discard form.
-
-    Walks every `git` occurrence (not just tokens[0], so `foo && git checkout -f`
-    and `bash -c 'git checkout -f'` payloads are covered alike — the latter
-    reaches this function via recursion into `_is_destructive(payload)`, same
-    as every other check). For each `git <checkout|switch>` pair, scans the
-    remaining tokens up to the next shell-separator token (`;`, `&`, `|`,
-    `&&`, `||` — now always split off as their own token by
-    `_punctuation_aware_tokens`, regardless of spacing) for a discard marker:
-    a bare `--`, a bare `.`, the long flag `--force`, the long flag
-    `--discard-changes` (switch only, but accepted for both — harmless since
-    checkout has no such flag to collide with), or a short-flag bundle (token
-    starts with exactly one `-`, not `--`) containing `f`.
-    """
-    tokens = _punctuation_aware_tokens(command)
-    n = len(tokens)
-    for i, tok in enumerate(tokens):
-        if os.path.basename(tok) != "git" or i + 1 >= n:
-            continue
+def _has_discard_checkout_or_switch(tokens: list[str]) -> bool:
+    for i in range(len(tokens) - 1):
         sub = tokens[i + 1]
-        if sub not in ("checkout", "switch"):
+        if os.path.basename(tokens[i]) != "git" or sub not in _DISCARD_ARGS:
             continue
-        for later in tokens[i + 2 :]:
-            if _is_shell_separator(later):
-                break
-            if later in ("--", "."):
+        for arg in tokens[i + 2:]:
+            if arg in _DISCARD_ARGS[sub]:
                 return True
-            if later in ("--force", "--discard-changes"):
+            if arg.startswith("-") and not arg.startswith("--") and "f" in arg:
                 return True
-            if later.startswith("-") and not later.startswith("--"):
-                if any(c in _GIT_DISCARD_BUNDLE_CHARS for c in later[1:]):
-                    return True
+    return False
+
+
+def _is_git_discard(command: str) -> bool:
+    for tokens in _punctuation_aware_tokens(command):
+        if _has_discard_checkout_or_switch(tokens):
+            return True
     return False
 ```
 
-Deny set this produces: `git checkout -f`, `git checkout .`, `git checkout
---force`, `git checkout -qf`, `git checkout HEAD -- src/x.py` (the bare `--`
-token), `git switch -f main`, `git switch --force main`, `git switch
---discard-changes main`, and now also the glued-separator forms that the
-plain-`shlex.split` version missed: `echo hi;git checkout -f`, `foo&&git
-switch -f main`.
+Matching `git` by `os.path.basename(tokens[i])` (fixed cycle-1 finding) is
+what makes `/usr/bin/git checkout -f` deny — the earlier literal-token
+comparison (`tokens[i] == "git"`) only matched the bare command name.
+Tokenizing with `shlex` instead of `str.split` is what keeps an individually
+quoted operand from being dropped: `git "checkout" -f` and `git checkout
+"-f"` both deny, because `shlex`'s posix quote handling yields the token
+`checkout` / `-f` rather than erasing it. Segment splitting on `;`/`&`/`|`
+(also via `shlex`, by marking those characters as `punctuation_chars`) is
+what keeps `git checkout feature;ls -f` allowed and `echo hi;git checkout -f`
+denied — the separator always ends up its own token regardless of spacing,
+so the scan for a discard marker never crosses into an unrelated command, and
+a path-glued `git` token is never produced in the first place.
 
-Allow set preserved: `git checkout -b feature` (bundle `b` has no `f`), `git
-checkout feature-branch` (no flag token at all), `git switch main`, `git
-switch -c new` (bundle `c` has no `f`), the quoted forms `grep 'git checkout
--f'` / `rg "git switch --discard-changes"` (posix-mode quote handling in
-`_punctuation_aware_tokens` keeps the quoted string one token, same as plain
-`shlex.split` did, so `grep`/`rg` is `tokens[i]` and the quoted string is
-never split into `git`, `checkout`, `-f`), and now also the glued-separator
-allow form `git checkout feature;ls -f` (the `;` now splits off as its own
-token and the scan breaks there, never reaching `ls`'s own `-f`). No
-`_strip_quoted` interaction is needed for this function specifically because
-`_punctuation_aware_tokens`'s own posix quote handling already keeps the
-quoted string atomic; `_strip_quoted` still governs the final
-`DESTRUCTIVE_BASH.search` call as before.
+Deny set this produces: `git checkout -f`, `git checkout .`, `git checkout
+--force`, `git checkout -- src/x.py`, `git switch -f main`, `git switch
+--force main`, `git switch --discard-changes main`, the glued-separator forms
+`echo hi;git checkout -f` / `foo&&git switch -f main`, the path-qualified
+forms `/usr/bin/git checkout -f` / `/usr/local/bin/git switch --force main`,
+and the individually-quoted forms `git "checkout" -f` / `git checkout "-f"`.
+
+Allow set preserved: `git checkout -b feature`, `git checkout feature-branch`,
+`git switch main`, `git switch -c new`, the quoted-as-search-data forms `grep
+'git checkout -f'` / `rg "git switch --discard-changes"` (the whole quoted
+string is one token to `grep`/`rg`, so `git` is never `tokens[i]` inside
+`_has_discard_checkout_or_switch`), and the glued-separator allow form `git
+checkout feature;ls -f`.
 
 ### `DESTRUCTIVE_BASH` (existing compiled pattern, one fragment added)
 
