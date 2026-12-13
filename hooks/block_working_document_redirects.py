@@ -6,7 +6,10 @@ Policy: aegis/rules/working-documents.md.
 
 import re
 
-from _common import allow, block, read_input
+from _common import allow, read_input
+from lib.hook_flags import emit, is_disabled
+
+_HOOK_ID = "block_working_document_redirects"
 
 # `>|` is the noclobber-override redirect; allow the optional `|` after the
 # operator. The target may itself be quoted (`> "docs/dev/project-management/x"`), so quotes are
@@ -28,15 +31,18 @@ Policy: aegis/rules/working-documents.md."""
 
 
 def main() -> None:
+    if is_disabled(_HOOK_ID):
+        allow()
     data = read_input()
     cmd = (data.get("tool_input") or {}).get("command") or ""
+    ctx = {"tool": "Bash", "target": cmd}
     if not cmd:
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if REDIRECT_RE.search(cmd):
-        block(REDIRECT_MSG)
+        emit("block", REDIRECT_MSG, hook_id=_HOOK_ID, ctx=ctx)
     if TEE_RE.search(cmd):
-        block(TEE_MSG)
-    allow()
+        emit("block", TEE_MSG, hook_id=_HOOK_ID, ctx=ctx)
+    emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
 if __name__ == "__main__":
