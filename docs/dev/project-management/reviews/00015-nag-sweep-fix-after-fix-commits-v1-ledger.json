@@ -54,5 +54,29 @@
     "issue": "The GIT_COMMIT_RE detector is loose. It matches `git log --grep commit` and `git -C x commit-tree`, and `\\bcommit\\b` also matches `commit-graph`. The summary-line requirement in stdout limits false positives. The risk is low, since git output would also need to match `[branch sha] fix: ...`.",
     "file": "hooks/nag_sweep_fix.py:19",
     "reason": "single-voice; the stdout summary-line requirement already gates every false positive the reviewer names"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The tightened COMMIT_LINE_RE has no test. R4 asked for a test of whichever behaviour is intended. The rework changed the regex to require a space after `]`, a non-empty subject, and no `]` inside the bracket segment. No added test covers any of these. Reverting the line to the old `^\\[.+?\\s+([0-9a-f]{4,40})\\]\\s*(.*)$` would still pass all 386 tests. Add negative cases to hooks/tests/test_nag_sweep_fix.py. For example, `[master abc1234]fix: x` returns None, `[master abc1234] ` with an empty subject returns None, and `[a]b abc1234] fix: x` returns None.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:96",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The nag line is \"Commit {sha} looks like a fix. Consider running /sweep-fix {sha}.\" It is one line and names the sha and `/sweep-fix {sha}`. Spec-compliant. Noted only because the tests assert the sha and `/sweep-fix` separately and never assert the exact `/sweep-fix {sha}` string.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:167",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "There is no end-to-end test of the handler for a `-F` or editor commit through `main()`. The `-F` and editor cases are covered only at the `is_fix_commit` level, with a multi-line stdout. The spec's message-side read is still pinned.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:238",
+    "reason": "single-voice"
   }
 ]
