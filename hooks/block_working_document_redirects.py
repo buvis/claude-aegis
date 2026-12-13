@@ -17,15 +17,13 @@ REDIRECT_RE = re.compile(rf"(>>?|&>)\|?\s*[^\s&|;]*{WORKING_DIR_RE}")
 TEE_RE = re.compile(rf"\btee\b[^|;&<]*{WORKING_DIR_RE}")
 
 REDIRECT_MSG = """\
-BLOCKED: shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` are not allowed.
-
 Use the Write tool for development artifacts instead.
+BLOCKED: shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` are not allowed.
 Policy: aegis/rules/working-documents.md."""
 
 TEE_MSG = """\
-BLOCKED: `tee` writes into `docs/dev/project-management/` or `docs/dev/tmp/` are not allowed.
-
 Use the Write tool for development artifacts instead.
+BLOCKED: `tee` writes into `docs/dev/project-management/` or `docs/dev/tmp/` are not allowed.
 Policy: aegis/rules/working-documents.md."""
 
 
