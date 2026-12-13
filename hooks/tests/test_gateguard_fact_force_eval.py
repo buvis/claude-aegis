@@ -1,0 +1,55 @@
+"""Tests for the eval branch of hooks/gateguard_fact_force.py Bash gating.
+
+Sibling of test_gateguard_fact_force.py, split out to keep both files under
+the 800-line limit. Shares fixtures from that module.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_gateguard_fact_force import GateGuardTestCase, HOOK
+
+
+class TestEvalDestructive(GateGuardTestCase):
+    @staticmethod
+    def bash(command, session="b"):
+        return {"tool_name": "Bash", "tool_input": {"command": command}, "session_id": session}
+
+    def test_eval_destructive_payload_denies(self):
+        # The destructive command is INSIDE the eval quoted argument.
+        r_rm = self.run_hook(self.bash('eval "rm -rf /"', session="ev1"))
+        self.assertDenied(r_rm, contains=["rollback"])
+        r_reset = self.run_hook(self.bash("eval 'git reset --hard'", session="ev2"))
+        self.assertDenied(r_reset, contains=["rollback"])
+
+    def test_eval_checkout_force_payload_denies(self):
+        r = self.run_hook(self.bash("eval 'git checkout -f'", session="ev3"))
+        self.assertDenied(r, contains=["rollback"])
+
+    def test_eval_benign_payload_allows(self):
+        self.assertAllowed(self.run_hook(self.bash('eval "echo hi"', session="ev4")))
+        # Near miss in the same eval shape: a checkout that discards nothing.
+        self.assertAllowed(self.run_hook(self.bash('eval "git checkout feature"', session="ev5")))
+
+    def test_deeply_nested_eval_does_not_crash(self):
+        # 8 layers of eval "..." around a destructive command. Each layer
+        # double-escapes the previous one, so depth must stay small (see
+        # test_deeply_nested_bash_dash_c_does_not_crash). No deny-vs-allow claim.
+        command = "rm -rf /"
+        for _ in range(8):
+            escaped = command.replace("\\", "\\\\").replace('"', '\\"')
+            command = f'eval "{escaped}"'
+        r = subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(self.bash(command, session="ev6")),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=self._env(),
+        )
+        self.assertEqual(r.returncode, 0, f"hook crashed (non-zero exit): stderr={r.stderr!r}")
+        self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
