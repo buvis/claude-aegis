@@ -82,61 +82,62 @@ class TestLoopFixtureVerdicts(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d, ignore_errors=True)
         return d
 
+    def _assert_loop_present_verdict(
+        self, hook_script: str, tool: str, target: str, i: int, denies_in_loop: bool
+    ) -> None:
+        is_gateguard = "gateguard" in hook_script
+        r_loop = _run(
+            hook_script, tool, target, f"loop-{i}", True, self._temp_state_dir(is_gateguard)
+        )
+        self.assertEqual(r_loop.returncode, 0)
+        loop_hso = json.loads(r_loop.stdout)["hookSpecificOutput"]
+        self.assertEqual(loop_hso["hookEventName"], "PreToolUse")
+        if denies_in_loop:
+            self.assertEqual(loop_hso["permissionDecision"], "deny")
+        else:
+            self.assertEqual(loop_hso["permissionDecision"], "allow")
+            self.assertIn("additionalContext", loop_hso)
+            self.assertTrue(loop_hso["additionalContext"])
+
+    def _assert_loop_absent_verdict(
+        self, hook_script: str, tool: str, target: str, i: int, denies_in_loop: bool
+    ) -> None:
+        is_gateguard = "gateguard" in hook_script
+        # Env-absent behavior must be byte-identical to today: capture one
+        # run as the expected baseline, then assert a second, independent
+        # run matches it exactly.
+        r_expected = _run(
+            hook_script,
+            tool,
+            target,
+            f"absent-expected-{i}",
+            False,
+            self._temp_state_dir(is_gateguard),
+        )
+        r_actual = _run(
+            hook_script,
+            tool,
+            target,
+            f"absent-actual-{i}",
+            False,
+            self._temp_state_dir(is_gateguard),
+        )
+        self.assertEqual(r_actual.returncode, r_expected.returncode)
+        self.assertEqual(r_actual.stdout, r_expected.stdout)
+        self.assertEqual(r_actual.stderr, r_expected.stderr)
+
+        if denies_in_loop:
+            self.assertEqual(r_expected.returncode, 0)
+            expected_hso = json.loads(r_expected.stdout)["hookSpecificOutput"]
+            self.assertEqual(expected_hso["permissionDecision"], "deny")
+        else:
+            self.assertEqual(r_expected.returncode, 2)
+
     def test_loop_fixtures_verdicts(self) -> None:
         for i, (hook_script, tool, target, denies_in_loop) in enumerate(LOOP_FIXTURES):
-            is_gateguard = "gateguard" in hook_script
             with self.subTest(row=i, hook=hook_script, target=target):
-                r_loop = _run(
-                    hook_script,
-                    tool,
-                    target,
-                    f"loop-{i}",
-                    True,
-                    self._temp_state_dir(is_gateguard),
-                )
-                self.assertEqual(r_loop.returncode, 0)
-                loop_payload = json.loads(r_loop.stdout)
-                loop_hso = loop_payload["hookSpecificOutput"]
-                self.assertEqual(loop_hso["hookEventName"], "PreToolUse")
-                if denies_in_loop:
-                    self.assertEqual(loop_hso["permissionDecision"], "deny")
-                else:
-                    self.assertEqual(loop_hso["permissionDecision"], "allow")
-                    self.assertIn("additionalContext", loop_hso)
-                    self.assertTrue(loop_hso["additionalContext"])
-
-                # Env-absent behavior must be byte-identical to today: capture
-                # one run as the expected baseline, then assert a second,
-                # independent run matches it exactly.
-                r_expected = _run(
-                    hook_script,
-                    tool,
-                    target,
-                    f"absent-expected-{i}",
-                    False,
-                    self._temp_state_dir(is_gateguard),
-                )
-                r_actual = _run(
-                    hook_script,
-                    tool,
-                    target,
-                    f"absent-actual-{i}",
-                    False,
-                    self._temp_state_dir(is_gateguard),
-                )
-                self.assertEqual(r_actual.returncode, r_expected.returncode)
-                self.assertEqual(r_actual.stdout, r_expected.stdout)
-                self.assertEqual(r_actual.stderr, r_expected.stderr)
-
-                if denies_in_loop:
-                    self.assertEqual(r_expected.returncode, 0)
-                    expected_payload = json.loads(r_expected.stdout)
-                    self.assertEqual(
-                        expected_payload["hookSpecificOutput"]["permissionDecision"],
-                        "deny",
-                    )
-                else:
-                    self.assertEqual(r_expected.returncode, 2)
+                self._assert_loop_present_verdict(hook_script, tool, target, i, denies_in_loop)
+                self._assert_loop_absent_verdict(hook_script, tool, target, i, denies_in_loop)
 
 
 if __name__ == "__main__":
