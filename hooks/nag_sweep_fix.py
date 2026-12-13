@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _common import read_input
 
 GIT_COMMIT_RE = re.compile(r"\bgit\b[^|;&]*\bcommit\b")
-COMMIT_LINE_RE = re.compile(r"^\[.+?\s+([0-9a-f]{4,40})\]\s*(.*)$")
+COMMIT_LINE_RE = re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
 FIX_SUBJECT_RE = re.compile(r"^fix(\([a-zA-Z0-9_./-]+\))?!?: ")
 
 
@@ -45,22 +45,23 @@ def is_fix_commit(cmd: Optional[str], output: Optional[str]) -> Optional[str]:
 
 
 def main() -> None:
-    data = read_input()
-    cmd = data.get("tool_input", {}).get("command")
-    output = data.get("tool_response", {}).get("stdout")
-    sha = is_fix_commit(cmd, output)
-    if sha is None:
-        sys.exit(0)
-
-    envelope = {
-        "hookSpecificOutput": {
-            "hookEventName": "PostToolUse",
-            "additionalContext": (
-                f"Commit {sha} looks like a fix. Consider running /sweep-fix {sha}."
-            ),
-        }
-    }
-    print(json.dumps(envelope))
+    try:
+        data = read_input()
+        cmd = data.get("tool_input", {}).get("command")
+        output = data.get("tool_response", {}).get("stdout")
+        sha = is_fix_commit(cmd, output)
+        if sha is not None:
+            envelope = {
+                "hookSpecificOutput": {
+                    "hookEventName": "PostToolUse",
+                    "additionalContext": (
+                        f"Commit {sha} looks like a fix. Consider running /sweep-fix {sha}."
+                    ),
+                }
+            }
+            print(json.dumps(envelope))
+    except Exception:
+        pass
     sys.exit(0)
 
 
