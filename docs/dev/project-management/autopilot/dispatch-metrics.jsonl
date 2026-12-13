@@ -156,3 +156,11 @@
 {"id":"c6169977","ended_at":1797183970,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"6107111e","ended_at":1797183970,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797183970,"phase":"review","prd":"00005-add-ci-test-workflow-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797183994,"phase":"review","prd":"00005-add-ci-test-workflow-v1.md"}
+{"id":"0c369e3b","kind":"bob","task":"review-00005-c1","queued_at":1797184054,"prompt_bytes":13303}
+{"id":"293aafc9","kind":"carl","task":"review-00005-c1","queued_at":1797184054,"prompt_bytes":6600}
+{"id":"0c369e3b","ended_at":1797184392,"elapsed_s":338,"outcome":"ok","detail":null}
+{"id":"293aafc9","ended_at":1797184394,"elapsed_s":340,"outcome":"ok","detail":null}
+{"id":"0c369e3b","ended_at":1797184511,"elapsed_s":457,"outcome":"ok","detail":null}
+{"id":"293aafc9","ended_at":1797184511,"elapsed_s":457,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797184599,"phase":"review","prd":"00005-add-ci-test-workflow-v1.md"}
