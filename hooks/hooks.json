@@ -66,6 +66,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }

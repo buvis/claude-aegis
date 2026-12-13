@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **aegis**: gateguard denies a destructive Bash command matching an operator-supplied `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` regex, in addition to its built-in checks.
 - **aegis**: `BUVIS_HOOK_DRY_RUN` previews a hook's allow/block decision on stderr without enforcing it, and `BUVIS_DISABLED_HOOKS` (comma-separated hook ids) makes a listed hook pass through with a warning; `block_suppression_markers`, `protect_config`, `prefer_tools`, `block_working_document_redirects`, and `validate_commit_msg` are the first hooks to honor both.
+- **aegis**: after a `fix` commit through Bash, `nag_sweep_fix` reminds the agent to sweep the codebase for the same bug pattern elsewhere.
 
 ### Changed
 
