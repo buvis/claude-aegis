@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **aegis**: hook deny messages lead with the recovery step; gateguard denials end with an unattended closing line.
+
 ## [0.4.1] - 2026-10-11
 
 ### Fixed
