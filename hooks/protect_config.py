@@ -7,7 +7,10 @@ Policy: aegis/rules/coding-style.md (Warnings section).
 import os
 import re
 
-from _common import allow, block, read_input
+from _common import allow, read_input
+from lib.hook_flags import emit, is_disabled
+
+_HOOK_ID = "protect_config"
 
 # A ruff config that only pins the Python version weakens nothing: it stops
 # fixes the supported version cannot run (such as datetime.UTC before 3.11).
@@ -82,20 +85,27 @@ def only_version_pin(file_path: str, tool_input: dict) -> bool:
 
 
 def main() -> None:
+    if is_disabled(_HOOK_ID):
+        allow()
     data = read_input()
+    tool = data.get("tool_name", "")
     tool_input = data.get("tool_input") or {}
     file_path = tool_input.get("file_path") or ""
+    ctx = {"tool": tool, "target": file_path}
     if not file_path:
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     basename = os.path.basename(file_path)
     if basename in RUFF_CONFIGS and only_version_pin(file_path, tool_input):
-        allow()
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if basename in PROTECTED_BASENAMES:
-        block(
+        emit(
+            "block",
             f"BLOCKED: editing {basename} is not allowed. "
-            "Fix the source code instead of weakening linter/formatter config."
+            "Fix the source code instead of weakening linter/formatter config.",
+            hook_id=_HOOK_ID,
+            ctx=ctx,
         )
-    allow()
+    emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
 if __name__ == "__main__":
