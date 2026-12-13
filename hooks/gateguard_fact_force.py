@@ -420,7 +420,7 @@ def edit_gate_msg(file_path: str) -> str:
     safe = sanitize_path(file_path)
     if is_code_file(file_path):
         return _msg(
-            "[Fact-Forcing Gate]",
+            "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
             "",
             f"Before editing {safe}, present these facts:",
             "",
@@ -428,17 +428,17 @@ def edit_gate_msg(file_path: str) -> str:
             "2. List the public functions/classes affected by this change",
             "3. If this file reads/writes data files, show field names, structure, and date format (use redacted or synthetic values, not raw production data)",
             "",
-            "Present the facts, then retry the same operation.",
+            "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
         )
     return _msg(
-        "[Fact-Forcing Gate]",
+        "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
         "",
         f"Before editing {safe}, present these facts:",
         "",
         "1. List ALL code or tooling that consumes this file (use `rg -n`)",
         "2. Show the expected fields/structure (or schema reference)",
         "",
-        "Present the facts, then retry the same operation.",
+        "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
     )
 
 
@@ -446,7 +446,7 @@ def multiedit_gate_msg(file_paths: list[str]) -> str:
     safe_paths = [sanitize_path(p) for p in file_paths]
     bullets = [f"  - {p}" for p in safe_paths]
     return _msg(
-        "[Fact-Forcing Gate]",
+        "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
         "",
         "Before this MultiEdit batch, present these facts (covering ALL listed files):",
         "",
@@ -456,7 +456,7 @@ def multiedit_gate_msg(file_paths: list[str]) -> str:
         "2. List the public functions/classes affected across the batch",
         "3. If any file reads/writes data files, show field names, structure, and date format (use redacted or synthetic values, not raw production data)",
         "",
-        "Present the facts, then retry the same operation.",
+        "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
     )
 
 
@@ -464,7 +464,7 @@ def write_gate_msg(file_path: str) -> str:
     safe = sanitize_path(file_path)
     if is_code_file(file_path):
         return _msg(
-            "[Fact-Forcing Gate]",
+            "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
             "",
             f"Before creating {safe}, present these facts:",
             "",
@@ -472,10 +472,10 @@ def write_gate_msg(file_path: str) -> str:
             "2. Confirm no existing file serves the same purpose (use `rg --files`)",
             "3. If this file reads/writes data files, show field names, structure, and date format (use redacted or synthetic values, not raw production data)",
             "",
-            "Present the facts, then retry the same operation.",
+            "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
         )
     return _msg(
-        "[Fact-Forcing Gate]",
+        "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
         "",
         f"Before creating {safe}, present these facts:",
         "",
@@ -483,20 +483,20 @@ def write_gate_msg(file_path: str) -> str:
         "2. Confirm no existing file serves the same purpose (use `rg --files`)",
         "3. Show the expected fields/structure (or schema reference)",
         "",
-        "Present the facts, then retry the same operation.",
+        "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
     )
 
 
 def destructive_bash_msg() -> str:
     return _msg(
-        "[Fact-Forcing Gate]",
+        "[Fact-Forcing Gate] Present the facts below, then retry the same operation.",
         "",
         "Destructive command detected. Before running, present:",
         "",
         "1. List all files/data this command will modify or delete",
         "2. Write a one-line rollback procedure",
         "",
-        "Present the facts, then retry the same operation.",
+        "Unattended: gather the facts from the file itself, present them, retry once; if still denied, skip and record the denial",
     )
 
 

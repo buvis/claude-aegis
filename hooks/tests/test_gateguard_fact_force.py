@@ -635,5 +635,45 @@ class TestMalformedFieldTypes(GateGuardTestCase):
                 self.assertEqual(r.stderr, "", f"traceback on stderr for case {label!r}: {r.stderr}")
 
 
+class TestLineOneAndClosingLine(GateGuardTestCase):
+    _LINE1 = "[Fact-Forcing Gate] Present the facts below, then retry the same operation."
+    _CLOSING = (
+        "Unattended: gather the facts from the file itself, present them, "
+        "retry once; if still denied, skip and record the denial"
+    )
+
+    def _assert_pinned(self, r):
+        reason = self.assertDenied(r)
+        self.assertEqual(reason.splitlines()[0], self._LINE1)
+        self.assertEqual(reason.splitlines()[-1], self._CLOSING)
+
+    def test_edit_code_branch(self):
+        self._assert_pinned(self.run_hook(self.edit("/proj/mod.py", session="pin1")))
+
+    def test_edit_non_code_branch(self):
+        self._assert_pinned(self.run_hook(self.edit("/proj/config.yaml", session="pin2")))
+
+    def test_multiedit(self):
+        payload = {
+            "tool_name": "MultiEdit",
+            "tool_input": {
+                "file_path": "/proj/mod.py",
+                "edits": [{"old_string": "a", "new_string": "b"}],
+            },
+            "session_id": "pin3",
+        }
+        self._assert_pinned(self.run_hook(payload))
+
+    def test_write_code_branch(self):
+        self._assert_pinned(self.run_hook(self.edit("/proj/new_mod.py", session="pin4", tool="Write")))
+
+    def test_write_non_code_branch(self):
+        self._assert_pinned(self.run_hook(self.edit("/proj/new.json", session="pin5", tool="Write")))
+
+    def test_destructive_bash(self):
+        payload = {"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}, "session_id": "pin6"}
+        self._assert_pinned(self.run_hook(payload))
+
+
 if __name__ == "__main__":
     unittest.main()
