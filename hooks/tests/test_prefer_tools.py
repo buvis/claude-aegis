@@ -695,7 +695,12 @@ class TestRunParity(unittest.TestCase):
                     self.assertEqual(actual[0], 0)
                     hso = json.loads(actual[1])["hookSpecificOutput"]
                     self.assertEqual(hso["permissionDecision"], "allow")
-                    self.assertTrue(hso["additionalContext"])
+                    first = cmd.split()[0]
+                    expected_advisory = (
+                        f"Loop mode: allowed bash `{first}` "
+                        f"(would be blocked interactively). {prefer_tools.DENY[first]}"
+                    )
+                    self.assertEqual(hso["additionalContext"], expected_advisory)
 
     def test_run_loop_advisory_names_the_denied_binary_per_command(self) -> None:
         env = _env_with_loop("1")

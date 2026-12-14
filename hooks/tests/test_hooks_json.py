@@ -62,22 +62,42 @@ class TestHooksJson(unittest.TestCase):
             )
             assert resolved.is_file(), f"dangling command script: {command!r}"
 
-    def test_every_hook_script_is_registered(self):
+    def test_pretooluse_registers_the_dispatcher_exactly_three_times(self):
+        # A PreToolUse script bypassing the dispatcher, or the dispatcher
+        # moved off PreToolUse, must fail here rather than slip through the
+        # looser "registered under some event" check below.
         data = _load_hooks_json()
-        registered_paths = {
-            entry["command"].partition("${CLAUDE_PLUGIN_ROOT}/")[2]
-            for entry in _registered_commands(data)
-        }
-        routed = {name for names in dispatch.ROUTES.values() for name in names}
-        scripts = [
-            p.name
-            for p in HOOKS_DIR.glob("*.py")
-            if p.name not in EXCLUDED_SCRIPTS
+        pretooluse_commands = [
+            entry["command"]
+            for block in data["hooks"]["PreToolUse"]
+            for entry in block["hooks"]
         ]
+        self.assertEqual(
+            pretooluse_commands,
+            ["python3 ${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"] * 3,
+        )
+
+    def test_every_pretooluse_check_is_a_dispatcher_route(self):
+        routed = {name for names in dispatch.ROUTES.values() for name in names}
+        scripts = {
+            p.stem
+            for p in HOOKS_DIR.glob("*.py")
+            if p.name not in EXCLUDED_SCRIPTS and p.name != "nag_sweep_fix.py"
+        }
         for script in scripts:
-            assert Path(script).stem in routed or any(
-                Path(path).name == script for path in registered_paths
-            ), f"unregistered hook script: {script}"
+            assert script in routed, f"PreToolUse script not in dispatch.ROUTES: {script}"
+
+    def test_nag_sweep_fix_is_registered_under_posttooluse(self):
+        data = _load_hooks_json()
+        posttooluse_commands = [
+            entry["command"]
+            for block in data["hooks"]["PostToolUse"]
+            for entry in block["hooks"]
+        ]
+        self.assertIn(
+            "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py",
+            posttooluse_commands,
+        )
 
     def test_every_entry_has_type_and_numeric_timeout(self):
         data = _load_hooks_json()
