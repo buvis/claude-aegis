@@ -1,0 +1,470 @@
+"""Tests for hooks/dispatch.py: the single PreToolUse dispatcher.
+
+Routing, aggregation and crash isolation are exercised against fixture stub
+modules written into a temporary directory; the real check modules are never
+imported here.
+"""
+
+import contextlib
+import importlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
+import dispatch
+
+_STUB_TEMPLATE = '''\
+import json
+import sys
+from pathlib import Path
+
+_LOG = Path({log!r})
+_NAME = {name!r}
+
+
+def run(payload):
+    with _LOG.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({{"module": _NAME, "payload": payload}}) + "\\n")
+{body}
+'''
+
+
+def _envelope(**inner_keys) -> str:
+    """One check's stdout: the hookSpecificOutput JSON envelope."""
+    return json.dumps({"hookSpecificOutput": inner_keys})
+
+
+def _split_stdout(text: str):
+    """Split merged stdout into (plain text prefix, parsed JSON envelope)."""
+    brace = text.find("{")
+    if brace == -1:
+        return text, None
+    return text[:brace], json.loads(text[brace:])
+
+
+class _StubBase(unittest.TestCase):
+    """Writes fixture check modules and points dispatch.ROUTES at them."""
+
+    def setUp(self) -> None:
+        self._routes = dispatch.ROUTES
+        self._stdin = sys.stdin
+        self._tmp = tempfile.TemporaryDirectory()
+        self.stub_dir = Path(self._tmp.name)
+        self.log = self.stub_dir / "calls.jsonl"
+        self.log.write_text("", encoding="utf-8")
+        sys.path.insert(0, str(self.stub_dir))
+        self._stub_names: list[str] = []
+
+    def tearDown(self) -> None:
+        dispatch.ROUTES = self._routes
+        sys.stdin = self._stdin
+        sys.path.remove(str(self.stub_dir))
+        for name in self._stub_names:
+            sys.modules.pop(name, None)
+        self._tmp.cleanup()
+
+    def write_stub(self, name: str, *, result=None, raises=None, exits=None) -> str:
+        if raises is not None:
+            body = f"    raise RuntimeError({raises!r})"
+        elif exits is not None:
+            body = f"    sys.exit({exits!r})"
+        else:
+            body = f"    return {result!r}"
+        source = _STUB_TEMPLATE.format(log=str(self.log), name=name, body=body)
+        (self.stub_dir / f"{name}.py").write_text(source, encoding="utf-8")
+        self._stub_names.append(name)
+        importlib.invalidate_caches()
+        return name
+
+    def route(self, matcher: str, names: list[str]) -> None:
+        dispatch.ROUTES = {matcher: names}
+
+    def calls(self) -> list[dict]:
+        lines = self.log.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines if line.strip()]
+
+    def run_main(self, payload: dict):
+        sys.stdin = io.StringIO(json.dumps(payload))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = dispatch.main()
+        return code, out.getvalue(), err.getvalue()
+
+
+class TestRoutesTable(unittest.TestCase):
+    def test_routes_table_matches_the_three_matchers_and_their_ordered_checks(self):
+        self.assertEqual(
+            set(dispatch.ROUTES),
+            {"Bash", "Edit|Write|MultiEdit", "Monitor"},
+        )
+        self.assertEqual(
+            dispatch.ROUTES["Bash"],
+            [
+                "validate_commit_msg",
+                "block_working_document_redirects",
+                "prefer_tools",
+                "block_poll_loops",
+                "block_force_push",
+                "gateguard_fact_force",
+            ],
+        )
+        self.assertEqual(
+            dispatch.ROUTES["Edit|Write|MultiEdit"],
+            [
+                "protect_config",
+                "block_suppression_markers",
+                "block_invisible_unicode",
+                "gateguard_fact_force",
+            ],
+        )
+        self.assertEqual(dispatch.ROUTES["Monitor"], ["block_poll_loops"])
+
+    def test_gateguard_fact_force_stays_routed_from_both_bash_and_edit_matchers(self):
+        self.assertIn("gateguard_fact_force", dispatch.ROUTES["Bash"])
+        self.assertIn("gateguard_fact_force", dispatch.ROUTES["Edit|Write|MultiEdit"])
+
+
+class TestMatcherForTool(unittest.TestCase):
+    def test_maps_each_routed_tool_name_to_its_matcher(self):
+        cases = {
+            "Edit": "Edit|Write|MultiEdit",
+            "Write": "Edit|Write|MultiEdit",
+            "MultiEdit": "Edit|Write|MultiEdit",
+            "Bash": "Bash",
+            "Monitor": "Monitor",
+        }
+        for tool, matcher in cases.items():
+            with self.subTest(tool=tool):
+                self.assertEqual(dispatch._matcher_for_tool(tool), matcher)
+
+    def test_returns_none_for_tool_names_outside_the_routing_table(self):
+        for tool in (
+            "Read",
+            "BashOutput",
+            "bash",
+            "Writer",
+            "MultiEditor",
+            "Monitoring",
+            "Edit|Write|MultiEdit",
+            "",
+        ):
+            with self.subTest(tool=tool):
+                self.assertIsNone(dispatch._matcher_for_tool(tool))
+
+
+class TestAggregate(unittest.TestCase):
+    def aggregate(self, results):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = dispatch._aggregate(results)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_returns_zero_for_no_results(self):
+        code, out, err = self.aggregate([])
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+
+    def test_returns_zero_when_every_check_allows(self):
+        code, _, _ = self.aggregate([(0, "", ""), (0, "", ""), (0, "", "")])
+        self.assertEqual(code, 0)
+
+    def test_returns_two_when_any_check_blocks_wherever_it_sits(self):
+        first = [(2, "", "nope"), (0, "", ""), (0, "", "")]
+        last = [(0, "", ""), (0, "", ""), (2, "", "nope")]
+        for label, results in (("first", first), ("last", last)):
+            with self.subTest(position=label):
+                code, _, _ = self.aggregate(results)
+                self.assertEqual(code, 2)
+
+    def test_writes_the_blocking_message_verbatim_to_stderr(self):
+        messages = [
+            "BLOCKED: use Read, not cat\n  hint: Read(file_path=...)\n",
+            "BLOCKED: force push needs approval",
+        ]
+        for message in messages:
+            with self.subTest(message=message):
+                code, _, err = self.aggregate([(0, "", ""), (2, "", message)])
+                self.assertEqual(code, 2)
+                self.assertIn(message, err)
+
+    def test_concatenates_plain_stdout_in_results_order(self):
+        forward = [(0, "alpha-note\n", ""), (0, "beta-note\n", "")]
+        reverse = [(0, "beta-note\n", ""), (0, "alpha-note\n", "")]
+        for results, expected in (
+            (forward, "alpha-note\nbeta-note\n"),
+            (reverse, "beta-note\nalpha-note\n"),
+        ):
+            with self.subTest(expected=expected):
+                code, out, _ = self.aggregate(results)
+                self.assertEqual(code, 0)
+                self.assertEqual(out, expected)
+
+    def test_merges_the_inner_keys_of_every_envelope_instead_of_dropping_one(self):
+        results = [
+            (0, _envelope(permissionDecision="allow", advisoryAlpha="from-alpha"), ""),
+            (0, _envelope(permissionDecision="allow", advisoryBeta="from-beta"), ""),
+        ]
+        code, out, _ = self.aggregate(results)
+        plain, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(plain, "")
+        self.assertEqual(
+            envelope["hookSpecificOutput"],
+            {
+                "permissionDecision": "allow",
+                "advisoryAlpha": "from-alpha",
+                "advisoryBeta": "from-beta",
+            },
+        )
+
+    def test_deny_wins_over_allow_in_either_order(self):
+        deny = (0, _envelope(permissionDecision="deny", denyKey="from-deny"), "")
+        allow = (0, _envelope(permissionDecision="allow", allowKey="from-allow"), "")
+        for label, results in (
+            ("deny-first", [deny, allow]),
+            ("deny-last", [allow, deny]),
+        ):
+            with self.subTest(order=label):
+                _, out, _ = self.aggregate(results)
+                _, envelope = _split_stdout(out)
+                self.assertEqual(
+                    envelope["hookSpecificOutput"]["permissionDecision"], "deny"
+                )
+
+    def test_writes_the_merged_envelope_after_the_plain_text_stdout(self):
+        results = [
+            (0, "plain-from-alpha\n", ""),
+            (0, _envelope(permissionDecision="allow", advisoryBeta="from-beta"), ""),
+            (0, "plain-from-gamma\n", ""),
+        ]
+        code, out, _ = self.aggregate(results)
+        plain, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(plain, "plain-from-alpha\nplain-from-gamma\n")
+        self.assertEqual(
+            envelope["hookSpecificOutput"],
+            {"permissionDecision": "allow", "advisoryBeta": "from-beta"},
+        )
+
+
+class TestMainRouting(_StubBase):
+    def test_runs_every_routed_check_in_order_with_the_whole_payload(self):
+        names = [
+            self.write_stub("stub_first", result=(0, "", "")),
+            self.write_stub("stub_second", result=(0, "", "")),
+            self.write_stub("stub_third", result=(0, "", "")),
+        ]
+        self.route("Bash", names)
+        payloads = [
+            {"tool_name": "Bash", "tool_input": {"command": "git status"}},
+            {"tool_name": "Bash", "tool_input": {"command": "ls -la"}},
+        ]
+        for payload in payloads:
+            with self.subTest(command=payload["tool_input"]["command"]):
+                self.log.write_text("", encoding="utf-8")
+                code, _, _ = self.run_main(payload)
+                self.assertEqual(code, 0)
+                self.assertEqual([call["module"] for call in self.calls()], names)
+                self.assertEqual(
+                    [call["payload"] for call in self.calls()], [payload] * 3
+                )
+
+    def test_runs_only_the_single_check_routed_for_monitor(self):
+        dispatch.ROUTES = {
+            "Bash": [self.write_stub("stub_bash_only", result=(0, "", ""))],
+            "Monitor": [self.write_stub("stub_monitor_only", result=(0, "", ""))],
+        }
+        code, _, _ = self.run_main({"tool_name": "Monitor", "tool_input": {}})
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            [call["module"] for call in self.calls()], ["stub_monitor_only"]
+        )
+
+    def test_runs_no_check_and_allows_when_the_tool_name_is_not_routed(self):
+        self.route("Bash", [self.write_stub("stub_unused", result=(2, "", "nope"))])
+        for payload in ({"tool_name": "Read", "tool_input": {}}, {}):
+            with self.subTest(payload=payload):
+                code, out, err = self.run_main(payload)
+                self.assertEqual(code, 0)
+                self.assertEqual(self.calls(), [])
+                self.assertEqual(out, "")
+                self.assertEqual(err, "")
+
+    def test_propagates_a_blocking_check_as_exit_two_with_its_message_verbatim(self):
+        message = "BLOCKED: commit message must be conventional\n  got: 'wip'\n"
+        self.route(
+            "Edit|Write|MultiEdit",
+            [
+                self.write_stub("stub_allows", result=(0, "", "")),
+                self.write_stub("stub_blocks", result=(2, "", message)),
+                self.write_stub("stub_after_block", result=(0, "", "")),
+            ],
+        )
+        code, _, err = self.run_main({"tool_name": "Write", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertIn(message, err)
+        self.assertEqual(
+            [call["module"] for call in self.calls()],
+            ["stub_allows", "stub_blocks", "stub_after_block"],
+        )
+
+
+class TestMainIsolation(_StubBase):
+    def test_logs_a_traceback_for_a_crashing_check_and_still_runs_its_siblings(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub("stub_crashes", raises="stub exploded"),
+                self.write_stub("stub_survivor", result=(0, "survivor-note\n", "")),
+            ],
+        )
+        code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "survivor-note\n")
+        self.assertIn("Traceback", err)
+        self.assertIn("stub exploded", err)
+        self.assertEqual(
+            [call["module"] for call in self.calls()],
+            ["stub_crashes", "stub_survivor"],
+        )
+
+    def test_a_crashing_check_never_masks_a_blocking_sibling(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub("stub_crashes_again", raises="stub exploded"),
+                self.write_stub(
+                    "stub_blocks_after_crash", result=(2, "", "BLOCKED: denied")
+                ),
+            ],
+        )
+        code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED: denied", err)
+
+    def test_does_not_swallow_a_checks_systemexit_as_a_crash(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub("stub_exits", exits=2),
+                self.write_stub("stub_never_reached", result=(0, "", "")),
+            ],
+        )
+        sys.stdin = io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {}}))
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit):
+                dispatch.main()
+        self.assertNotIn("Traceback", err.getvalue())
+
+
+class TestMainEnvelopeMerge(_StubBase):
+    def test_names_the_losing_check_and_the_dropped_key_and_keeps_the_earlier_value(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub(
+                    "alpha_winning_check",
+                    result=(
+                        0,
+                        _envelope(
+                            permissionDecision="allow",
+                            permissionDecisionReason="kept-from-alpha",
+                        ),
+                        "",
+                    ),
+                ),
+                self.write_stub(
+                    "zeta_losing_check",
+                    result=(
+                        0,
+                        _envelope(
+                            permissionDecision="allow",
+                            permissionDecisionReason="dropped-from-zeta",
+                        ),
+                        "",
+                    ),
+                ),
+            ],
+        )
+        code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        _, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            envelope["hookSpecificOutput"]["permissionDecisionReason"],
+            "kept-from-alpha",
+        )
+        self.assertNotIn("dropped-from-zeta", out)
+        self.assertIn("zeta_losing_check", err)
+        self.assertIn("permissionDecisionReason", err)
+
+    def test_keeps_both_envelopes_when_their_inner_keys_do_not_collide(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub(
+                    "alpha_quiet_check",
+                    result=(
+                        0,
+                        _envelope(permissionDecision="allow", alphaKey="from-alpha"),
+                        "",
+                    ),
+                ),
+                self.write_stub(
+                    "zeta_quiet_check",
+                    result=(
+                        0,
+                        _envelope(permissionDecision="allow", zetaKey="from-zeta"),
+                        "",
+                    ),
+                ),
+            ],
+        )
+        code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        _, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            envelope["hookSpecificOutput"],
+            {
+                "permissionDecision": "allow",
+                "alphaKey": "from-alpha",
+                "zetaKey": "from-zeta",
+            },
+        )
+        self.assertNotIn("zeta_quiet_check", err)
+
+    def test_a_later_deny_is_not_shadowed_by_an_earlier_allow_envelope(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub(
+                    "alpha_allow_check",
+                    result=(
+                        0,
+                        _envelope(permissionDecision="allow", allowKey="from-allow"),
+                        "",
+                    ),
+                ),
+                self.write_stub(
+                    "zeta_deny_check",
+                    result=(
+                        0,
+                        _envelope(permissionDecision="deny", denyKey="from-deny"),
+                        "",
+                    ),
+                ),
+            ],
+        )
+        code, out, _ = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        _, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(envelope["hookSpecificOutput"]["permissionDecision"], "deny")
+
+
+if __name__ == "__main__":
+    unittest.main()
