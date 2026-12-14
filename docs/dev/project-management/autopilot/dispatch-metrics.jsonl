@@ -475,3 +475,5 @@
 {"id":"b9e10759","ended_at":1797253915,"elapsed_s":677,"outcome":"error","detail":"exit 1"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797254150,"phase":"review","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797254341,"phase":"done","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797254370,"phase":"done","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797254456,"phase":"build","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
