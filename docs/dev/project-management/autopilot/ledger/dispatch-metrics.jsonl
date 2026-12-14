@@ -451,3 +451,4 @@
 {"id":"e59cb3e6","kind":"carl","task":"review-00011-c2","queued_at":1797250965,"prompt_bytes":43967}
 {"id":"adea1bd2","ended_at":1797251642,"elapsed_s":677,"outcome":"ok","detail":null}
 {"id":"e59cb3e6","ended_at":1797251645,"elapsed_s":680,"outcome":"error","detail":"retry: exit 1 (copilot monthly quota exceeded)"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797251922,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
