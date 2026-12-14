@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import _common
+import block_suppression_markers
 import gateguard_fact_force
 
 HOOK = Path(__file__).resolve().parents[1] / "block_suppression_markers.py"
@@ -224,6 +225,81 @@ class TestWorkingDocExemption(unittest.TestCase):
         content = "x  " + marker(" noqa")
         r = run_hook({"tool_name": "Write", "tool_input": {"content": content}})
         self.assertEqual(r.returncode, 2)
+
+
+def subprocess_result(payload: dict | str | None) -> tuple[int, str, str]:
+    if payload is None:
+        stdin = ""
+    elif isinstance(payload, str):
+        stdin = payload
+    else:
+        stdin = json.dumps(payload)
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+def write_payload(file_path: str, content: str) -> dict:
+    return {"tool_name": "Write", "tool_input": {"file_path": file_path, "content": content}}
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict | str | None]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = block_suppression_markers.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "new_module.py")
+            payload = write_payload(path, "x = 1\n")
+            self.assertEqual(self.assert_parity([payload]), {0})
+
+    def test_run_matches_subprocess_for_blocked_write(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "new_module.py")
+            payload = write_payload(path, "x = 1  " + marker(" noqa") + "\n")
+            self.assertEqual(self.assert_parity([payload]), {2})
+
+    def test_run_blocked_write_reports_reason_on_stderr_and_empty_stdout(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "new_module.py")
+            code, out, err = block_suppression_markers.run(
+                write_payload(path, "x = 1  " + marker(" noqa") + "\n")
+            )
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("BLOCKED", err)
+        self.assertIn("noqa", err)
+
+    def test_run_allowed_write_returns_empty_stdout_and_stderr(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = str(Path(tmp) / "new_module.py")
+            code, out, err = block_suppression_markers.run(write_payload(path, "x = 1\n"))
+        self.assertEqual((code, out, err), (0, "", ""))
+
+    def test_run_matches_subprocess_for_empty_and_malformed_payloads(self) -> None:
+        payloads = [
+            None,
+            "",
+            "not json",
+            {},
+            {"tool_input": {}},
+            {"tool_name": "Write", "tool_input": {"file_path": ""}},
+        ]
+        self.assertEqual(self.assert_parity(payloads), {0})
 
 
 if __name__ == "__main__":
