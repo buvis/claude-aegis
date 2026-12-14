@@ -36,7 +36,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from _common import read_input
+from _common import WORKING_DOC_EXTENSIONS, read_input
 from shell_parse import strip_quoted, tokenize
 
 STATE_DIR = Path(os.environ.get("GATEGUARD_STATE_DIR", str(Path.home() / ".claude" / "cache" / "gateguard")))
@@ -340,7 +340,7 @@ _WORKING_DOC_DIR_SEGMENTS = (
     "/scratchpad/",
 )
 
-_WORKING_DOC_EXTENSIONS = (".md", ".markdown", ".txt", ".rst")
+_WORKING_DOC_EXTENSIONS = WORKING_DOC_EXTENSIONS
 
 _WORKING_DOC_FILENAMES = frozenset({".gitignore", ".env.example"})
 

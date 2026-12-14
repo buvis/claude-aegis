@@ -13,6 +13,8 @@ import json
 import sys
 from typing import Any, NoReturn
 
+WORKING_DOC_EXTENSIONS = (".md", ".markdown", ".txt", ".rst")
+
 
 def read_input() -> dict[str, Any]:
     """Parse stdin as JSON. Return {} on TTY, empty input, or parse failure.
