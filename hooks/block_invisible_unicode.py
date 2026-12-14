@@ -81,6 +81,23 @@ def _scan_field(text: object, bom_exempt: bool) -> list[Violation]:
     return find_violations(text, bom_exempt)
 
 
+def _fields_to_scan(tool: str, inp: dict) -> list[tuple[str, bool]]:
+    if tool == "Write":
+        return [(inp.get("content", ""), True)]
+    if tool == "Edit":
+        return [(inp.get("new_string", ""), False)]
+    if tool == "MultiEdit":
+        edits = inp.get("edits", [])
+        if not isinstance(edits, list):
+            return []
+        return [
+            (edit.get("new_string", ""), False)
+            for edit in edits
+            if isinstance(edit, dict)
+        ]
+    return []
+
+
 def main() -> None:
     payload = read_input()
     tool = payload.get("tool_name", "")
@@ -88,40 +105,20 @@ def main() -> None:
     if not isinstance(inp, dict):
         allow()
 
-    all_violations: list[tuple[list[Violation], str]] = []  # (violations, source_text)
-
-    if tool == "Write":
-        content = inp.get("content", "")
-        vs = _scan_field(content, bom_exempt=True)
-        if vs:
-            all_violations.append((vs, content if isinstance(content, str) else ""))
-    elif tool == "Edit":
-        new_string = inp.get("new_string", "")
-        vs = _scan_field(new_string, bom_exempt=False)
-        if vs:
-            all_violations.append((vs, new_string if isinstance(new_string, str) else ""))
-    elif tool == "MultiEdit":
-        edits = inp.get("edits", [])
-        if isinstance(edits, list):
-            for edit in edits:
-                if not isinstance(edit, dict):
-                    continue
-                new_string = edit.get("new_string", "")
-                vs = _scan_field(new_string, bom_exempt=False)
-                if vs:
-                    all_violations.append((vs, new_string if isinstance(new_string, str) else ""))
-    else:
-        allow()
-
-    if not all_violations:
+    fields = _fields_to_scan(tool, inp)
+    if not fields:
         allow()
 
     # Report against the first offending field only (matches the existing
     # block_suppression_markers.py convention of a single consolidated
     # report; MultiEdit with violations in multiple edits reports the first
     # and still blocks the whole call).
-    violations, text = all_violations[0]
-    block(_format_report(text, violations))
+    for text, bom_exempt in fields:
+        vs = _scan_field(text, bom_exempt)
+        if vs:
+            block(_format_report(text if isinstance(text, str) else "", vs))
+
+    allow()
 
 
 if __name__ == "__main__":
