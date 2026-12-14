@@ -1,0 +1,178 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`test_unparseable_quoting_fails_closed_and_blocks` cannot detect the fail-closed branch. `echo \"x > docs/dev/tmp/y` has no closing quote, so `quoted_spans` finds no span and the redirect blocks even if `tokenize() is None` returned False. Use input where shlex fails but the regex still finds a span, for example `echo '\"x > docs/dev/tmp/y\"`. Then mutating the `return True` in `_is_nested_shell_payload` makes the test fail.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:115",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Several added redirect tests pass against the pre-change hook and exercise no changed logic, so they do not guard the diff. Examples are `test_unrelated_hook_disabled_still_blocks_redirect` (is_disabled path), `test_dry_run_previews_redirect_block_without_blocking` (substring asserts hold either way), and the `test_blocks_every_write_shape_into_working_trees` cases. Drop them, or keep only the cases that fail if the carve-out is widened, such as a redirect operator that sits outside the quotes.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:296",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Contract drift from the design doc, which says the exported surface is \"exactly\" the listed names. The module exports an extra `peel_command`, and `_peel` was moved out of `prefer_tools.py`. The build ledger records the `peel_command` move as a deliberate fix of the `_peel` duplication, and the reviewed PRD does not authorize it. Record it in the PRD or design doc so the surface is intentional.",
+    "file": "hooks/shell_parse.py:163",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_is_nested_shell_payload` replaced the `_is_shell_c_or_eval` dash-flag scan that the task contract specified verbatim. The ledger documents the reason: the flag scan allowed `echo \"...\" | bash`. The extra strictness is justified, but the PRD and design doc still describe the old behavior. Update them, since `eval`/shell-token strictness is now the contract.",
+    "file": "hooks/block_working_document_redirects.py:37",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Value-taking flags on generic wrappers are not peeled. `sudo -u root cat f` resolves to `root`, `env -u X cat f` to `X`, and `xargs -I {} cat {}` to `{}`. The result is a bypass of prefer_tools. This is inherited behavior (the peel skips only an adjacent quoted value). Even so, the PRD lists first-binary resolution through wrappers as the point of the module.",
+    "file": "hooks/shell_parse.py:187",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`WRAPPERS` does not match the PRD's definition. The PRD says the wrapper set is today's `xargs, time, nice, sudo, command, env` plus `timeout, nohup, stdbuf, doas`. In the code, `WRAPPERS` omits `nice` and `timeout`, which sit in the new `OPERAND_WRAPPERS` and `BARE_POSITIONAL_WRAPPERS`. `WRAPPERS` is an exported symbol, and a consumer that tests `\"timeout\" in WRAPPERS`, or the `_wrapped_by_xargs` logic, sees a different set than specified. The test at hooks/tests/test_shell_parse.py:18 pins the divergent set.",
+    "file": "hooks/shell_parse.py:57",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Scope beyond the spec in `block_working_document_redirects`. The PRD says to keep REDIRECT_RE/TEE_RE and discard matches whose start falls inside a quoted span. The code adds `_is_nested_shell_payload`, which imports `basename` and `tokenize` and uses a coarse any-shell-token heuristic to disable the carve-out. Examples are `bash -c \"echo x > docs/dev/tmp/y\"` and `echo ... | bash`. This is security-positive, but it is unspecified behavior. It also changes the outcome for a quoted redirect in any command that contains a shell token. For example, `git commit -m \"a > docs/dev/tmp/\"` inside a `bash` invocation is still blocked.",
+    "file": "hooks/block_working_document_redirects.py:37",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A shell name anywhere in the argument list disables the A7 exemption. A commit with the quoted A7 message and a pathspec named `bash` still blocks. Limit the strict check to shell command positions and add a commit-pathspec test.",
+    "file": "hooks/block_working_document_redirects.py:37",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Keeping the closing backtick in the segment changes an argument-free command word such as `cat` to `cat` plus a backtick. The old splitter handed `cat` to the deny table. End the inner segment at its closing backtick and test an argument-free substitution.",
+    "file": "hooks/shell_parse.py:107",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_TOKEN_RE` repeats both quote alternatives from `_QUOTED_RE`, so quote handling can still drift inside the shared parser. Compose the token regex from `_QUOTED_RE.pattern` with the same grouping.",
+    "file": "hooks/shell_parse.py:81",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The fd-duplication check copies the entire command prefix to inspect one character. Compare the preceding character directly and retain the existing checks for `>&` and `<&`.",
+    "file": "hooks/shell_parse.py:107",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The backslash test uses only unmatched quotes, so it passes even if the regex mistakes an escaped quote for an opener. Add balanced escaped-quote cases to check whether the parser invents a quoted span.",
+    "file": "hooks/tests/test_shell_parse.py:66",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The deferred ledger entry \"prefer_tools `_peel` duplicates `first_binary`, deferred to task 7\" is stale, because task 7 fixed it with `peel_command`. Mark it resolved or remove it, so it does not resurface as an open item.",
+    "file": "docs/dev/project-management/autopilot/deferred/202612141530-deferred.json:32",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`split_segments` carries logic the PRD does not name. It treats `|&` as a `|`, and it skips an `&` right after `>` or `<` (fd-dup such as `2>&1`). It also tracks backtick open/close state. These are defensible, but they are extra and they are not in the PRD's SEPARATORS contract. In particular, the PRD's `&>` risk says `cmd &> file` string-splits into a `> file` segment. That still holds (verified `('&', '>f')`), and a test pins it at hooks/tests/test_shell_parse.py:219.",
+    "file": "hooks/shell_parse.py:122",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The module exports extra public symbols beyond the PRD's list `SEPARATORS, WRAPPERS, quoted_spans, strip_quoted, tokenize, split_segments, split_token_segments, first_binary`. The extras are `peel_command`, `OPERAND_WRAPPERS` and `BARE_POSITIONAL_WRAPPERS`. prefer_tools imports `peel_command` for its xargs and tokens-after-command logic.",
+    "file": "hooks/shell_parse.py:163",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The sweep claim is satisfied only for regexes. gateguard_fact_force.py keeps a private separator notion, `_SHELL_PUNCTUATION_CHARS = \";&|\\n\"`, used with `shlex.shlex(punctuation_chars=...)`. It is not a quote or separator regex, and it comes from the earlier PRD 00004 destructive-git scan. The PRD's success metric says \"one separator definition exist under hooks/\", so a strict rg sweep for separator definitions finds a second one. The PRD's gateguard migration scope was only `_QUOTED_RE`/`_strip_quoted` and bare `shlex.split`.",
+    "file": "hooks/gateguard_fact_force.py:217",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "block_working_document_redirects.py keeps `REDIRECT_RE` with its embedded `[^\\s&|;]` class. The PRD explicitly tells the implementer to keep REDIRECT_RE, so it is in scope. The success metric (\"one separator definition\") is still not literally met.",
+    "file": "hooks/block_working_document_redirects.py:20",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`split_segments` does not segment a newline, `(`, `{` or `}` and does not handle `then`/`do` keywords. `cat f\\ncat g` resolves to one segment and `(cat f)` resolves to `(cat`. `{ cat f; }` resolves to `{` and `}`. `if true; then cat f; fi` resolves to `then`. All of these are readers that escape denial. They are outside the PRD's stated set, but the PRD sells the module as \"one separator definition\" for everyone.",
+    "file": "hooks/shell_parse.py:27",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The deferred ledger still lists duplicate wrapper peeling as open after task 7 moved both callers to `peel_command`. Record the finding as resolved.",
+    "file": "docs/dev/project-management/autopilot/deferred/202612141530-deferred.json:31",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The supplied release result confirms 607 tests passed at HEAD. Check the fail-first records for the three named A6 tests against the unmigrated `prefer_tools` hook and for the A7 allow test against the unmigrated redirect hook.",
+    "file": "N/A",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "GateGuard exceeds 800 lines. PRD 00010 already deferred the split, and task 6 limits this migration to parser imports and call sites.",
+    "file": "hooks/gateguard_fact_force.py:803",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The required quote-pattern sweep reports a hit in the commit-message validator. Task 7 records a waiver because that regex extracts a commit-message flag value, which the shared shell parser has no API to replace.",
+    "file": "hooks/validate_commit_msg.py:47",
+    "reason": "single-voice [1/3] medium/low finding, no second reviewer raised it"
+  }
+]

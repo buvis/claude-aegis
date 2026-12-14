@@ -435,3 +435,13 @@
 {"id":"966545e6","kind":"pat","task":"7","queued_at":1797249687,"prompt_bytes":17775}
 {"id":"966545e6","ended_at":1797249995,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797249995,"phase":"review","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797250027,"phase":"review","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"id":"8ae1614e","kind":"bob","task":"review-202612141210","queued_at":1797250090,"prompt_bytes":13200}
+{"id":"47ea7357","kind":"carl","task":"review-202612141210","queued_at":1797250090,"prompt_bytes":6612}
+{"id":"5e3f4fe5","kind":"carl","task":"review-202612141210","queued_at":1797250175,"detail":"retry of 47ea7357"}
+{"id":"5e3f4fe5","ended_at":1797250187,"elapsed_s":12,"outcome":"error","detail":"retry: exit 1"}
+{"id":"47ea7357","ended_at":1797250191,"elapsed_s":101,"outcome":"error","detail":"exit 1"}
+{"id":"8ae1614e","ended_at":1797250197,"elapsed_s":107,"outcome":"ok","detail":null}
+{"id":"8ae1614e","ended_at":1797250405,"elapsed_s":315,"outcome":"ok","detail":null}
+{"id":"47ea7357","ended_at":1797250405,"elapsed_s":315,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797250425,"phase":"review","prd":"00011-extract-shared-shell-parser-v1.md"}
