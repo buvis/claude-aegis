@@ -456,6 +456,40 @@ class TestMainFailOpen(GateGuardTestCase):
         code, out, err = self._run_main(lambda data: None)
         self.assertEqual((code, out, err), (0, "", ""))
 
+    def _run_main_patched(self, **patches):
+        self.module.evaluate = lambda data: None
+        for name, fn in patches.items():
+            setattr(self.module, name, fn)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.module.main()
+        return code, out.getvalue(), err.getvalue()
+
+    @staticmethod
+    def _raising(exc):
+        def fn(*args, **kwargs):
+            raise exc
+
+        return fn
+
+    def test_oserror_in_prune_returns_zero_with_diagnostic(self):
+        code, out, err = self._run_main_patched(prune_stale_state_files=self._raising(OSError("disk")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (OSError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_runtime_error_in_read_input_returns_zero_with_diagnostic(self):
+        code, out, err = self._run_main_patched(read_input=self._raising(RuntimeError("stdin")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_system_exit_in_prune_still_propagates(self):
+        with self.assertRaises(SystemExit):
+            self._run_main_patched(prune_stale_state_files=self._raising(SystemExit(3)))
+
 
 class TestStatePersistence(GateGuardTestCase):
     def _write_state(self, session, checked, last_active):
