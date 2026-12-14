@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **aegis**: hook deny messages lead with the recovery step; gateguard denials end with an unattended closing line.
 - **aegis**: in an autopilot loop session, `prefer_tools.py` now allows a previously-blocked `grep`/`find`/`cat`/`head`/`tail` command with an advisory instead of denying it; interactive sessions deny exactly as before.
+- **aegis**: a single `hooks/dispatch.py` command per matcher now runs the nine PreToolUse checks in-process, so a gated Bash call starts 1 hook process instead of 6 and an Edit/Write/MultiEdit call starts 1 instead of 4; one check crashing or failing to import cannot take down the other checks or the gate (it is isolated and treated as an allow), and the strictest decision across the checks still wins.
 
 ### Fixed
 
