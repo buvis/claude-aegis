@@ -10,7 +10,9 @@ push always takes a deliberate human action and never runs silently.
 Policy: aegis/rules/development-workflow.md (Force Push section).
 """
 
-from _common import allow, block, read_input
+import sys
+
+from _common import allow, block, capture_main, read_input
 from shell_parse import split_token_segments, tokenize
 
 FORCE_FLAGS = {"-f", "--force", "--force-with-lease"}
@@ -82,5 +84,14 @@ def main() -> None:
     allow()
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    main()
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
