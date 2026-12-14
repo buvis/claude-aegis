@@ -1,14 +1,20 @@
 import ast
 import json
+import sys
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
+
+import dispatch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 HOOKS_JSON = REPO_ROOT / "hooks" / "hooks.json"
 HOOKS_DIR = REPO_ROOT / "hooks"
 # Shared libraries, not hooks: nothing registers them, they are imported.
+# dispatch.py is the dispatcher itself, not one of its routed checks.
 # tests/ is excluded by directory, not by name.
-EXCLUDED_SCRIPTS = {"_common.py", "shell_parse.py"}
+EXCLUDED_SCRIPTS = {"_common.py", "shell_parse.py", "dispatch.py"}
 
 
 def _load_hooks_json() -> dict:
@@ -62,13 +68,14 @@ class TestHooksJson(unittest.TestCase):
             entry["command"].partition("${CLAUDE_PLUGIN_ROOT}/")[2]
             for entry in _registered_commands(data)
         }
+        routed = {name for names in dispatch.ROUTES.values() for name in names}
         scripts = [
             p.name
             for p in HOOKS_DIR.glob("*.py")
             if p.name not in EXCLUDED_SCRIPTS
         ]
         for script in scripts:
-            assert any(
+            assert Path(script).stem in routed or any(
                 Path(path).name == script for path in registered_paths
             ), f"unregistered hook script: {script}"
 

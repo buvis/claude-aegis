@@ -6,6 +6,8 @@ dispatcher runs them in order, isolates crashes, merges their output and
 reports the strictest decision.
 """
 
+from __future__ import annotations
+
 import importlib
 import json
 import subprocess
