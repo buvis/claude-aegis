@@ -611,7 +611,9 @@ def transcript_has_read_of(transcript_path: str, file_path: str, max_bytes: int 
                     continue
                 if not isinstance(entry, dict):
                     continue
-                msg = entry.get("message") or {}
+                msg = entry.get("message")
+                if not isinstance(msg, dict):
+                    continue
                 content = msg.get("content")
                 if not isinstance(content, list):
                     continue
@@ -620,7 +622,9 @@ def transcript_has_read_of(transcript_path: str, file_path: str, max_bytes: int 
                         continue
                     if block.get("type") != "tool_use" or block.get("name") != "Read":
                         continue
-                    inp = block.get("input") or {}
+                    inp = block.get("input")
+                    if not isinstance(inp, dict):
+                        continue
                     if inp.get("file_path") == file_path:
                         return True
     except OSError:
