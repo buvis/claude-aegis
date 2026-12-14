@@ -5,6 +5,8 @@ contains a literal invisible character.
 """
 
 import importlib
+import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -221,6 +223,255 @@ class TestLineNumber(unittest.TestCase):
 
     def test_ignores_newlines_after_offset(self) -> None:
         self.assertEqual(biu._line_number("ab\ncd\nef", 1), 1)
+
+
+HOOK = Path(__file__).resolve().parents[1] / "block_invisible_unicode.py"
+HEADER = "BLOCKED: content contains invisible/format Unicode code points."
+FOOTER = "Remove the invisible characters and retry."
+TAG_A = chr(0xE0041)
+ZWSP = chr(0x200B)
+BOM = chr(0xFEFF)
+
+
+def run_hook(payload: dict | str | None) -> subprocess.CompletedProcess[str]:
+    if payload is None:
+        stdin = ""
+    elif isinstance(payload, str):
+        stdin = payload
+    else:
+        stdin = json.dumps(payload)
+    return subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=stdin,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+
+
+def write(content: str) -> dict:
+    return {"tool_name": "Write", "tool_input": {"file_path": "/tmp/x.txt", "content": content}}
+
+
+def edit(new: str) -> dict:
+    return {
+        "tool_name": "Edit",
+        "tool_input": {"file_path": "/tmp/x.txt", "old_string": "a", "new_string": new},
+    }
+
+
+def multi_edit(*new_strings: str) -> dict:
+    return {
+        "tool_name": "MultiEdit",
+        "tool_input": {
+            "file_path": "/tmp/x.txt",
+            "edits": [{"old_string": "a", "new_string": n} for n in new_strings],
+        },
+    }
+
+
+class TestFormatReport(unittest.TestCase):
+    def test_builds_exact_message_for_one_violation(self) -> None:
+        text = "a\nb" + ZWSP
+        got = biu._format_report(text, [biu.Violation(0x200B, 3)])
+        self.assertEqual(
+            got,
+            "\n".join([HEADER, "", "  U+200B ZERO WIDTH SPACE at line 2", "", FOOTER]),
+        )
+
+    def test_lists_every_violation_in_order_with_own_line_number(self) -> None:
+        text = ZWSP + "\n" + chr(0x2060) + "\n\n" + chr(0x3164)
+        vs = biu.find_violations(text, bom_exempt=False)
+        got = biu._format_report(text, vs)
+        self.assertEqual(
+            got,
+            "\n".join(
+                [
+                    HEADER,
+                    "",
+                    "  U+200B ZERO WIDTH SPACE at line 1",
+                    "  U+2060 WORD JOINER at line 2",
+                    "  U+3164 HANGUL FILLER at line 4",
+                    "",
+                    FOOTER,
+                ]
+            ),
+        )
+
+    def test_prints_five_digit_code_point_without_padding_zero(self) -> None:
+        got = biu._format_report("x" + TAG_A, [biu.Violation(0xE0041, 1)])
+        self.assertIn("  U+E0041 TAG LATIN CAPITAL LETTER A at line 1", got.split("\n"))
+        self.assertNotIn("U+0E0041", got)
+
+    def test_pads_short_code_point_to_four_uppercase_hex_digits(self) -> None:
+        got = biu._format_report(chr(0x180E), [biu.Violation(0x180E, 0)])
+        self.assertIn("  U+180E MONGOLIAN VOWEL SEPARATOR at line 1", got.split("\n"))
+
+    def test_names_unassigned_code_point_as_unnamed(self) -> None:
+        got = biu._format_report(chr(0xE0000), [biu.Violation(0xE0000, 0)])
+        self.assertIn("  U+E0000 <unnamed> at line 1", got.split("\n"))
+
+    def test_violation_line_starts_with_exactly_two_spaces(self) -> None:
+        got = biu._format_report(ZWSP, [biu.Violation(0x200B, 0)])
+        line = got.split("\n")[2]
+        self.assertTrue(line.startswith("  U+"))
+
+
+class TestScanField(unittest.TestCase):
+    def test_returns_empty_for_non_string_inputs(self) -> None:
+        for value in (None, 5, 1.5, True, ["a"], {"a": ZWSP}, b"x"):
+            with self.subTest(value=repr(value)):
+                self.assertEqual(biu._scan_field(value, bom_exempt=False), [])
+
+    def test_reports_violations_in_string_input(self) -> None:
+        self.assertEqual(
+            biu._scan_field("ab" + ZWSP, bom_exempt=False), [biu.Violation(0x200B, 2)]
+        )
+
+    def test_returns_empty_for_clean_and_empty_strings(self) -> None:
+        self.assertEqual(biu._scan_field("hello", bom_exempt=False), [])
+        self.assertEqual(biu._scan_field("", bom_exempt=True), [])
+
+    def test_passes_bom_exempt_flag_through(self) -> None:
+        text = BOM + "x"
+        self.assertEqual(biu._scan_field(text, bom_exempt=True), [])
+        self.assertEqual(
+            biu._scan_field(text, bom_exempt=False), [biu.Violation(0xFEFF, 0)]
+        )
+
+
+class TestMainWrite(unittest.TestCase):
+    def test_blocks_tag_char_and_reports_code_point_and_line(self) -> None:
+        r = run_hook(write("line one\nline " + TAG_A + "two\n"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+E0041", r.stderr)
+        self.assertIn("TAG LATIN CAPITAL LETTER A", r.stderr)
+        self.assertIn("at line 2", r.stderr)
+
+    def test_reports_other_code_point_and_line_for_zero_width_space(self) -> None:
+        r = run_hook(write("a\nb\nc" + ZWSP))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("  U+200B ZERO WIDTH SPACE at line 3", r.stderr)
+        self.assertNotIn("U+E0041", r.stderr)
+
+    def test_stderr_carries_the_full_report(self) -> None:
+        r = run_hook(write(ZWSP))
+        self.assertEqual(
+            r.stderr.rstrip("\n"),
+            "\n".join([HEADER, "", "  U+200B ZERO WIDTH SPACE at line 1", "", FOOTER]),
+        )
+
+    def test_allows_leading_bom_in_new_file_content(self) -> None:
+        self.assertEqual(run_hook(write(BOM + "hello\n")).returncode, 0)
+
+    def test_blocks_bom_in_the_middle_of_content(self) -> None:
+        r = run_hook(write("ab" + BOM + "cd"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+FEFF", r.stderr)
+
+    def test_allows_clean_content(self) -> None:
+        r = run_hook(write("def f():\n    return 1\n"))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stderr, "")
+
+    def test_allows_emoji_with_joiner_and_variation_selector(self) -> None:
+        self.assertEqual(run_hook(write(FAMILY + HEART_VS16)).returncode, 0)
+
+    def test_scans_content_not_other_fields(self) -> None:
+        payload = write("clean")
+        payload["tool_input"]["file_path"] = "/tmp/" + ZWSP + "x.txt"
+        self.assertEqual(run_hook(payload).returncode, 0)
+
+
+class TestMainEdit(unittest.TestCase):
+    def test_blocks_invisible_char_in_new_string(self) -> None:
+        r = run_hook(edit("x" + TAG_A))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+E0041", r.stderr)
+        self.assertIn("at line 1", r.stderr)
+
+    def test_line_number_is_relative_to_new_string(self) -> None:
+        r = run_hook(edit("one\ntwo\nthree" + ZWSP))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+200B ZERO WIDTH SPACE at line 3", r.stderr)
+
+    def test_blocks_leading_bom_because_edit_is_not_bom_exempt(self) -> None:
+        r = run_hook(edit(BOM + "x"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+FEFF", r.stderr)
+
+    def test_allows_clean_new_string(self) -> None:
+        r = run_hook(edit("x = 2"))
+        self.assertEqual(r.returncode, 0)
+
+    def test_ignores_invisible_char_in_old_string(self) -> None:
+        payload = edit("x = 2")
+        payload["tool_input"]["old_string"] = "x" + ZWSP
+        self.assertEqual(run_hook(payload).returncode, 0)
+
+
+class TestMainMultiEdit(unittest.TestCase):
+    def test_blocks_when_only_last_edit_is_dirty(self) -> None:
+        r = run_hook(multi_edit("clean", "also clean", "bad" + TAG_A))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+E0041", r.stderr)
+
+    def test_blocks_when_only_first_edit_is_dirty(self) -> None:
+        r = run_hook(multi_edit(ZWSP + "bad", "clean"))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+200B", r.stderr)
+
+    def test_allows_when_every_edit_is_clean(self) -> None:
+        r = run_hook(multi_edit("one", "two", "three"))
+        self.assertEqual(r.returncode, 0)
+
+    def test_blocks_leading_bom_in_any_edit(self) -> None:
+        r = run_hook(multi_edit("clean", BOM + "x"))
+        self.assertEqual(r.returncode, 2)
+
+    def test_reports_only_the_first_offending_field(self) -> None:
+        r = run_hook(multi_edit("clean", "a\nb" + ZWSP, "c" + TAG_A))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+200B ZERO WIDTH SPACE at line 2", r.stderr)
+        self.assertNotIn("U+E0041", r.stderr)
+
+    def test_line_numbers_restart_in_each_edit_field(self) -> None:
+        r = run_hook(multi_edit("a\nb\nc\nd", "x" + ZWSP))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+200B ZERO WIDTH SPACE at line 1", r.stderr)
+
+    def test_allows_empty_edits_list(self) -> None:
+        payload = {"tool_name": "MultiEdit", "tool_input": {"file_path": "/x", "edits": []}}
+        self.assertEqual(run_hook(payload).returncode, 0)
+
+
+class TestMainOtherTools(unittest.TestCase):
+    def test_allows_unrelated_tool_even_with_invisible_content(self) -> None:
+        payload = {
+            "tool_name": "Read",
+            "tool_input": {"content": ZWSP, "new_string": ZWSP, "file_path": "/x"},
+        }
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stderr, "")
+
+    def test_allows_bash_tool_with_invisible_command(self) -> None:
+        payload = {"tool_name": "Bash", "tool_input": {"command": "echo " + TAG_A}}
+        self.assertEqual(run_hook(payload).returncode, 0)
+
+    def test_write_ignores_new_string_field(self) -> None:
+        payload = {
+            "tool_name": "Write",
+            "tool_input": {"file_path": "/x", "content": "ok", "new_string": ZWSP},
+        }
+        self.assertEqual(run_hook(payload).returncode, 0)
+
+    def test_edit_ignores_content_field(self) -> None:
+        payload = {
+            "tool_name": "Edit",
+            "tool_input": {"file_path": "/x", "new_string": "ok", "content": ZWSP},
+        }
+        self.assertEqual(run_hook(payload).returncode, 0)
 
 
 if __name__ == "__main__":
