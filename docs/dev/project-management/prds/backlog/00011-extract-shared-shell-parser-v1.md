@@ -96,18 +96,17 @@ Solo developer maintaining eight hooks; any future hook author who needs shell p
 ### Repository Structure
 
 ```
-claude-aegis/
-├── hooks/
-│   ├── shell_parse.py                        # Maps to: canonical module (NEW)
-│   ├── prefer_tools.py                       # Maps to: prefer_tools migration (EDIT)
-│   ├── block_force_push.py                   # Maps to: force-push migration (EDIT)
-│   ├── block_working_document_redirects.py   # Maps to: devlocal migration (EDIT)
-│   ├── gateguard_fact_force.py               # Maps to: gateguard migration (EDIT, imports only)
-│   └── tests/
-│       ├── test_shell_parse.py               # Maps to: canonical module (NEW)
-│       ├── test_prefer_tools.py              # Maps to: A6 regressions (EDIT)
-│       └── test_block_working_document_redirects.py  # Maps to: A7 regression (EDIT)
-└── CHANGELOG.md                              # Maps to: release notes (EDIT)
+hooks/
+├── shell_parse.py                        # Maps to: canonical module (NEW)
+├── prefer_tools.py                       # Maps to: prefer_tools migration (EDIT)
+├── block_force_push.py                   # Maps to: force-push migration (EDIT)
+├── block_working_document_redirects.py   # Maps to: devlocal migration (EDIT)
+├── gateguard_fact_force.py               # Maps to: gateguard migration (EDIT, imports only)
+└── tests/
+    ├── test_shell_parse.py               # Maps to: canonical module (NEW)
+    ├── test_prefer_tools.py              # Maps to: A6 regressions (EDIT)
+    └── test_block_working_document_redirects.py  # Maps to: A7 regression (EDIT)
+CHANGELOG.md                              # Maps to: release notes (EDIT)
 ```
 
 ### Module: hooks/shell_parse.py

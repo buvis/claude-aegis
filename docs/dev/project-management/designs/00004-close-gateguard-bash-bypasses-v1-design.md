@@ -1,5 +1,7 @@
 # Extend gateguard destructive detection (git-discard, eval, find -delete, operator knob)
 
+> Out of date since review cycle 3 (2026-12-13). The code is the reference: `eval` arguments are joined with a plain space (not `shlex.join`), a backslash-newline is a line continuation, newlines split quote-aware (`_split_newlines_quote_aware`), and `_is_destructive` is a bounded worklist (`_MAX_NESTED_PAYLOADS`), not recursion. See `docs/dev/project-management/reviews/202612131348-triage.md`.
+
 ## Architecture fit
 
 All changes land in the existing gateguard PreToolUse-hook module, `hooks/gateguard_fact_force.py`

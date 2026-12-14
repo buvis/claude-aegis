@@ -1,5 +1,7 @@
 # Fix prefer_tools stream false positives
 
+> Done on 2026-12-14. The loop stalled this PRD at the rework cap (`cap_regression`, batch 202612131348) with its code on master. The open findings were fixed by hand: `docs/dev/project-management/reviews/202612131348-triage.md`.
+
 ## Overview
 
 ### Problem Statement

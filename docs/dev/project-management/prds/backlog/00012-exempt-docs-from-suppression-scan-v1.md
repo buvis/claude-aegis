@@ -44,15 +44,14 @@ Solo developer writing assessments, PRDs, and rules files that discuss linting p
 ### Repository Structure
 
 ```
-claude-aegis/
-├── hooks/
-│   ├── _common.py                                # Maps to: shared constant (EDIT)
-│   ├── gateguard_fact_force.py                   # Maps to: shared constant (EDIT, import alias)
-│   ├── block_suppression_markers.py              # Maps to: extension gate (EDIT)
-│   └── tests/
-│       └── test_block_suppression_markers.py     # Maps to: both capabilities (EDIT)
-├── README.md                                     # Maps to: hook table scope note (EDIT)
-└── CHANGELOG.md                                  # Maps to: release notes (EDIT)
+hooks/
+├── _common.py                                # Maps to: shared constant (EDIT)
+├── gateguard_fact_force.py                   # Maps to: shared constant (EDIT, import alias)
+├── block_suppression_markers.py              # Maps to: extension gate (EDIT)
+└── tests/
+    └── test_block_suppression_markers.py     # Maps to: both capabilities (EDIT)
+README.md                                     # Maps to: hook table scope note (EDIT)
+CHANGELOG.md                                  # Maps to: release notes (EDIT)
 ```
 
 ### Module: hooks/_common.py

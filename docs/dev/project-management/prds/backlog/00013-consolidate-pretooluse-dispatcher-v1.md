@@ -102,22 +102,22 @@ multiplies across ~100K tool calls per fortnight.
 ### Repository Structure
 
 ```
-claude-aegis/
-├── hooks/
-│   ├── dispatch.py                 # Maps to: PreToolUse dispatcher, Aggregation and isolation
-│   ├── hooks.json                  # Maps to: hooks.json rewiring
-│   ├── _common.py                  # unchanged (read_input/allow/block)
-│   ├── validate_commit_msg.py      # Maps to: Checks as importable modules (gains run())
-│   ├── block_working_document_redirects.py # Maps to: Checks as importable modules
-│   ├── prefer_tools.py             # Maps to: Checks as importable modules
-│   ├── block_poll_loops.py         # Maps to: Checks as importable modules
-│   ├── block_force_push.py         # Maps to: Checks as importable modules
-│   ├── gateguard_fact_force.py     # Maps to: Checks as importable modules
-│   ├── protect_config.py           # Maps to: Checks as importable modules
-│   ├── block_suppression_markers.py# Maps to: Checks as importable modules
-│   ├── tests/test_dispatch.py      # Maps to: dispatcher + parity tests
-│   └── tests/test_hooks_json.py    # Maps to: hooks.json rewiring (added by PRD 00005; completeness rule moves onto dispatch.ROUTES)
-└── CHANGELOG.md                    # Changed: one hook process per gated call
+hooks/
+├── dispatch.py                 # Maps to: PreToolUse dispatcher, Aggregation and isolation
+├── hooks.json                  # Maps to: hooks.json rewiring
+├── _common.py                  # unchanged (read_input/allow/block)
+├── validate_commit_msg.py      # Maps to: Checks as importable modules (gains run())
+├── block_working_document_redirects.py # Maps to: Checks as importable modules
+├── prefer_tools.py             # Maps to: Checks as importable modules
+├── block_poll_loops.py         # Maps to: Checks as importable modules
+├── block_force_push.py         # Maps to: Checks as importable modules
+├── gateguard_fact_force.py     # Maps to: Checks as importable modules
+├── protect_config.py           # Maps to: Checks as importable modules
+├── block_suppression_markers.py # Maps to: Checks as importable modules
+└── tests/
+    ├── test_dispatch.py        # Maps to: dispatcher + parity tests
+    └── test_hooks_json.py      # Maps to: hooks.json rewiring (added by PRD 00005; completeness rule moves onto dispatch.ROUTES)
+CHANGELOG.md                    # Changed: one hook process per gated call
 ```
 
 ### Module: dispatch

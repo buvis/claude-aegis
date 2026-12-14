@@ -41,12 +41,11 @@ Solo developer relying on gateguard's fact-forcing gate; any aegis installer who
 ### Repository Structure
 
 ```
-claude-aegis/
-├── hooks/
-│   ├── gateguard_fact_force.py               # Maps to: both capabilities (EDIT, two small guards)
-│   └── tests/
-│       └── test_gateguard_fact_force.py      # Maps to: both capabilities (EDIT, regression tests)
-└── CHANGELOG.md                              # Maps to: release notes (EDIT)
+hooks/
+├── gateguard_fact_force.py               # Maps to: both capabilities (EDIT, two small guards)
+└── tests/
+    └── test_gateguard_fact_force.py      # Maps to: both capabilities (EDIT, regression tests)
+CHANGELOG.md                              # Maps to: release notes (EDIT)
 ```
 
 ### Module: hooks/gateguard_fact_force.py

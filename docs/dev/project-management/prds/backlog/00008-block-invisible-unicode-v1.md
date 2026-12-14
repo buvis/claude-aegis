@@ -57,14 +57,13 @@ Solo developer whose agent regularly writes content derived from external source
 ### Repository Structure
 
 ```
-claude-aegis/
-├── hooks/
-│   ├── block_invisible_unicode.py              # Maps to: all three capabilities (NEW)
-│   ├── hooks.json                              # Maps to: registration (EDIT)
-│   └── tests/
-│       └── test_block_invisible_unicode.py     # Maps to: all three capabilities (NEW)
-├── README.md                                   # Maps to: hook inventory (EDIT)
-└── CHANGELOG.md                                # Maps to: release notes (EDIT)
+hooks/
+├── block_invisible_unicode.py              # Maps to: all three capabilities (NEW)
+├── hooks.json                              # Maps to: registration (EDIT)
+└── tests/
+    └── test_block_invisible_unicode.py     # Maps to: all three capabilities (NEW)
+README.md                                   # Maps to: hook inventory (EDIT)
+CHANGELOG.md                                # Maps to: release notes (EDIT)
 ```
 
 ### Module: hooks/block_invisible_unicode.py
