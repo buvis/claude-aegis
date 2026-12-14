@@ -133,6 +133,13 @@
       "consensus": "2/3",
       "reason": "PRD and task contract disagree; the code follows the PRD, so no behaviour change was made this cycle",
       "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
+    },
+    {
+      "type": "micro-lane-overrun-kept",
+      "task": "18",
+      "net_lines": 41,
+      "reason": "both findings required a real subprocess integration test the design doc specifically mandates; the 41-line diff is almost entirely that one mandated test plus one assertion-strengthening line, fully verified (both test files pass standalone), so the edit was kept rather than discarded and rerun through the full Tess/Ivan/Devon pipeline",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
     }
   ]
 }
