@@ -452,3 +452,19 @@
 {"id":"adea1bd2","ended_at":1797251642,"elapsed_s":677,"outcome":"ok","detail":null}
 {"id":"e59cb3e6","ended_at":1797251645,"elapsed_s":680,"outcome":"error","detail":"retry: exit 1 (copilot monthly quota exceeded)"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797251922,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797251940,"phase":"build","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"id":"b305f417","kind":"tess","task":"1","queued_at":1797252267,"prompt_bytes":10056}
+{"id":"b305f417","ended_at":1797252338,"elapsed_s":71,"outcome":"ok","detail":null}
+{"id":"d34df737","kind":"ivan","task":"1","queued_at":1797252484,"prompt_bytes":11840}
+{"id":"d34df737","ended_at":1797252542,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"2f01825a","kind":"ivan","task":"2","queued_at":1797252644,"prompt_bytes":9928}
+{"id":"2f01825a","ended_at":1797252695,"elapsed_s":51,"outcome":"ok","detail":null}
+{"id":"46cca258","kind":"ivan","task":"3","queued_at":1797252763,"prompt_bytes":13492}
+{"id":"46cca258","ended_at":1797252817,"elapsed_s":54,"outcome":"ok","detail":null}
+{"id":"321fc8e8","kind":"pat","task":"3","queued_at":1797252881,"prompt_bytes":6478}
+{"id":"321fc8e8","ended_at":1797252899,"elapsed_s":18,"outcome":"error","detail":"sonnet-run.sh exit 1: OAuth token refresh cannot save to the Keychain (nested claude -p in sandbox)"}
+{"id":"77940cc7","kind":"ivan","task":"4","queued_at":1797252949,"prompt_bytes":8442}
+{"id":"77940cc7","ended_at":1797252989,"elapsed_s":40,"outcome":"ok","detail":null}
+{"id":"caca0797","kind":"ivan","task":"5","queued_at":1797253044,"prompt_bytes":6031}
+{"id":"caca0797","ended_at":1797253082,"elapsed_s":38,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797253153,"phase":"review","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
