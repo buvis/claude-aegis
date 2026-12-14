@@ -283,3 +283,175 @@ No assumptions recorded by Ivan for tasks 3, 4 or 5 (all three reported `ASSUMPT
   cycles restored it twice already. Restored those sections verbatim from
   `git show fdfd7c8` and appended this PRD's section under its own heading,
   rather than replacing the file.
+
+## PRD 00013-consolidate-pretooluse-dispatcher-v1
+
+Ledger policy for this repo: appended, not replaced. `/autopilot:work`'s generic
+rule replaces the file on the first completed task of a plan; this project's own
+review cycles overruled that twice (PRD 00010 task 7, PRD 00012 task 7) after a
+wholesale overwrite dropped earlier PRDs' history. Appending is the decided
+behavior here.
+
+### Planning
+
+- The PRD and the design doc both count 3 checks on `PreToolUse[Edit|Write|MultiEdit]`;
+  `hooks/hooks.json` registers 4. `block_invisible_unicode.py` was added by PRD
+  00008 after 00013 was written. `dispatch.ROUTES` mirrors the registered set
+  (4 entries), because dropping a registered check would silently disable a
+  shipped policy and break the PRD's zero-behavior-change metric. Recorded in
+  `state.autonomous_decisions` and the batch deferred record.
+- The PRD states neither a `Premise:` line nor a `default_model:`; sequencing
+  follows the PRD's own Dependency Graph (Phase 0 -> Phase 1 -> Phase 2), not an
+  inferred one.
+
+### 1: Create hooks/dispatch.py: ROUTES, routing, aggregation, isolation
+
+Tess (test author):
+- `module.run(payload)` returns a `(exit_code, stdout_text, stderr_text)` tuple,
+  inferred from `_aggregate`'s `list[tuple[int, str, str]]` annotation.
+- `_aggregate` performs the stdout/stderr writes itself; the contract gives
+  `main()` no other write site.
+- `main()` reads the payload through `_common.read_input()`, so the tests inject
+  an `io.StringIO` on `sys.stdin` rather than patching an internal symbol.
+- "Non-JSON stdout is concatenated in ROUTES order" means exact concatenation
+  with no separator added.
+- An envelope is detected as stdout that parses as JSON with a top-level
+  `hookSpecificOutput` key; no check emits an envelope mixed with plain text.
+- A check's `SystemExit` propagates out of `main()` rather than being converted
+  to `(0, "", "")`.
+- An unimportable routed module is isolated like a crashing check (exit 0, the
+  missing name on stderr, siblings still run). The design doc's pseudo-code
+  imports in a list comprehension OUTSIDE the try block, so a verbatim
+  transcription would propagate `ImportError`; the implementation wraps the
+  import in the same isolation.
+- A module lacking `run` reaches `_run_subprocess_fallback` and its
+  `NotImplementedError` surfaces as a traceback on stderr while contributing
+  allow, per this task's placeholder contract.
+- Non-blocking checks' stderr is forwarded verbatim too, read from "merged
+  stdout/stderr"; the contract states verbatim forwarding only for the blocking
+  check.
+- `_matcher_for_tool` derives from the live `ROUTES` table by exact match against
+  the `|`-separated tool names in each matcher key. The contract's per-tool list
+  also permits a hardcoded mapping, which the strengthened test rejects.
+- Two of Devon's eight weak points were answered `in-contract` rather than
+  strengthened: an `"ask"` permission decision and non-2 non-zero exit codes are
+  not in the contract, so pinning them would invent requirements.
+
+Ivan (implementor):
+- `dispatch.py` may import `_common.read_input()` for the stdin contract (TTY,
+  empty, non-object -> `{}`).
+- Envelope collision warnings read `dispatch: <name> dropped hookSpecificOutput
+  key '<key>'; kept the earlier value`; the tests require only the name and the
+  key to appear on stderr.
+- Crash and import-failure notes read `dispatch: <name> failed` plus the
+  formatted traceback.
+- `permissionDecision` is never reported as a collision; only `deny` overrides an
+  already-recorded value.
+- `payload.get("tool_name", "")` assumes a string tool name; no test exercises a
+  non-string value.
+- A check's `run` returns a `(code, stdout, stderr)` triple; there is no fallback
+  for other return shapes.
+- `_aggregate(results, names=None)` takes an optional parallel `names` list
+  because the suite calls it with bare 3-tuples while the main-path tests require
+  the losing check's name on stderr. Without names it labels a collision
+  "a routed check". This is the contract gap Tess flagged: `_aggregate(results)`
+  stays callable with one argument.
+- Ivan placed the `NotImplementedError` placeholder inside `_run_check` rather
+  than a separate `_run_subprocess_fallback` function. Task 2 creates that helper
+  by name.
+
+### 2: Add subprocess fallback for a check lacking run() to dispatch.py
+
+Tess (test author):
+- The fallback runs `python3` from PATH, so the tests use the `python3` on PATH
+  and assert nothing about the interpreter path.
+- The fallback's stdout and stderr are returned as plain text, with no extra
+  decoding or stripping.
+- The per-check timeout value is not pinned by the brief, so no test checks it.
+- The "never run as subprocess" test uses a sentinel file plus in-process stdout
+  to detect a wrong path. It cannot detect a subprocess that is started and
+  killed without writing the sentinel.
+
+Implementor (local qwen, Qwen4-35B-A3B):
+- Two deviations from the design doc's fallback snippet, both deliberate and
+  neither test-pinned:
+  1. No `timeout=` argument on `subprocess.run`. The design snippet shows
+     `timeout=<per-check budget>`, but PRD line 86 states "There is no per-check
+     timeout: the hooks.json command timeout bounds the whole dispatcher
+     process." The PRD's explicit statement was taken as authoritative over its
+     own illustrative snippet. Consequence: a hanging run()-less check is bounded
+     only by the 5-second `hooks.json` matcher timeout, which kills the whole
+     dispatcher. No shipped check lacks `run()` after Phase 1, so this path is
+     the safety net only.
+  2. `sys.executable` rather than the literal `python3`. This runs the check
+     under the same interpreter as the dispatcher instead of whatever `python3`
+     resolves to on PATH, which is strictly more faithful to standalone
+     behaviour under a version manager.
+- `importlib.import_module` was moved into its own `try` so an import failure
+  still isolates to an allow, while the `run`-attribute check and the fallback
+  now sit outside that block. This is what task 1's strengthened
+  unimportable-module test required.
+
+### 3: Add capture_main() helper to hooks/_common.py
+
+Tess (test author):
+- `from lib import hook_flags` resolves with `hooks/` on `sys.path`; no
+  `lib/__init__.py` was checked.
+- Dry-run tests set and clear `BUVIS_HOOK_DRY_RUN` in `setUp`/`tearDown`, so the
+  real environment is restored.
+- The brief says a non-int `SystemExit` code maps to exit 0 but does not say
+  whether the string message goes to stderr; only the exit code is asserted for
+  that case.
+- `hook_flags.emit("allow", ...)` is used as the non-block case of the same
+  classifier shape.
+- The file's header docstring still reads "Tests for hooks/_common.py
+  read_input()" and was left unchanged to keep the diff surgical. It is now
+  narrower than the file's contents.
+
+Implementor (local qwen first, then Claude Sonnet):
+- qwen's attempt implemented `capture_main` to call `main(payload)`. Every real
+  hook `main()` takes no arguments - the payload reaches it through stdin, which
+  is the helper's whole purpose - so all 17 tests failed with the same
+  `TypeError`. Per the one-shot-per-task qwen budget the task escalated to
+  Claude Sonnet with no qwen retry. Sonnet changed the signature to
+  `main_func: Callable[[], object]` called as `main_func()` and left the stdin
+  stand-in, the capture, the exit-code rules and the `finally` restore as qwen
+  had written them. Nothing broken was committed: verification ran before
+  staging.
+- `_PayloadStdin` is a minimal stdin stand-in (`isatty()` -> False, `read()` ->
+  the JSON) rather than `io.StringIO`, which the design snippet showed. Both
+  satisfy `read_input()`'s contract; neither is test-pinned.
+
+### Foreign edit reverted during task 3
+
+An unrequested wholesale rewrite of `hooks/dispatch.py` appeared in the working
+tree while task 3 was in flight, whose allowlist is `hooks/_common.py` alone. It
+refactored task 1 and task 2's already-committed, green code: renamed
+`_envelope_of`/`_merge_inner`, changed crash isolation to drop a crashing
+check's result entirely instead of contributing an allow, and replaced the
+import-failure traceback with a one-line note. The retry implementor's own
+`FILES_TOUCHED` names `hooks/_common.py` only, so the author is unidentified.
+Reverted with `git checkout -- hooks/dispatch.py`; the patch was preserved to a
+session-scratch file. Both suites were reverified green afterwards (54 passed,
+51 subtests). Recorded in the batch deferred record as `foreign-edit-reverted`.
+
+### 4-6: run() in validate_commit_msg, block_working_document_redirects, prefer_tools
+
+Each of these three tasks landed on its first qwen dispatch with the contracted
+`run()` + `__main__` shape and nothing else changed. Every implementor reported
+`ASSUMPTIONS: none`, so the only assumptions on record are Tess's, in the
+parity tests she wrote:
+
+- The recorded payloads are not production captures. Each parity suite reuses
+  allow/block commands already present in that check's existing test file,
+  plus a `{}` / `{"tool_input": {}}` edge pair. Parity is asserted on the full
+  `(code, stdout, stderr)` tuple with the subprocess path as reference, so the
+  payload provenance affects coverage breadth, not the parity claim itself.
+- Task 6's envelope fields (`hookSpecificOutput`, `hookEventName`,
+  `permissionDecision`, `additionalContext`) and the loop trigger
+  (`_AUTOPILOT_LOOP`, presence rather than truthiness) were read off the
+  existing `test_prefer_tools.py`, not off the task text. The byte-parity
+  assertions do not depend on them; only the `permissionDecision == "allow"`
+  and non-empty-`additionalContext` checks do.
+- No error-propagation case is pinned for `run()`: `capture_main`'s behavior on
+  an exception raised inside `main()` is not in any check's contract.

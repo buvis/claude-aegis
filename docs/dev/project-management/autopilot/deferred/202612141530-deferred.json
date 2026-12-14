@@ -112,6 +112,19 @@
       "cycle": 2,
       "prd": "00011-extract-shared-shell-parser-v1.md",
       "op_id": "14c7599dc786-dd6"
+    },
+    {
+      "type": "assumed-ambiguity",
+      "question": "PRD and design doc both count 3 checks on PreToolUse[Edit|Write|MultiEdit], but hooks.json now registers 4 (block_invisible_unicode.py was added by PRD 00008 after 00013 was written). Should the dispatcher mirror the PRD count or the registered set?",
+      "assumption": "Mirror the registered set: dispatch.ROUTES[Edit|Write|MultiEdit] lists protect_config, block_suppression_markers, block_invisible_unicode, gateguard_fact_force. The PRD contract that binds is one command per matcher and zero behavior change, both of which hold; dropping a registered check would silently disable a shipped policy.",
+      "resolved": "Applied in the task plan: task 12 adds run() to block_invisible_unicode.py and tasks 1/13 carry the 4-entry route.",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
+    },
+    {
+      "type": "foreign-edit-reverted",
+      "detail": "During task 3 (allowlist: hooks/_common.py only) an unrequested wholesale rewrite of hooks/dispatch.py appeared in the working tree, refactoring task 1 and 2 committed code (renamed _envelope_of/_merge_inner, changed crash isolation to drop results instead of contributing allow, replaced the import-failure traceback with a one-line note). The retry implementor reported FILES_TOUCHED: hooks/_common.py only, so the author is unidentified. Reverted with git checkout; patch preserved at /tmp/foreign-dispatch-rewrite-task3.patch for this session only. Tests green after revert: 54 passed, 51 subtests.",
+      "resolved": "Reverted; task 1/2 committed behavior restored and reverified.",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
     }
   ]
 }

@@ -477,3 +477,48 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797254341,"phase":"done","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797254370,"phase":"done","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797254456,"phase":"build","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797254465,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797254483,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"id":"4d0c5f72","kind":"tess","task":"1","queued_at":1797254869,"prompt_bytes":18538}
+{"id":"4d0c5f72","ended_at":1797255226,"elapsed_s":357,"outcome":"ok","detail":null}
+{"id":"e37c6e37","kind":"devon","task":"1","queued_at":1797255278,"prompt_bytes":4080}
+{"id":"e37c6e37","ended_at":1797255483,"elapsed_s":205,"outcome":"ok","detail":"8 weak points proven"}
+{"id":"66eb2ef4","kind":"tess","task":"1","queued_at":1797255509,"prompt_bytes":16654}
+{"id":"66eb2ef4","ended_at":1797255730,"elapsed_s":221,"outcome":"ok","detail":"6 strengthened, 2 in-contract"}
+{"id":"56b211df","kind":"ivan","task":"1","queued_at":1797255779,"prompt_bytes":27246}
+{"id":"56b211df","ended_at":1797255894,"elapsed_s":115,"outcome":"ok","detail":null}
+{"id":"cccbf370","kind":"pat","task":"1","queued_at":1797255972,"prompt_bytes":36856}
+{"id":"cccbf370","ended_at":1797256000,"elapsed_s":28,"outcome":"error","detail":"sonnet-run.sh: OAuth token refresh failed (Keychain), 3 attempts"}
+{"id":"124f0f07","kind":"tess","task":"2","queued_at":1797256120,"prompt_bytes":32342}
+{"id":"124f0f07","ended_at":1797256194,"elapsed_s":74,"outcome":"ok","detail":null}
+{"id":"5ad11fd1","kind":"ivan","task":"2","queued_at":1797256256,"prompt_bytes":33329}
+{"id":"5ad11fd1","ended_at":1797256318,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"9c196b88","kind":"tess","task":"3","queued_at":1797256414,"prompt_bytes":14658}
+{"id":"9c196b88","ended_at":1797256474,"elapsed_s":60,"outcome":"ok","detail":null}
+{"id":"3ec56b5b","kind":"ivan","task":"3","queued_at":1797256518,"prompt_bytes":12187}
+{"id":"3ec56b5b","ended_at":1797256687,"elapsed_s":169,"outcome":"ok","detail":"gate failed: calls main(payload) instead of main()"}
+{"id":"1b2d8838","kind":"ivan","task":"3","queued_at":1797256709,"prompt_bytes":9284}
+{"id":"1b2d8838","ended_at":1797256744,"elapsed_s":35,"outcome":"ok","detail":null}
+{"id":"07572663","kind":"tess","task":"4","queued_at":1797256904,"prompt_bytes":22018}
+{"id":"07572663","ended_at":1797256959,"elapsed_s":55,"outcome":"ok","detail":null}
+{"id":"e0ddd62f","kind":"ivan","task":"4","queued_at":1797257013,"prompt_bytes":18386}
+{"id":"7f13965b","kind":"tess","task":"5","queued_at":1797257233,"prompt_bytes":22550}
+{"id":"250394de","kind":"ivan","task":"5","queued_at":1797257329,"prompt_bytes":22737}
+{"id":"09f8186f","kind":"tess","task":"6","queued_at":1797257407,"prompt_bytes":27215}
+{"id":"470a1659","kind":"ivan","task":"6","queued_at":1797257504,"prompt_bytes":35935}
+{"id":"d54ff00e","kind":"tess","task":"7","queued_at":1797257609,"prompt_bytes":27194}
+{"id":"ee98598f","kind":"tess","task":"7","queued_at":1797257657,"prompt_bytes":8319}
+{"id":"1f2ffbb8","kind":"ivan","task":"7","queued_at":1797257722,"prompt_bytes":15976}
+{"id":"9f3e9b6b","kind":"tess","task":"8","queued_at":1797257807,"prompt_bytes":20642}
+{"id":"f30d62b6","kind":"ivan","task":"8","queued_at":1797257875,"prompt_bytes":14055}
+{"id":"e0ddd62f","ended_at":1797257959,"elapsed_s":154,"outcome":"ok","detail":"closed-by: commit 4eb228cf79064b6b5d776e5968db7a8f25928d7a"}
+{"id":"250394de","ended_at":1797257959,"elapsed_s":40,"outcome":"ok","detail":"closed-by: commit 89e356e1c276e042ff9ecbf70fd5496bbf9b04dc"}
+{"id":"470a1659","ended_at":1797257959,"elapsed_s":51,"outcome":"ok","detail":"closed-by: commit 537ea949a2c17062925609dcaebe986f83a1e39f"}
+{"id":"1f2ffbb8","ended_at":1797257959,"elapsed_s":44,"outcome":"ok","detail":"closed-by: commit bd21411c700017d926d8bfe9a8891ce09c6f8684"}
+{"id":"f30d62b6","ended_at":1797257959,"elapsed_s":37,"outcome":"ok","detail":"closed-by: commit 94bca894942103a772a9f3edf611a55acc73d582"}
+{"id":"7f13965b","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"09f8186f","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"d54ff00e","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"ee98598f","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"9f3e9b6b","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797257959,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
