@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530 catchup)
+Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00010 catchup)
 
 ## Key Invariants
 
@@ -31,12 +31,12 @@ Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530 catchup)
 ### Batch 202612141530 (current)
 
 - [x] 00008-block-invisible-unicode-v1 (1 cycle)
-- [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)
+- [ ] 00010-guard-gateguard-transcript-parse-v1 (wip, design doc reused)
 - [ ] 00011-extract-shared-shell-parser-v1 (backlog)
 - [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
 - [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
 
-Observations: 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. `hold/` is empty; 00010-00013 remain in `backlog/`.
+Observations: PRD 00010's line references are stale after the 00004 gateguard merge - `transcript_has_read_of` now sits at `hooks/gateguard_fact_force.py:584-626` (PRD says :339-381) and `main()` at :811-817 (PRD says :556-562). The code defects it describes are confirmed present: `json.loads` at :609 is followed directly by `entry.get("message")` at :612 with no `isinstance(entry, dict)` guard, and `main()` runs `prune_stale_state_files()`/`read_input()`/`evaluate()` bare. 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. `hold/` is empty; 00010-00013 remain in `backlog/`.
 
 ### Batch 202612131348 (closed)
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
@@ -64,7 +64,17 @@ Observations: moved the existing recovery-step text to line 1 of the deny messag
 
 ## Related context
 
-engram hits for topic "Block invisible Unicode in written content" (repo scope, 2026-12-14) are still all self-references to PRD 00008's own text — no prior-work signal elsewhere. The index still points at the PRD's old `prds/hold/` path, so the repo scope is one move behind. Review files were harvested this run (18 upserted; `202612131348-triage.md` failed on missing frontmatter). Portfolio staleness as of 2026-12-13: `engram status --scope portfolio` exited 1 (pre-existing index drift).
+Topic queried: "Guard gateguard transcript parsing" (2026-12-14, after `engram index`).
+
+Repo scope:
+- `prds/wip/00010-guard-gateguard-transcript-parse-v1.md:1-2` — 0.0328 — the PRD's own title (self-reference).
+- `prds/wip/00010-...:5-8` — 0.0161 — its Problem Statement (self-reference).
+- `hooks/tests/test_gateguard_fact_force.py:311-332` — 0.0159 — `TestPriorReadSkip`, the existing test class the new regression tests belong beside.
+- `hooks/gateguard_fact_force.py:584-626` — 0.0156 — the function under repair; confirms its real location.
+
+Portfolio scope: same four hits plus `claude-autopilot/.../00307-guard-citations-and-replay-contract-v1-review-2.md:18` (0.0154) — a different "guard" topic, no transfer. No prior-work signal outside this repo.
+
+Review files harvested this run: 20 upserted; `202612131348-triage.md` still `parse_failed` (missing frontmatter, pre-existing). Portfolio staleness as of 2026-12-14: `engram status --scope portfolio` exits 1 (pre-existing drift — `code stale=232 dead=690`, `prd stale=80 dead=605`, `transcripts dead=26065`).
 
 ## GitHub State
 

@@ -358,3 +358,23 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797241672,"phase":"done","prd":"00008-block-invisible-unicode-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797241690,"phase":"done","prd":"00008-block-invisible-unicode-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797241798,"phase":"build","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797241817,"phase":"build","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
+{"id":"35473ec9","kind":"ivan","task":"1","queued_at":1797242277,"prompt_bytes":10665}
+{"id":"35473ec9","ended_at":1797242326,"elapsed_s":49,"outcome":"ok","detail":null}
+{"id":"2f3ecc69","kind":"tess","task":"2","queued_at":1797242508,"prompt_bytes":33838}
+{"id":"2f3ecc69","ended_at":1797242565,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"61c7f9c2","kind":"ivan","task":"2","queued_at":1797242676,"prompt_bytes":29478}
+{"id":"61c7f9c2","ended_at":1797242717,"elapsed_s":41,"outcome":"ok","detail":null}
+{"id":"f16f72e8","kind":"pat","task":"2","queued_at":1797242805,"prompt_bytes":10282}
+{"id":"f16f72e8","ended_at":1797242830,"elapsed_s":25,"outcome":"error","detail":"sonnet-run.sh: OAuth token refresh failed (Keychain), then session-id in use"}
+{"id":"be1ee6ae","kind":"tess","task":"3","queued_at":1797242946,"prompt_bytes":35977}
+{"id":"be1ee6ae","ended_at":1797242984,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"08d80634","kind":"ivan","task":"3","queued_at":1797243054,"prompt_bytes":32372}
+{"id":"08d80634","ended_at":1797243082,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"2a9d6228","kind":"tess","task":"3","queued_at":1797243123,"prompt_bytes":10746}
+{"id":"2a9d6228","ended_at":1797243148,"elapsed_s":25,"outcome":"ok","detail":null}
+{"id":"aec36e8f","kind":"ivan","task":"3","queued_at":1797243179,"prompt_bytes":10901}
+{"id":"aec36e8f","ended_at":1797243217,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"7097ba8c","kind":"ivan","task":"4","queued_at":1797243349,"prompt_bytes":7574}
+{"id":"7097ba8c","ended_at":1797243368,"elapsed_s":19,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797243476,"phase":"review","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
