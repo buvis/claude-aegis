@@ -694,6 +694,7 @@ class TestRunParity(GateGuardTestCase):
     def assert_allow(self, actual):
         self.assertEqual(actual[0], 0, "hook must always exit 0")
         self.assertEqual(actual[1], "", "allow must leave stdout empty")
+        self.assertEqual(actual[2], "", "allow on malformed input must leave stderr empty too")
 
     def test_run_denies_unread_edit_with_same_envelope_as_subprocess(self):
         self.assert_deny(self.assert_parity(self.edit("/proj/mod.py", session="rp1")))

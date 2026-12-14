@@ -9,6 +9,8 @@ import contextlib
 import importlib
 import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -716,6 +718,44 @@ class TestRunlessFallbackInMain(_StubBase):
         self.assertEqual(out, "in-process-note\n")
         self.assertNotIn("subprocess-note", out)
         self.assertFalse(sentinel.exists())
+
+
+class TestRealCheckOverlapSubprocess(unittest.TestCase):
+    """Design doc's required overlap test: a Bash payload that is both a
+    loop-mode advisory candidate for prefer_tools and destructive for
+    gateguard_fact_force must merge to deny through the real dispatcher
+    subprocess running both real checks - stub envelopes cannot catch a
+    change to the actual advisory, the actual deny, or their routing."""
+
+    _SESSION_ENV = ("CLAUDE_SESSION_ID", "CLAUDE_TRANSCRIPT_PATH", "CLAUDE_PROJECT_DIR")
+
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.state_dir = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def test_real_prefer_tools_advisory_and_real_gateguard_deny_merge_to_deny(self):
+        command = "cat notes.txt; rm -rf /tmp/scratch"
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}}
+        env = {k: v for k, v in os.environ.items() if k not in self._SESSION_ENV}
+        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
+        env["_AUTOPILOT_LOOP"] = "12345"
+        proc = subprocess.run(
+            [sys.executable, str(dispatch.__file__)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 0)
+        envelope = json.loads(proc.stdout)["hookSpecificOutput"]
+        self.assertEqual(envelope["permissionDecision"], "deny")
+        self.assertIn("cat", envelope["additionalContext"])
+        self.assertIn("Destructive command detected", envelope["permissionDecisionReason"])
 
 
 if __name__ == "__main__":
