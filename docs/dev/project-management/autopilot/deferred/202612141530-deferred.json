@@ -19,6 +19,13 @@
       "action": "deferred",
       "reason": "deferred by review-close",
       "prd": "00010-guard-gateguard-transcript-parse-v1.md"
+    },
+    {
+      "type": "scope-deferred",
+      "finding": "first_binary returns a value-flag operand as the binary for plain wrappers with unquoted separate-token values: sudo -u root rm -> root, xargs -n 1 rm -> 1, env -u X rm -> X (all verified empirically). Fail-open for the deny-table hooks migrating onto this module.",
+      "reason": "Out of PRD 00011 scope: the PRD specifies separate-token operand handling only for timeout DURATION and nice -n N. Widening WRAPPERS into a value-flag table is a contract change the PRD does not request. Raised by the task-1 per-task reviewer as LOW, confirmed, deliberately not fixed.",
+      "proposed_next_action": "New PRD: give WRAPPERS an optional value-flag table (sudo -u/-g, xargs -n/-I/-P, env -u) alongside OPERAND_WRAPPERS.",
+      "prd": "00011-extract-shared-shell-parser-v1.md"
     }
   ]
 }

@@ -32,7 +32,7 @@ Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00010 ca
 
 - [x] 00008-block-invisible-unicode-v1 (1 cycle)
 - [x] 00010-guard-gateguard-transcript-parse-v1 (1 cycle)
-- [ ] 00011-extract-shared-shell-parser-v1 (backlog)
+- [ ] 00011-extract-shared-shell-parser-v1 (wip)
 - [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
 - [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
 

@@ -393,3 +393,21 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1797244878,"phase":"done","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1797244910,"phase":"done","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797244986,"phase":"build","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797245008,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"id":"f4b094bf","kind":"tess","task":"1","queued_at":1797245450,"prompt_bytes":24215}
+{"id":"f4b094bf","ended_at":1797245679,"elapsed_s":229,"outcome":"ok","detail":null}
+{"id":"570e450f","kind":"devon","task":"1","queued_at":1797245786,"prompt_bytes":4949}
+{"id":"570e450f","ended_at":1797246055,"elapsed_s":269,"outcome":"ok","detail":"broke tests, 8 weak points"}
+{"id":"917ffbbe","kind":"tess","task":"1","queued_at":1797246084,"prompt_bytes":13295}
+{"id":"917ffbbe","ended_at":1797246387,"elapsed_s":303,"outcome":"ok","detail":"8/8 weak points strengthened"}
+{"id":"ed06fb81","kind":"ivan","task":"1","queued_at":1797246490,"prompt_bytes":29988}
+{"id":"ed06fb81","ended_at":1797246659,"elapsed_s":169,"outcome":"ok","detail":null}
+{"id":"6b1cc9e8","kind":"pat","task":"1","queued_at":1797246744,"prompt_bytes":35188}
+{"id":"6b1cc9e8","ended_at":1797246778,"elapsed_s":34,"outcome":"error","detail":"sonnet-run.sh OAuth/Keychain refresh failed twice"}
+{"id":"9e3bd824","kind":"pat","task":"1","queued_at":1797246781,"prompt_bytes":35188}
+{"id":"9e3bd824","ended_at":1797246860,"elapsed_s":79,"outcome":"ok","detail":"1 MEDIUM, 3 LOW"}
+{"id":"9321aedc","kind":"ivan","task":"1","queued_at":1797246907,"prompt_bytes":16970}
+{"id":"9321aedc","ended_at":1797247010,"elapsed_s":103,"outcome":"ok","detail":"3 findings fixed, 68 tests"}
+{"id":"d579a186","kind":"pat","task":"1","queued_at":1797247056,"prompt_bytes":7872}
+{"id":"d579a186","ended_at":1797247078,"elapsed_s":22,"outcome":"ok","detail":"NO FINDINGS"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797247172,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
