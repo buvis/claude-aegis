@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: gateguard no longer denies `git checkout` with a long option that discards nothing (`--track`, `--no-track`, `--quiet`, `--detach`, `--orphan`, `--guess`, `--no-guess`, `--progress`, `--no-progress`). Every other long option still denies, also after one of these, and so does the `--` separator.
 - **aegis**: gateguard's command tokenizer no longer misses a destructive `git checkout`/`git switch` discard form split across a shell line continuation or hidden behind a quoted operand containing a literal newline.
 - **aegis**: gateguard no longer crashes on a malformed transcript line (valid JSON but not an object), and any remaining internal error fails open with a one-line stderr notice - so a crash no longer silently lets an unreviewed Edit through ungated.
+- **aegis**: documents (`.md`, `.markdown`, `.txt`, `.rst`) that merely name a lint-suppression marker are no longer blocked; code files are scanned as before.
 
 ## [0.4.1] - 2026-10-11
 
