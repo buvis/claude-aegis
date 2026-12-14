@@ -811,12 +811,17 @@ def evaluate(data: dict) -> str | None:
 
 
 def main() -> int:
-    prune_stale_state_files()
-    data = read_input()
-    deny_json = evaluate(data)
-    if deny_json is not None:
-        sys.stdout.write(deny_json)
-    return 0
+    try:
+        prune_stale_state_files()
+        data = read_input()
+        deny_json = evaluate(data)
+        if deny_json is not None:
+            sys.stdout.write(deny_json)
+        return 0
+    except Exception as exc:
+        # Fail open: a crash here would silently disable the gate.
+        print(f"gateguard: internal error ({type(exc).__name__}), failing open", file=sys.stderr)
+        return 0
 
 
 if __name__ == "__main__":
