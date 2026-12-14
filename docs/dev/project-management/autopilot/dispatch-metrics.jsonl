@@ -388,3 +388,6 @@
 {"id":"837960b2","ended_at":1797244557,"elapsed_s":857,"outcome":"ok","detail":null}
 {"id":"5856dea0","ended_at":1797244557,"elapsed_s":857,"outcome":"error","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1797244617,"phase":"review","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
+{"id":"a6fab81a","kind":"pat","task":"5","queued_at":1797244722,"prompt_bytes":5672}
+{"id":"a6fab81a","ended_at":1797244878,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797244878,"phase":"done","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
