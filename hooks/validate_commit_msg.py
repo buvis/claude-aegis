@@ -14,8 +14,9 @@ Policy: aegis/rules/development-workflow.md (Commit Messages section).
 """
 
 import re
+import sys
 
-from _common import allow, read_input
+from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
 
 _HOOK_ID = "validate_commit_msg"
@@ -125,5 +126,14 @@ def main() -> None:
     emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    main()
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
