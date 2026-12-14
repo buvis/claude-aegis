@@ -7,7 +7,7 @@ Exit 0 = allow, Exit 2 = block."""
 
 import re
 
-from _common import allow, read_input
+from _common import WORKING_DOC_EXTENSIONS, allow, read_input
 from lib.hook_flags import emit, is_disabled
 
 _HOOK_ID = "block_suppression_markers"
@@ -63,6 +63,9 @@ def main() -> None:
     inp = payload.get("tool_input", {})
     target = inp.get("file_path", "") if isinstance(inp, dict) else ""
     ctx = {"tool": tool, "target": target}
+
+    if isinstance(target, str) and target and target.lower().endswith(WORKING_DOC_EXTENSIONS):
+        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
     additions: list[tuple[str, int, str]] = []
 
