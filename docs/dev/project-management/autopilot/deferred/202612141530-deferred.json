@@ -26,6 +26,15 @@
       "reason": "Out of PRD 00011 scope: the PRD specifies separate-token operand handling only for timeout DURATION and nice -n N. Widening WRAPPERS into a value-flag table is a contract change the PRD does not request. Raised by the task-1 per-task reviewer as LOW, confirmed, deliberately not fixed.",
       "proposed_next_action": "New PRD: give WRAPPERS an optional value-flag table (sudo -u/-g, xargs -n/-I/-P, env -u) alongside OPERAND_WRAPPERS.",
       "prd": "00011-extract-shared-shell-parser-v1.md"
+    },
+    {
+      "type": "deferred-review-finding",
+      "severity": "LOW",
+      "source": "pat per-task review, task 3",
+      "finding": "hooks/prefer_tools.py _peel() duplicates the wrapper-peeling logic of shell_parse.first_binary (three wrapper kinds plus env assignments); the deny decision uses first_binary while the stream-rule operands use _peel index, so the two can drift",
+      "deferred_to": "task 7 (sweep for leftover duplicated parsing)",
+      "suggested_fix": "move the peel into shell_parse as a shared helper returning (index, tokens, wrappers) that both first_binary and _peel call, or add a test asserting both agree on wrapper chains such as nice -n 5 xargs tail and timeout 5 grep",
+      "prd": "00011-extract-shared-shell-parser-v1.md"
     }
   ]
 }

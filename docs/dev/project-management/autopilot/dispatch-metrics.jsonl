@@ -411,3 +411,27 @@
 {"id":"d579a186","kind":"pat","task":"1","queued_at":1797247056,"prompt_bytes":7872}
 {"id":"d579a186","ended_at":1797247078,"elapsed_s":22,"outcome":"ok","detail":"NO FINDINGS"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797247172,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797247196,"phase":"build","prd":"00011-extract-shared-shell-parser-v1.md"}
+{"id":"b3cb2de7","kind":"ivan","task":"2","queued_at":1797247281,"prompt_bytes":13246}
+{"id":"b3cb2de7","ended_at":1797247320,"elapsed_s":39,"outcome":"ok","detail":null}
+{"id":"486d55a8","kind":"ivan","task":"3","queued_at":1797247494,"prompt_bytes":16163}
+{"id":"486d55a8","ended_at":1797247578,"elapsed_s":84,"outcome":"ok","detail":null}
+{"id":"255f4fa3","kind":"pat","task":"3","queued_at":1797247740,"prompt_bytes":16639}
+{"id":"255f4fa3","ended_at":1797247805,"elapsed_s":65,"outcome":"ok","detail":null}
+{"id":"4f2680df","kind":"pat","task":"3","queued_at":1797247872,"prompt_bytes":10363}
+{"id":"4f2680df","ended_at":1797247896,"elapsed_s":24,"outcome":"ok","detail":null}
+{"id":"9348314d","kind":"tess","task":"4","queued_at":1797247972,"prompt_bytes":13933}
+{"id":"9348314d","ended_at":1797248009,"elapsed_s":37,"outcome":"ok","detail":null}
+{"id":"7497e2d0","kind":"devon","task":"4","queued_at":1797248055,"prompt_bytes":4073}
+{"id":"7497e2d0","ended_at":1797248288,"elapsed_s":233,"outcome":"ok","detail":null}
+{"id":"97e10f73","kind":"tess","task":"4","queued_at":1797248315,"prompt_bytes":5165}
+{"id":"97e10f73","ended_at":1797248425,"elapsed_s":110,"outcome":"ok","detail":null}
+{"id":"c988f996","kind":"ivan","task":"4","queued_at":1797248467,"prompt_bytes":17329}
+{"id":"c988f996","ended_at":1797248564,"elapsed_s":97,"outcome":"ok","detail":null}
+{"id":"2181cd9f","kind":"pat","task":"4","queued_at":1797248644,"prompt_bytes":18588}
+{"id":"2181cd9f","ended_at":1797248802,"elapsed_s":158,"outcome":"ok","detail":null}
+{"id":"6b72b72f","kind":"pat","task":"4","queued_at":1797248899,"prompt_bytes":13681}
+{"id":"6b72b72f","ended_at":1797248994,"elapsed_s":95,"outcome":"ok","detail":null}
+{"id":"966545e6","kind":"pat","task":"7","queued_at":1797249687,"prompt_bytes":17775}
+{"id":"966545e6","ended_at":1797249995,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797249995,"phase":"review","prd":"00011-extract-shared-shell-parser-v1.md"}
