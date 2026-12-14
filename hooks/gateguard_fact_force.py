@@ -37,7 +37,7 @@ import time
 from pathlib import Path
 
 from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
-from _common import read_input
+from _common import capture_main, read_input
 from shell_parse import strip_quoted, tokenize
 
 STATE_DIR = Path(os.environ.get("GATEGUARD_STATE_DIR", str(Path.home() / ".claude" / "cache" / "gateguard")))
@@ -813,5 +813,14 @@ def main() -> int:
         return 0
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
