@@ -7,6 +7,9 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "block_poll_loops.py"
+sys.path.insert(0, str(HOOK.parent))
+
+import block_poll_loops
 
 # The observed real-world antipattern: poll a task .output file for byte stability.
 OBSERVED = (
@@ -165,6 +168,79 @@ class TestAllows(unittest.TestCase):
     def test_allows_empty_stdin(self) -> None:
         r = run_hook(None)
         self.assertEqual(r.returncode, 0)
+
+
+def subprocess_result(payload: dict) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+def tool_payload(tool_name: str, cmd: str) -> dict:
+    return {"tool_name": tool_name, "tool_input": {"command": cmd}}
+
+
+ALLOW_COMMANDS = [
+    "while true; do du -sh /var/log; sleep 60; done",
+    "wc -c < some.output",
+]
+BLOCK_COMMANDS = [
+    OBSERVED,
+    'until [ -s f ]; do stat f; sleep 1; done',
+]
+EDGE_PAYLOADS = [
+    {},
+    {"tool_input": {}},
+    {"tool_input": {"command": ""}},
+]
+KINDS = ["Bash", "Monitor"]
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = block_poll_loops.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        payloads = [tool_payload(k, c) for k in KINDS for c in ALLOW_COMMANDS]
+        codes = self.assert_parity(payloads)
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        payloads = [tool_payload(k, c) for k in KINDS for c in BLOCK_COMMANDS]
+        codes = self.assert_parity(payloads)
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_empty_and_missing_command(self) -> None:
+        codes = self.assert_parity(EDGE_PAYLOADS)
+        self.assertEqual(codes, {0})
+
+    def test_run_reports_task_wait_reason_on_stderr(self) -> None:
+        code, out, err = block_poll_loops.run(tool_payload("Bash", OBSERVED))
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("TaskOutput", err)
+
+    def test_monitor_payload_gets_same_triple_as_bash_payload(self) -> None:
+        for cmd in ALLOW_COMMANDS + BLOCK_COMMANDS:
+            with self.subTest(command=cmd):
+                bash = block_poll_loops.run(tool_payload("Bash", cmd))
+                monitor = block_poll_loops.run(tool_payload("Monitor", cmd))
+                self.assertEqual(monitor, bash)
+                self.assertEqual(monitor, subprocess_result(tool_payload("Monitor", cmd)))
 
 
 if __name__ == "__main__":
