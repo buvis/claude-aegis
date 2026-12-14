@@ -195,6 +195,18 @@ class TestSplitSegments(unittest.TestCase):
         self.assertEqual([s for s, _ in pairs], ["", ";"])
         self.assertEqual(pairs[1][1].strip(), "rm -rf /")
 
+    def test_pipe_stderr_operator_is_one_separator_reported_as_a_pipe(self) -> None:
+        # `|&` is bash's pipe-stderr operator. A consumer asking "did a pipe
+        # introduce this segment?" must get the same answer as for a plain `|`,
+        # and the segment must not start with a stray `&` hiding its command.
+        pairs = shell_parse.split_segments("ls |& tail -5")
+        self.assertEqual([s for s, _ in pairs], ["", "|"])
+        self.assertEqual([t.strip() for _, t in pairs], ["ls", "tail -5"])
+
+    def test_pipe_stderr_operator_does_not_hide_the_command_behind_it(self) -> None:
+        pairs = shell_parse.split_segments("ls |& grep x")
+        self.assertEqual(shell_parse.first_binary(pairs[1][1]), "grep")
+
     def test_fd_dup_ampersand_after_a_redirect_does_not_split(self) -> None:
         # `2>&1` is one redirect token, not a background separator: splitting
         # it would hide the operands that follow from every consumer.

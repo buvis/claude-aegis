@@ -599,6 +599,18 @@ class TestA6ParsingGaps(unittest.TestCase):
         r = run_hook("timeout 5 grep pat", env=NO_LOOP_ENV)
         self.assertEqual(r.returncode, 2)
 
+    def test_pipe_stderr_fed_tail_still_reads_the_stream(self) -> None:
+        # `|&` pipes stdout+stderr: the tail behind it reads the stream, not a
+        # file, so the 00006 stream rule must still allow it.
+        r = run_hook("uv sync |& tail -20", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 0)
+
+    def test_pipe_stderr_fed_grep_is_still_blocked(self) -> None:
+        # The stream exception is head/tail only; `grep` behind `|&` must not
+        # slip past the deny.
+        r = run_hook("uv sync |& grep error", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

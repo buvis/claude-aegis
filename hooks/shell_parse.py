@@ -37,7 +37,15 @@ _SEPARATOR_ALT = "|".join(
     re.escape(s) for s in sorted(SEPARATORS, key=len, reverse=True)
 )
 _SUBSHELL_ALT = "|".join(re.escape(s) for s in _SUBSHELL_OPENERS)
-_SEGMENT_RE = re.compile(f"{_SEPARATOR_ALT}|{_SUBSHELL_ALT}")
+# bash's pipe-stderr operator. It is matched FIRST, ahead of the bare `|`, and
+# reported as the plain `|` separator: it is one operator, and a consumer that
+# asks "was this segment introduced by a pipe?" must get the same answer for
+# `a |& b` as for `a | b`. Splitting it into `|` + `&` instead would make the
+# segment start with `&` and hide the real command behind it.
+_PIPE_STDERR = "|&"
+_SEGMENT_RE = re.compile(
+    f"{re.escape(_PIPE_STDERR)}|{_SEPARATOR_ALT}|{_SUBSHELL_ALT}"
+)
 # Walk a command: a quoted span is skipped (consumed, not captured), a
 # separator or subshell opener (group 1) marks a split point.
 _WALK_RE = re.compile(f"{_QUOTED_RE.pattern}|({_SEGMENT_RE.pattern})")
@@ -107,12 +115,14 @@ def split_segments(command: str) -> list[tuple[str, str]]:
         operator = m.group(1)
         if operator is None:
             continue
-        if operator == "&" and command[m.start() - 1 : m.start()] in (">", "<"):
+        if operator == "&" and command[: m.start()].endswith((">", "<")):
             # An `&` directly after a redirect operator is that redirect's
             # fd-duplication (`2>&1`, `>&2`, `<&3`), not a background
             # separator. The reverse order (`&>`) stays a separator by the
             # module's documented choice.
             continue
+        if operator == _PIPE_STDERR:
+            operator = "|"
         if operator == "`":
             if backtick_open:
                 backtick_open = False
