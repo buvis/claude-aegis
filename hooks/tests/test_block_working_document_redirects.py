@@ -8,6 +8,9 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "block_working_document_redirects.py"
+sys.path.insert(0, str(HOOK.parent))
+
+import block_working_document_redirects
 
 
 def run_hook(
@@ -329,6 +332,79 @@ class TestDisabled(unittest.TestCase):
         )
         self.assertEqual(r.returncode, 2)
         self.assertIn("shell redirect", r.stderr)
+
+
+def subprocess_result(payload: dict) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+PARITY_ALLOW = [
+    {"tool_input": {"command": "echo x > /tmp/x.md"}},
+    {"tool_input": {"command": "echo x > docs/README.md"}},
+    {"tool_input": {"command": "echo x > docs/dev/project-management-notes.md"}},
+]
+PARITY_BLOCK = [
+    {"tool_input": {"command": "echo x > docs/dev/tmp/x.md"}},
+    {"tool_input": {"command": "echo x > docs/dev/project-management/x.md"}},
+    {"tool_input": {"command": "echo foo | tee docs/dev/tmp/x.md"}},
+]
+PARITY_EDGE = [
+    {},
+    {"tool_input": {}},
+]
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = block_working_document_redirects.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        codes = self.assert_parity(PARITY_ALLOW)
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        codes = self.assert_parity(PARITY_BLOCK)
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_empty_and_missing_command(self) -> None:
+        codes = self.assert_parity(PARITY_EDGE)
+        self.assertEqual(codes, {0})
+
+    def test_run_reports_shell_redirect_reason_on_stderr(self) -> None:
+        code, out, err = block_working_document_redirects.run(
+            {"tool_input": {"command": "echo x > docs/dev/tmp/x.md"}}
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("shell redirect", err)
+
+    def test_run_allows_same_shape_as_blocked_payload_when_target_is_outside(
+        self,
+    ) -> None:
+        blocked = block_working_document_redirects.run(
+            {"tool_input": {"command": "echo x > docs/dev/tmp/x.md"}}
+        )
+        allowed = block_working_document_redirects.run(
+            {"tool_input": {"command": "echo x > docs/README.md"}}
+        )
+        self.assertEqual(blocked[0], 2)
+        self.assertEqual(allowed, (0, "", ""))
 
 
 if __name__ == "__main__":
