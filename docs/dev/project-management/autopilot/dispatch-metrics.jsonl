@@ -522,3 +522,31 @@
 {"id":"ee98598f","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"9f3e9b6b","ended_at":1797257959,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797257959,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797258161,"phase":"build","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"id":"70a678ba","kind":"tess","task":"9","queued_at":1797258365,"prompt_bytes":18458}
+{"id":"70a678ba","ended_at":1797258442,"elapsed_s":77,"outcome":"ok","detail":null}
+{"id":"2f54f4c7","kind":"ivan","task":"9","queued_at":1797258542,"prompt_bytes":3323}
+{"id":"2f54f4c7","ended_at":1797258574,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"4b1e8c3f","kind":"tess","task":"10","queued_at":1797258749,"prompt_bytes":17224}
+{"id":"4b1e8c3f","ended_at":1797258806,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"e48c9ab4","kind":"ivan","task":"10","queued_at":1797258858,"prompt_bytes":3321}
+{"id":"e48c9ab4","ended_at":1797258876,"elapsed_s":18,"outcome":"ok","detail":null}
+{"id":"9d433ccf","kind":"tess","task":"11","queued_at":1797258927,"prompt_bytes":19270}
+{"id":"9d433ccf","ended_at":1797258983,"elapsed_s":56,"outcome":"ok","detail":null}
+{"id":"af9972c2","kind":"ivan","task":"11","queued_at":1797259023,"prompt_bytes":3263}
+{"id":"af9972c2","ended_at":1797259043,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"5c485775","kind":"tess","task":"12","queued_at":1797259093,"prompt_bytes":19310}
+{"id":"5c485775","ended_at":1797259136,"elapsed_s":43,"outcome":"ok","detail":null}
+{"id":"28089971","kind":"ivan","task":"12","queued_at":1797259178,"prompt_bytes":3457}
+{"id":"28089971","ended_at":1797259198,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"c91267b5","kind":"ivan","task":"13","queued_at":1797259303,"prompt_bytes":9800}
+{"id":"c91267b5","ended_at":1797259356,"elapsed_s":53,"outcome":"ok","detail":null}
+{"id":"e0bae492","kind":"ivan","task":"14","queued_at":1797259478,"prompt_bytes":10735}
+{"id":"c1090a0f","kind":"ivan","task":"14","queued_at":1797259546,"prompt_bytes":7437}
+{"id":"c1090a0f","ended_at":1797259563,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"b08a91bf","kind":"pat","task":"14","queued_at":1797259627,"prompt_bytes":10211}
+{"id":"b08a91bf","ended_at":1797259659,"elapsed_s":32,"outcome":"error","detail":"sonnet-run.sh could not refresh OAuth token in sandbox; rerouted to native Claude reviewer"}
+{"id":"b16a14f4","kind":"ivan","task":"15","queued_at":1797259729,"prompt_bytes":9296}
+{"id":"b16a14f4","ended_at":1797259749,"elapsed_s":20,"outcome":"ok","detail":null}
+{"id":"e0bae492","ended_at":1797259879,"elapsed_s":108,"outcome":"ok","detail":"closed-by: commit 384c2638632fe7ed0759a522a2d331305b28d14a"}
+{"kind":"handoff","site":"build","edge":"leave","at":1797259879,"phase":"review","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}

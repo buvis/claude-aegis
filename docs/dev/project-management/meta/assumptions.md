@@ -455,3 +455,47 @@ parity tests she wrote:
   and non-empty-`additionalContext` checks do.
 - No error-propagation case is pinned for `run()`: `capture_main`'s behavior on
   an exception raised inside `main()` is not in any check's contract.
+
+### 9: run() in gateguard_fact_force
+
+qwen landed the contracted `run()` + `__main__` shape on its first dispatch and
+reported `ASSUMPTIONS: none`. Tess's parity tests needed one correction dispatch
+(fixture order, not assertions), and her assumptions are:
+
+- The Bash allow payload `ls -la` was chosen without reading the hook, under the
+  blind-context rule. Verified afterwards in the main session: `_eval_bash` gates
+  only `_is_destructive` commands, so `ls -la` allows.
+- The deny verdicts for `/proj/mod.py`, `/proj/new_mod.py` and the near-miss path
+  `/srv/docs/dev/project-management.backup/code.py` were taken from the existing
+  expectations in `test_gateguard_fact_force.py`, not from the task text.
+- Parity is asserted from a cleared state directory on each side, because
+  gateguard marks a gated action as seen and would otherwise allow the second
+  caller of the pair.
+- This hook binds `STATE_DIR` at import time, so the in-process module must be
+  imported after `GATEGUARD_STATE_DIR` is set. The first fixture did the reverse
+  and compared a real-cache `run()` against a temp-dir subprocess; the correction
+  reordered `setUp` only.
+
+### 10-12: run() in protect_config, block_suppression_markers, block_invisible_unicode
+
+Each landed on its first qwen dispatch with the contracted `run()` + `__main__`
+shape and nothing else changed; every implementor reported `ASSUMPTIONS: none`.
+Tess's assumptions, and how each was adjudicated in the main session:
+
+- Task 10: whether `hooks/lib/hook_flags.py` binds `BUVIS_*` env at import time,
+  which would have needed task 9's fixture ordering. Checked: it reads
+  `BUVIS_HOOK_DRY_RUN` and `BUVIS_DISABLED_HOOKS` inside the functions, not at
+  import, so no ordering is required. The same holds for tasks 11 and 12, whose
+  modules read no environment at all.
+- Task 11: whether `run()` must accept non-dict input, because the malformed row
+  passes `None`, `""` and `"not json"` straight to `run()` while the contract
+  types it `payload: dict`. Kept as in-contract: `capture_main` json-encodes
+  whatever it is given and `read_input` returns `{}` for any non-object, so both
+  the in-process and the subprocess path reach the same fail-open allow. No
+  non-dict requirement is pinned on `run()` itself.
+- Tasks 10-12 parity payloads are reused from each check's existing test file
+  rather than captured from production, same as tasks 4-6. Payload provenance
+  affects coverage breadth, not the parity claim.
+- Empty and non-JSON raw stdin is not expressible through a `dict`-typed
+  subprocess helper, so tasks 10 and 12 cover malformed shapes only; task 11
+  covers raw junk through its wider helper signature.

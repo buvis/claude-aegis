@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00010 catchup)
+Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00013 catchup)
 
 ## Key Invariants
 
@@ -34,7 +34,7 @@ Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00010 ca
 - [x] 00010-guard-gateguard-transcript-parse-v1 (1 cycle)
 - [x] 00012-exempt-docs-from-suppression-scan-v1 (1 cycle)
 - [ ] 00011-extract-shared-shell-parser-v1 (stalled, cap_regression at rework cap cycle 2; moved to hold/ — minted triage stubs 00016/00017/00018)
-- [ ] 00013-consolidate-pretooluse-dispatcher-v1 (wip, in progress)
+- [ ] 00013-consolidate-pretooluse-dispatcher-v1 (wip, build in progress: 8/15 tasks done at HEAD 94bca89; `hooks/dispatch.py` plus `capture_main` in `_common.py` landed, per-hook `run()` entry points landing one task at a time)
 
 Observations: PRD 00010's line references were stale after the 00004 gateguard merge - `transcript_has_read_of` sits at `hooks/gateguard_fact_force.py:584-626` (PRD said :339-381) and `main()` at :811-817 (PRD said :556-562). 00010 converged in cycle 1 (zero CRITICAL/HIGH); the cycle-1 tail sweep (tasks 5-7) auto-fixed three medium findings: a residual non-dict `message`/`input` crash path in `transcript_has_read_of`, duplicated `TestMainFailOpen` test helpers, and a wholesale overwrite of `assumptions.md` that had dropped PRD 00008's history (restored, PRD 00010 appended under its own heading). One 🟡 deferred: `gateguard_fact_force.py` is now ~824 lines, over the 800-line file limit, split out of scope for this PRD. Carl (Gemini reviewer) was unavailable this cycle (copilot monthly quota exceeded) but not latched (not exit 4). 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. 00012 converged in cycle 1 (zero CRITICAL/HIGH); the cycle-1 tail sweep (tasks 6-7) auto-fixed two medium findings: gateguard's redundant private-alias line (replaced with the contracted aliased import) and another wholesale overwrite of `assumptions.md` (restored and the PRD 00012 section appended). Carl was out on monthly quota again (one-off, not batch-latched); Eve did not run. `hold/` holds 00011 plus triage stubs 00016-00018; 00013 remains in `backlog/`.
 
@@ -64,17 +64,17 @@ Observations: moved the existing recovery-step text to line 1 of the deny messag
 
 ## Related context
 
-Topic queried: "Guard gateguard transcript parsing" (2026-12-14, after `engram index`).
+Topic queried: "Consolidate PreToolUse hooks into a single dispatcher" (2026-12-14, after `engram index`).
 
-Repo scope:
-- `prds/wip/00010-guard-gateguard-transcript-parse-v1.md:1-2` — 0.0328 — the PRD's own title (self-reference).
-- `prds/wip/00010-...:5-8` — 0.0161 — its Problem Statement (self-reference).
-- `hooks/tests/test_gateguard_fact_force.py:311-332` — 0.0159 — `TestPriorReadSkip`, the existing test class the new regression tests belong beside.
-- `hooks/gateguard_fact_force.py:584-626` — 0.0156 — the function under repair; confirms its real location.
+Repo scope (all self-referential — no prior art to reuse):
+- `prds/wip/00013-...:5-15` — 0.0164 — the PRD's own summary.
+- `prds/wip/00013-...:55-64` — 0.0161 — its "Feature: PreToolUse dispatcher" section.
+- `hooks/dispatch.py:1-34` — 0.0159 — the module this PRD itself created (task 1).
+- `hooks/tests/test_dispatch.py:1-34` — 0.0156 — its test file (task 1).
 
-Portfolio scope: same four hits plus `claude-autopilot/.../00307-guard-citations-and-replay-contract-v1-review-2.md:18` (0.0154) — a different "guard" topic, no transfer. No prior-work signal outside this repo.
+Portfolio scope: identical five hits, all inside this repo. No prior-work signal elsewhere in the portfolio for the dispatcher pattern.
 
-Review files harvested this run: 20 upserted; `202612131348-triage.md` still `parse_failed` (missing frontmatter, pre-existing). Portfolio staleness as of 2026-12-14: `engram status --scope portfolio` exits 1 (pre-existing drift — `code stale=232 dead=690`, `prd stale=80 dead=605`, `transcripts dead=26065`).
+Review files harvested this run: 26 upserted; `202612131348-triage.md` still `parse_failed` (missing frontmatter, pre-existing).
 
 ## GitHub State
 
