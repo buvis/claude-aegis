@@ -8,6 +8,7 @@ reports the strictest decision.
 
 import importlib
 import json
+import subprocess
 import sys
 import traceback
 from typing import Any
@@ -41,13 +42,29 @@ def _matcher_for_tool(tool_name: str) -> str | None:
     return None
 
 
+def _run_subprocess_fallback(
+    module: Any, payload: dict[str, Any]
+) -> tuple[int, str, str]:
+    """Run a check module as a script, feeding it the payload on stdin."""
+    proc = subprocess.run(
+        [sys.executable, module.__file__],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+    )
+    return proc.returncode, proc.stdout, proc.stderr
+
+
 def _run_check(name: str, payload: dict[str, Any]) -> tuple[int, str, str]:
     """Run one check, turning any failure of its own into an allow."""
     try:
         module = importlib.import_module(name)
-        run = getattr(module, "run", None)
-        if run is None:
-            raise NotImplementedError(f"{name} defines no run(payload)")
+    except Exception:
+        return 0, "", f"dispatch: {name} failed\n{traceback.format_exc()}"
+    run = getattr(module, "run", None)
+    if run is None:
+        return _run_subprocess_fallback(module, payload)
+    try:
         return run(payload)
     except Exception:
         return 0, "", f"dispatch: {name} failed\n{traceback.format_exc()}"
