@@ -651,12 +651,13 @@ class TestRunParity(GateGuardTestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.module = _load_gateguard_module()
         saved = {k: os.environ.get(k) for k in _RUN_ENV_KEYS}
         for k in _RUN_ENV_KEYS:
             os.environ.pop(k, None)
         os.environ["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         self.addCleanup(self._restore_env, saved)
+        # Load last: the hook binds STATE_DIR at import time.
+        self.module = _load_gateguard_module()
 
     @staticmethod
     def _restore_env(saved):
