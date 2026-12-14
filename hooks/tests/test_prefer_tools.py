@@ -583,5 +583,22 @@ class TestHookDisable(unittest.TestCase):
         )
 
 
+class TestA6ParsingGaps(unittest.TestCase):
+    def test_bare_path_cat_blocked(self) -> None:
+        # Gap: bare absolute path to the binary.
+        r = run_hook("/bin/cat file", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+
+    def test_ampersand_background_blocked(self) -> None:
+        # Gap: `&` background separator.
+        r = run_hook("sleep 1 & cat file", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+
+    def test_timeout_wrapped_blocked(self) -> None:
+        # Gap: `timeout` wrapper.
+        r = run_hook("timeout 5 grep pat", env=NO_LOOP_ENV)
+        self.assertEqual(r.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
