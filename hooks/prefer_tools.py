@@ -30,6 +30,13 @@ from typing import NoReturn
 
 from _common import allow, read_input
 from lib.hook_flags import emit, is_disabled
+from shell_parse import (
+    BARE_POSITIONAL_WRAPPERS,
+    OPERAND_WRAPPERS,
+    WRAPPERS,
+    first_binary,
+    split_segments,
+)
 
 _AUTOPILOT_LOOP_ENV = "_AUTOPILOT_LOOP"
 _HOOK_ID = "prefer_tools"
@@ -62,18 +69,6 @@ DENY_GREP_PIPE = (
     "search a command's output."
 )
 
-# Quoted spans are data, not commands. A separator inside one is never a split
-# point, so a denied word inside a string (`git commit -m 'see a | grep b'`) is
-# never parsed as a real pipeline segment and wrongly blocked. Safe here because
-# the input is a shell command, where quotes are genuine delimiters.
-QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
-
-# Split a command into segments on shell separators: | ; && || and subshell openers $( `
-SEGMENT_RE = re.compile(r"\|\|?|&&|;|\$\(|`")
-
-# Walk a command: a quoted span is skipped, a separator (group 1) splits.
-_WALK_RE = re.compile(f"{QUOTED_RE.pattern}|({SEGMENT_RE.pattern})")
-
 # head/tail flags that never name a file. `-f`/`-F`/`--follow` are absent on
 # purpose: follow mode stays denied even after a pipe.
 _HEAD_TAIL_FLAG_RE = re.compile(
@@ -85,12 +80,6 @@ _SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
 # `+2`): `+N` trims from the start instead of the end, but is still just a count.
 _COUNT_RE = re.compile(r"^(['\"]?)\+?\d+\1$")
 
-# Inside one segment, strip leading subshell openers like $(  or `
-SUBSHELL_OPEN_RE = re.compile(r"^\s*(\$\(|`)\s*")
-
-# Wrappers whose effective command is their next argument
-WRAPPERS = {"xargs", "time", "nice", "sudo", "command", "env"}
-
 # Tokenize on whitespace, but keep a quoted span (which may contain spaces,
 # e.g. `FOO="a b"` or `-u "a b"`) fused into its surrounding token.
 TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
@@ -101,65 +90,45 @@ TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
 _REDIRECT_RE = re.compile(r"^\d*>{1,2}[^<]*$")
 
 
-def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
-    """Split `cmd` into (separator, raw segment) pairs, never inside quotes.
-
-    The first segment has separator None.
-    """
-    segments: list[tuple[str | None, str]] = []
-    separator: str | None = None
-    start = 0
-    for m in _WALK_RE.finditer(cmd):
-        if m.group(1) is None:
-            continue
-        segments.append((separator, cmd[start : m.start()]))
-        separator, start = m.group(1), m.end()
-    segments.append((separator, cmd[start:]))
-    return segments
-
-
 def _peel(segment: str) -> tuple[int, list[str], list[str]]:
     """Tokenize a segment and return (index of the command word, tokens, wrappers).
 
-    Peels subshell openers, env-var assignments, and wrappers. A quoted span
-    (`FOO="a b"`, `-u "a b"`) stays one token, even when it contains spaces.
-    `wrappers` lists the wrapper tokens peeled, in order (e.g. `["sudo",
-    "xargs"]` for `sudo xargs tail -5`).
+    Peels env-var assignments and wrappers (all three shared kinds). A quoted
+    span (`FOO="a b"`, `-u "a b"`) stays one token, even when it contains
+    spaces. `wrappers` lists the plain `WRAPPERS` peeled, in order (e.g.
+    `["sudo", "xargs"]` for `sudo xargs tail -5`).
     """
-    seg = segment.strip()
-    # Peel any number of subshell openers
-    while True:
-        m = SUBSHELL_OPEN_RE.match(seg)
-        if not m:
-            break
-        seg = seg[m.end() :].lstrip()
-    tokens = TOKEN_RE.findall(seg)
-    # Skip env var assignments like `FOO=bar grep ...`
+    tokens = TOKEN_RE.findall(segment.strip())
+    wrappers: list[str] = []
     i = 0
-    while i < len(tokens) and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", tokens[i]):
-        i += 1
-    # Peel wrappers (and their flags, including a flag's own quoted value,
-    # e.g. `sudo -u "a b" cat f`)
-    wrappers = []
-    while i < len(tokens) and tokens[i] in WRAPPERS:
-        wrappers.append(tokens[i])
-        i += 1
-        while i < len(tokens) and tokens[i].startswith("-"):
+    while i < len(tokens):
+        word = tokens[i]
+        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
             i += 1
-            if i < len(tokens) and tokens[i][:1] in ("'", '"'):
+        elif word in WRAPPERS:
+            wrappers.append(word)
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
                 i += 1
+                if i < len(tokens) and tokens[i][:1] in ("'", '"'):
+                    i += 1
+        elif word in OPERAND_WRAPPERS:
+            value_flags = OPERAND_WRAPPERS[word]
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                flag = tokens[i]
+                i += 1
+                if flag in value_flags and i < len(tokens):
+                    i += 1
+        elif word in BARE_POSITIONAL_WRAPPERS:
+            i += 1
+            while i < len(tokens) and tokens[i].startswith("-"):
+                i += 1
+            if i < len(tokens):
+                i += 1
+        else:
+            break
     return i, tokens, wrappers
-
-
-def first_meaningful_token(segment: str) -> str:
-    """Return the first token of a segment, peeling subshell openers and wrappers.
-
-    For `xargs grep foo` returns `grep`. For `$(cat file)` returns `cat`. Leading
-    env-var assignments (`LC_ALL=C grep`) and wrappers (`sudo`, `time`, ...) are
-    peeled so the denied binary behind them is still seen.
-    """
-    i, tokens, _ = _peel(segment)
-    return tokens[i] if i < len(tokens) else ""
 
 
 def _tokens_after_first(segment: str) -> list[str]:
@@ -243,12 +212,12 @@ def main() -> None:
     if not cmd:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     loop_mode = _AUTOPILOT_LOOP_ENV in os.environ
-    segments = _iter_segments(cmd)
+    segments = split_segments(cmd)
     for i, (separator, segment) in enumerate(segments):
-        first = first_meaningful_token(segment)
+        first = first_binary(segment)
         target = DENY.get(first)
         if target:
-            next_sep = segments[i + 1][0] if i + 1 < len(segments) else None
+            next_sep = segments[i + 1][0] if i + 1 < len(segments) else ""
             # A pipe-fed head/tail with no file operand has no tool replacement.
             # A following `$(`/backtick segment may supply an operand: deny.
             if (

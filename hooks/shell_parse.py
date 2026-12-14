@@ -8,6 +8,11 @@ to its neighbours at token level (`a&&b` is one token), so token-level
 finds it. Use the string-level one whenever a missed separator would hide a
 command."""
 
+# Keeps the `X | None` annotations below out of the runtime: the stock macOS
+# `python3` is 3.9, where they raise TypeError at import. The tested floor
+# stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
+from __future__ import annotations
+
 import re
 import shlex
 from os.path import basename
@@ -101,6 +106,12 @@ def split_segments(command: str) -> list[tuple[str, str]]:
     for m in _WALK_RE.finditer(command):
         operator = m.group(1)
         if operator is None:
+            continue
+        if operator == "&" and command[m.start() - 1 : m.start()] in (">", "<"):
+            # An `&` directly after a redirect operator is that redirect's
+            # fd-duplication (`2>&1`, `>&2`, `<&3`), not a background
+            # separator. The reverse order (`&>`) stays a separator by the
+            # module's documented choice.
             continue
         if operator == "`":
             if backtick_open:

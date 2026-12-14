@@ -195,6 +195,13 @@ class TestSplitSegments(unittest.TestCase):
         self.assertEqual([s for s, _ in pairs], ["", ";"])
         self.assertEqual(pairs[1][1].strip(), "rm -rf /")
 
+    def test_fd_dup_ampersand_after_a_redirect_does_not_split(self) -> None:
+        # `2>&1` is one redirect token, not a background separator: splitting
+        # it would hide the operands that follow from every consumer.
+        for command in ("echo hi 2>&1", "echo hi >&2", "sort <&3"):
+            with self.subTest(command=command):
+                self.assertEqual(shell_parse.split_segments(command), [("", command)])
+
     def test_ampersand_redirect_splits_into_an_ampersand_segment(self) -> None:
         # Chosen behavior: "&>" is read as the "&" separator plus "> file".
         pairs = shell_parse.split_segments("cmd &> file")

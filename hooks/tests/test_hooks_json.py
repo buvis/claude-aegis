@@ -6,7 +6,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 HOOKS_JSON = REPO_ROOT / "hooks" / "hooks.json"
 HOOKS_DIR = REPO_ROOT / "hooks"
-EXCLUDED_SCRIPTS = {"_common.py"}  # not a hook; tests/ is excluded by directory, not by name
+# Shared libraries, not hooks: nothing registers them, they are imported.
+# tests/ is excluded by directory, not by name.
+EXCLUDED_SCRIPTS = {"_common.py", "shell_parse.py"}
 
 
 def _load_hooks_json() -> dict:
