@@ -609,6 +609,8 @@ def transcript_has_read_of(transcript_path: str, file_path: str, max_bytes: int 
                     entry = json.loads(raw_line)
                 except json.JSONDecodeError:
                     continue
+                if not isinstance(entry, dict):
+                    continue
                 msg = entry.get("message") or {}
                 content = msg.get("content")
                 if not isinstance(content, list):
