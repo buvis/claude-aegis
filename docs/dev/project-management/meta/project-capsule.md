@@ -30,13 +30,13 @@ Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530 catchup)
 
 ### Batch 202612141530 (current)
 
-- [ ] 00008-block-invisible-unicode-v1 (wip, lane full, design doc reused; previously stalled on `plan_expansion module_drift 3 > 1` — planning must map `README.md`/`CHANGELOG.md` root-level edits to the PRD's Repository Structure tree, which does list both)
+- [x] 00008-block-invisible-unicode-v1 (1 cycle)
 - [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)
 - [ ] 00011-extract-shared-shell-parser-v1 (backlog)
 - [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
 - [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
 
-`hold/` is now empty: the triage stubs 00016-00020 and the 00003/00006 stalls recorded below were cleared out of `hold/` after the 202612131348 triage (commit `ab6b230`); only 00010-00013 remain, in `backlog/`.
+Observations: 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. `hold/` is empty; 00010-00013 remain in `backlog/`.
 
 ### Batch 202612131348 (closed)
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)

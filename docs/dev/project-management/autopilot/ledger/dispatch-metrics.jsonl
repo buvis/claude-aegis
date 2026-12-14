@@ -356,3 +356,5 @@
 {"id":"dc723dd1","kind":"pat","task":"6","queued_at":1797241461,"prompt_bytes":7528}
 {"id":"dc723dd1","ended_at":1797241672,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797241672,"phase":"done","prd":"00008-block-invisible-unicode-v1.md"}
+{"kind":"handoff","site":"done","edge":"resume","at":1797241690,"phase":"done","prd":"00008-block-invisible-unicode-v1.md"}
+{"kind":"handoff","site":"done","edge":"leave","at":1797241798,"phase":"build","prd":"00010-guard-gateguard-transcript-parse-v1.md"}
