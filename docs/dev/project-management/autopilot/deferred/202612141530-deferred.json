@@ -9,6 +9,16 @@
       "resolved": {
         "reason": "assumed-ambiguity record is informational (rendered under Assumptions Made), not a pending decision; the assumption was already acted on and is mirrored in state.autonomous_decisions"
       }
+    },
+    {
+      "type": "deferred_decision",
+      "cycle": 1,
+      "issue": "hooks/gateguard_fact_force.py was already over the 800-line file limit before this diff (about 821 lines). The diff adds 7 more (main() ends at line 824). Splitting it is out of scope for this PRD, so record it as a follow-up.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/gateguard_fact_force.py:824",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "prd": "00010-guard-gateguard-transcript-parse-v1.md"
     }
   ]
 }

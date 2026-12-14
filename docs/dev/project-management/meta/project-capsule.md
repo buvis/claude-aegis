@@ -31,12 +31,12 @@ Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00010 ca
 ### Batch 202612141530 (current)
 
 - [x] 00008-block-invisible-unicode-v1 (1 cycle)
-- [ ] 00010-guard-gateguard-transcript-parse-v1 (wip, design doc reused)
+- [x] 00010-guard-gateguard-transcript-parse-v1 (1 cycle)
 - [ ] 00011-extract-shared-shell-parser-v1 (backlog)
 - [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
 - [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
 
-Observations: PRD 00010's line references are stale after the 00004 gateguard merge - `transcript_has_read_of` now sits at `hooks/gateguard_fact_force.py:584-626` (PRD says :339-381) and `main()` at :811-817 (PRD says :556-562). The code defects it describes are confirmed present: `json.loads` at :609 is followed directly by `entry.get("message")` at :612 with no `isinstance(entry, dict)` guard, and `main()` runs `prune_stale_state_files()`/`read_input()`/`evaluate()` bare. 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. `hold/` is empty; 00010-00013 remain in `backlog/`.
+Observations: PRD 00010's line references were stale after the 00004 gateguard merge - `transcript_has_read_of` sits at `hooks/gateguard_fact_force.py:584-626` (PRD said :339-381) and `main()` at :811-817 (PRD said :556-562). 00010 converged in cycle 1 (zero CRITICAL/HIGH); the cycle-1 tail sweep (tasks 5-7) auto-fixed three medium findings: a residual non-dict `message`/`input` crash path in `transcript_has_read_of`, duplicated `TestMainFailOpen` test helpers, and a wholesale overwrite of `assumptions.md` that had dropped PRD 00008's history (restored, PRD 00010 appended under its own heading). One 🟡 deferred: `gateguard_fact_force.py` is now ~824 lines, over the 800-line file limit, split out of scope for this PRD. Carl (Gemini reviewer) was unavailable this cycle (copilot monthly quota exceeded) but not latched (not exit 4). 00008 converged in 1 cycle (7/7 tasks); rework tasks 6-7 were a tail sweep after cycle-1 review. A pre-existing deferred-JSON `assumed-ambiguity` record for 00008 lacked a `resolved` block, which made `autopilot render report`'s reconciliation guard fail loud (exit 12) even though the assumption was already acted on and mirrored in `state.autonomous_decisions`; fixed by adding a `resolved` reason to that record. `hold/` is empty; 00011-00013 remain in `backlog/`.
 
 ### Batch 202612131348 (closed)
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
