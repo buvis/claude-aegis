@@ -474,5 +474,183 @@ class TestMainOtherTools(unittest.TestCase):
         self.assertEqual(run_hook(payload).returncode, 0)
 
 
+def assert_fails_open(test: unittest.TestCase, payload: dict | str | None) -> None:
+    r = run_hook(payload)
+    test.assertEqual(r.returncode, 0, r.stderr)
+    test.assertNotIn("Traceback (most recent call last)", r.stderr)
+
+
+class TestFailOpenToolInput(unittest.TestCase):
+    def test_string_tool_input_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": "oops"})
+
+    def test_list_tool_input_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": [ZWSP]})
+
+    def test_int_tool_input_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": 7})
+
+    def test_null_tool_input_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": None})
+
+    def test_missing_tool_input_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write"})
+
+    def test_missing_tool_name_allows_even_with_invisible_content(self) -> None:
+        assert_fails_open(self, {"tool_input": {"file_path": "/x", "content": ZWSP}})
+
+    def test_int_tool_name_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": 3, "tool_input": {"content": ZWSP}})
+
+    def test_list_tool_name_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": ["Write"], "tool_input": {"content": ZWSP}})
+
+
+class TestFailOpenMultiEditEdits(unittest.TestCase):
+    def test_edits_dict_allows(self) -> None:
+        payload = {"tool_name": "MultiEdit", "tool_input": {"edits": {"new_string": ZWSP}}}
+        assert_fails_open(self, payload)
+
+    def test_edits_string_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "MultiEdit", "tool_input": {"edits": "oops"}})
+
+    def test_edits_int_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "MultiEdit", "tool_input": {"edits": 4}})
+
+    def test_edits_null_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "MultiEdit", "tool_input": {"edits": None}})
+
+    def test_non_dict_entry_is_skipped_and_dict_entry_still_blocks(self) -> None:
+        edits = ["oops", 7, {"old_string": "a", "new_string": "b" + ZWSP}]
+        payload = {"tool_name": "MultiEdit", "tool_input": {"edits": edits}}
+        r = run_hook(payload)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertNotIn("Traceback (most recent call last)", r.stderr)
+        self.assertIn("U+200B", r.stderr)
+
+    def test_int_new_string_inside_edit_entry_allows(self) -> None:
+        edits = [{"old_string": "a", "new_string": 5}]
+        assert_fails_open(self, {"tool_name": "MultiEdit", "tool_input": {"edits": edits}})
+
+    def test_null_new_string_inside_edit_entry_allows(self) -> None:
+        edits = [{"old_string": "a", "new_string": None}]
+        assert_fails_open(self, {"tool_name": "MultiEdit", "tool_input": {"edits": edits}})
+
+
+class TestFailOpenFieldValues(unittest.TestCase):
+    def test_int_content_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": 5}})
+
+    def test_list_content_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": [ZWSP]}})
+
+    def test_dict_content_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": {"a": ZWSP}}})
+
+    def test_null_content_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": None}})
+
+    def test_int_new_string_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": 5}})
+
+    def test_list_new_string_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": [ZWSP]}})
+
+    def test_dict_new_string_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": {"a": ZWSP}}})
+
+    def test_null_new_string_allows(self) -> None:
+        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": None}})
+
+
+class TestFailOpenEnvelope(unittest.TestCase):
+    def test_empty_stdin_allows_without_traceback(self) -> None:
+        assert_fails_open(self, None)
+
+    def test_invalid_json_allows_without_traceback(self) -> None:
+        assert_fails_open(self, "{not json")
+
+    def test_bare_list_json_allows_without_traceback(self) -> None:
+        assert_fails_open(self, "[1, 2]")
+
+    def test_bare_string_json_allows_without_traceback(self) -> None:
+        assert_fails_open(self, '"Write"')
+
+    def test_bare_number_json_allows_without_traceback(self) -> None:
+        assert_fails_open(self, "42")
+
+
+def tag_text(count: int) -> str:
+    """Return ``count`` distinct blocked code points, one per line."""
+    return "".join(chr(0xE0001 + i) + "\n" for i in range(count))
+
+
+def violation_lines(report: str) -> list[str]:
+    return [line for line in report.split("\n") if line.startswith("  U+")]
+
+
+class TestReportCapFormatter(unittest.TestCase):
+    def test_fifty_violations_show_ten_lines_and_forty_more_tail(self) -> None:
+        text = tag_text(50)
+        report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
+        lines = report.split("\n")
+        self.assertEqual(len(violation_lines(report)), 10)
+        self.assertIn("  ... and 40 more", lines)
+        self.assertEqual(lines.count("  ... and 40 more"), 1)
+
+    def test_capped_report_shows_first_ten_violations_in_order(self) -> None:
+        text = tag_text(50)
+        report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
+        shown = violation_lines(report)
+        for i in range(10):
+            with self.subTest(index=i):
+                self.assertTrue(shown[i].startswith(f"  U+{0xE0001 + i:04X} "))
+                self.assertTrue(shown[i].endswith(f" at line {i + 1}"))
+        self.assertNotIn(f"U+{0xE000B:04X}", report)
+
+    def test_exactly_ten_violations_have_no_tail(self) -> None:
+        text = tag_text(10)
+        report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
+        self.assertEqual(len(violation_lines(report)), 10)
+        self.assertNotIn("... and", report)
+
+    def test_eleven_violations_show_singular_tail_wording_as_one_more(self) -> None:
+        text = tag_text(11)
+        report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
+        self.assertEqual(len(violation_lines(report)), 10)
+        self.assertIn("  ... and 1 more", report.split("\n"))
+
+    def test_capped_report_still_ends_with_footer(self) -> None:
+        text = tag_text(50)
+        report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
+        self.assertEqual(report.split("\n")[-1], FOOTER)
+
+
+class TestReportCapHook(unittest.TestCase):
+    def test_hook_blocks_fifty_violations_with_capped_report(self) -> None:
+        r = run_hook(write(tag_text(50)))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertNotIn("Traceback (most recent call last)", r.stderr)
+        lines = r.stderr.rstrip("\n").split("\n")
+        self.assertEqual(len(violation_lines(r.stderr)), 10)
+        self.assertIn("  ... and 40 more", lines)
+        self.assertEqual(lines[-1], FOOTER)
+
+    def test_hook_shows_first_ten_violations_by_line_number(self) -> None:
+        r = run_hook(write(tag_text(50)))
+        shown = violation_lines(r.stderr)
+        self.assertTrue(shown[0].startswith("  U+E0001 "))
+        self.assertTrue(shown[0].endswith(" at line 1"))
+        self.assertTrue(shown[9].startswith("  U+E000A "))
+        self.assertTrue(shown[9].endswith(" at line 10"))
+        self.assertNotIn(f"U+{0xE000B:04X}", r.stderr)
+
+    def test_hook_exactly_ten_violations_has_no_tail(self) -> None:
+        r = run_hook(write(tag_text(10)))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertEqual(len(violation_lines(r.stderr)), 10)
+        self.assertNotIn("... and", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
