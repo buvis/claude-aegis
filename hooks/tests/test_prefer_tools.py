@@ -125,9 +125,12 @@ class TestBlocks(unittest.TestCase):
 
 class TestAllows(unittest.TestCase):
     def test_allows_rg(self) -> None:
-        # The whole point: rg is the sanctioned alternative.
-        r = run_hook("rg foo")
+        # The whole point: rg is the sanctioned alternative. Run without the
+        # loop variable, so this pins the interactive allow (plain exit 0,
+        # nothing on stdout) even inside an autopilot batch.
+        r = run_hook("rg foo", env=NO_LOOP_ENV)
         self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
 
     def test_allows_jq(self) -> None:
         # The replacement for `cat file | jq` must not itself be blocked.
@@ -279,9 +282,16 @@ class TestLoopExemption(unittest.TestCase):
         r = run_hook("rg foo", env=_env_with_loop("1"))
         self.assertEqual(r.returncode, 0)
 
-    # test_allows_rg (TestAllows) already pins the env-absent, non-denied
-    # case; test_blocks_bare_cat (TestBlocks) already pins the env-absent
-    # deny case for `cat` — neither is repeated here.
+    def test_loop_advisory_names_the_first_denied_binary_only(self) -> None:
+        # One advisory for each command: a later denied segment adds none.
+        r = run_hook("cat a | grep b", env=_env_with_loop("1"))
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(
+            json.loads(r.stdout)["hookSpecificOutput"]["additionalContext"],
+            "Loop mode: allowed bash `cat` (would be blocked interactively). "
+            "Use the Read tool, or pass the filename straight to the next tool "
+            "(e.g. `jq '...' file`).",
+        )
 
     def test_empty_command_allowed_with_loop_env_set(self) -> None:
         # Boundary: the empty-input short circuit must not crash or change
@@ -355,7 +365,16 @@ class TestStreamHeadTailAllows(unittest.TestCase):
 
     def test_allows_plus_offset_count_forms_after_pipe(self) -> None:
         # `+N` trims from the start instead of the end; still just a count.
-        for cmd in ["cmd | tail -n +2", "cmd | tail -c +5", "cmd | tail --lines +2"]:
+        for cmd in [
+            "cmd | tail -n +2",
+            "cmd | tail -c +5",
+            "cmd | tail --lines +2",
+            # The same counts glued to the flag.
+            "cmd | tail -n+2",
+            "cmd | tail -c+5",
+            "cmd | tail --lines=+2",
+            "cmd | tail --bytes=+5",
+        ]:
             with self.subTest(cmd=cmd):
                 self._assert_plain_allow(cmd)
 
@@ -457,6 +476,17 @@ class TestStreamHeadTailDenies(unittest.TestCase):
     def test_denies_input_redirect_operand_after_pipe(self) -> None:
         # `<` makes head/tail read a file, not the pipe.
         for cmd in ["cmd | tail -20 < file.log", "cmd | head <log"]:
+            with self.subTest(cmd=cmd):
+                self._assert_denied(cmd)
+
+    def test_denies_input_redirect_glued_to_an_output_redirect(self) -> None:
+        # An output redirect must not hide the input redirect next to it.
+        for cmd in [
+            "echo hi | tail -5 2>/dev/null<file.log",
+            "echo hi | tail -5 >out<file.log",
+            "echo hi | tail -5 > out<file.log",
+            "echo hi | head -n 3 2>&1<notes",
+        ]:
             with self.subTest(cmd=cmd):
                 self._assert_denied(cmd)
 

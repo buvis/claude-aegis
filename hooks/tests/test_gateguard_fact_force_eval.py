@@ -58,6 +58,50 @@ class TestEvalDestructive(GateGuardTestCase):
         self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
         self.assertDenied(r, contains=["rollback"])
 
+    def _run_timed(self, command, session):
+        return subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=json.dumps(self.bash(command, session=session)),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=self._env(),
+        )
+
+    def test_eval_chain_is_scanned_once_per_word_not_per_path(self):
+        # 24 `eval` words: a scan that re-enters every suffix from every
+        # earlier `eval` takes 2^24 passes and outlives the hook timeout.
+        r = self._run_timed("eval " * 24 + "echo hi", "ev8")
+        self.assertEqual(r.stderr, "")
+        self.assertAllowed(r)
+        # Quoted, so the flat scan of the command text cannot see it: only the
+        # scan of the unpacked payloads can deny this.
+        r = self._run_timed("eval " * 24 + "'rm -rf build'", "ev9")
+        self.assertDenied(r, contains=["rollback"])
+
+    def test_eval_chain_past_the_payload_bound_is_gated(self):
+        # Too deep to analyze: the gate asks for facts, with exit 0 and no
+        # traceback, and does not parse without bound. 65 `eval` words hold
+        # 65 distinct payloads, one more than the bound.
+        for words in (65, 100, 3000):
+            with self.subTest(words=words):
+                r = self._run_timed("eval " * words + "echo hi", f"ev10-{words}")
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stderr, "")
+                self.assertDenied(r, contains=["rollback"])
+
+    def test_payload_bound_counts_distinct_payloads_only(self):
+        # 64 `eval` words hold 64 distinct payloads: at the bound, not past it.
+        self.assertAllowed(self._run_timed("eval " * 64 + "echo hi", "ev11"))
+        # The same payload 80 times is one payload.
+        self.assertAllowed(self._run_timed(" ; ".join(["sh -c 'echo x'"] * 80), "ev12"))
+
+    def test_repeated_payloads_do_not_hide_a_later_destructive_one(self):
+        # 70 copies of a benign payload, then a destructive one, in one body.
+        body = "sh -c A ; " * 70 + "sh -c 'rm -rf /'"
+        r = self._run_timed("sh -c " + json.dumps(body), "ev13")
+        self.assertDenied(r, contains=["rollback"])
+
     def test_eval_multi_arg_search_pattern_denies(self):
         # Real `eval` concatenates its arguments with a plain space and
         # re-parses the result as a brand-new command line - the quoting

@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **aegis**: prefer_tools no longer denies `cmd | head` / `cmd | tail` when trimming a command's stdout (closes GitHub issue #1); a file-reading form (`cmd | tail -n file`) still denies.
-- **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed, a path-qualified git such as `/usr/bin/git checkout -f`, and an individually-quoted operand such as `git checkout "-f"`), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check.
+- **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed, a path-qualified git such as `/usr/bin/git checkout -f`, and an individually-quoted operand such as `git checkout "-f"`), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check. A command that holds more than 64 distinct `eval` or `<shell> -c` payloads is gated without more parsing.
+- **aegis**: gateguard no longer denies `git checkout` with a long option that discards nothing (`--track`, `--no-track`, `--quiet`, `--detach`, `--orphan`, `--guess`, `--no-guess`, `--progress`, `--no-progress`). Every other long option still denies, also after one of these, and so does the `--` separator.
 - **aegis**: gateguard's command tokenizer no longer misses a destructive `git checkout`/`git switch` discard form split across a shell line continuation or hidden behind a quoted operand containing a literal newline.
 
 ## [0.4.1] - 2026-10-11

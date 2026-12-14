@@ -45,8 +45,19 @@ READ_HEARTBEAT_SEC = 60
 MAX_CHECKED_ENTRIES = 500
 MAX_SESSION_KEYS = 50
 
+# `git checkout` long options that discard nothing. Every other long option
+# gates: `--ours`, `--theirs` and `--pathspec-from-file` overwrite files, and
+# git takes `--f` or `--forc` as `--force`.
+_CHECKOUT_SAFE_LONG = frozenset({
+    "--track", "--no-track", "--quiet", "--detach", "--orphan",
+    "--guess", "--no-guess", "--progress", "--no-progress",
+})
+
 DESTRUCTIVE_BASH = re.compile(
-    r"\b(rm\s+-rf|git\s+reset\s+--hard|git\s+checkout\s+--|git\s+clean\s+-f|"
+    r"\b(rm\s+-rf|git\s+reset\s+--hard|git\s+clean\s+-f|"
+    r"git\s+checkout\s+--(?!(?:"
+    + "|".join(sorted(opt[2:] for opt in _CHECKOUT_SAFE_LONG))
+    + r")\b)|"
     r"drop\s+table|delete\s+from|truncate|git\s+push\s+--force|"
     r"find\s[^|;&]*\s-delete)\b"
     r"|dd\s+if=\S",
@@ -62,10 +73,10 @@ def _extra_destructive_pattern() -> re.Pattern[str] | None:
     """Compile GATEGUARD_BASH_EXTRA_DESTRUCTIVE, or None if unset/empty/invalid.
 
     Memoized in `_EXTRA_PATTERN_CACHE`, keyed on the raw env string, for the
-    lifetime of the process. `_is_destructive` recurses once per `<shell>
-    -c` or `eval` payload layer (an 8-layer nested command recurses 8
-    times), and without memoization an invalid regex would print its
-    stderr warning once per recursion level - violating the PRD's "exactly
+    lifetime of the process. `_is_destructive` scans once per `<shell>
+    -c` or `eval` payload (an 8-layer nested command scans 8 payloads),
+    and without memoization an invalid regex would print its
+    stderr warning once per payload - violating the PRD's "exactly
     one stderr warning" requirement. The cache is per-process; the hook
     process itself is one-shot per tool call, so "once per process" and
     "once per hook invocation" coincide here. An invalid regex is caught
@@ -135,18 +146,31 @@ def _find_shell_c_payload(tokens: list[str], start: int) -> str | None:
     return None
 
 
-def _is_destructive(command: str) -> bool:
-    """True if the command, or a `<shell> -c <payload>` body within it, is destructive."""
+# Most distinct `<shell> -c` / `eval` payloads one command may unpack, at all
+# depths together. Each `eval` word of an `eval eval eval ...` chain yields one
+# more payload, so the scan needs a bound: a command past it is gated without
+# more parsing. The command itself and a repeated payload do not count.
+_MAX_NESTED_PAYLOADS = 64
+
+
+def _nested_payloads(command: str) -> list[str] | None:
+    """Return the distinct `<shell> -c <payload>` and `eval <args>` bodies in the command.
+
+    None means that the command holds more than `_MAX_NESTED_PAYLOADS` of them.
+    """
     try:
         tokens = shlex.split(command)
     except ValueError:
-        tokens = []
+        return []
+    payloads: dict[str, None] = {}
     for i, tok in enumerate(tokens):
+        if len(payloads) > _MAX_NESTED_PAYLOADS:
+            return None
         base = os.path.basename(tok)
         if base in _SHELL_C_NAMES:
             payload = _find_shell_c_payload(tokens, i)
-            if payload is not None and _is_destructive(payload):
-                return True
+            if payload is not None:
+                payloads[payload] = None
         if base == "eval":
             eval_args = tokens[i + 1:]
             # A single argument is the whole code string `eval` runs - pass it
@@ -161,8 +185,13 @@ def _is_destructive(command: str) -> bool:
             # `eval` itself never has and hide a destructive payload inside
             # one individually-quoted operand.
             payload = eval_args[0] if len(eval_args) == 1 else " ".join(eval_args)
-            if payload and _is_destructive(payload):
-                return True
+            if payload:
+                payloads[payload] = None
+    return None if len(payloads) > _MAX_NESTED_PAYLOADS else list(payloads)
+
+
+def _is_flat_destructive(command: str) -> bool:
+    """True if the command text itself is destructive (payloads not unpacked)."""
     if _is_git_discard(command):
         return True
     stripped = _strip_quoted(command)
@@ -170,6 +199,32 @@ def _is_destructive(command: str) -> bool:
     if extra is not None and extra.search(stripped):
         return True
     return bool(DESTRUCTIVE_BASH.search(stripped))
+
+
+def _is_destructive(command: str) -> bool:
+    """True if the command, or a `<shell> -c` / `eval` payload within it, is destructive.
+
+    A worklist, not recursion: each distinct payload is scanned once, so a
+    chain of `eval` words costs one scan per word (not one per path through
+    the chain) and no Python stack. A command that holds more than
+    `_MAX_NESTED_PAYLOADS` distinct payloads counts as destructive: the gate
+    asks for facts instead of parsing without bound.
+    """
+    found = {command}  # the command itself and each distinct payload
+    pending = [command]
+    while pending:
+        current = pending.pop()
+        if _is_flat_destructive(current):
+            return True
+        nested = _nested_payloads(current)
+        if nested is None:
+            return True
+        fresh = [p for p in nested if p not in found]
+        found.update(fresh)
+        if len(found) - 1 > _MAX_NESTED_PAYLOADS:
+            return True
+        pending.extend(fresh)
+    return False
 
 
 _DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--discard-changes"}}
@@ -253,6 +308,12 @@ def _has_discard_checkout_or_switch(tokens: list[str]) -> bool:
             if arg in _DISCARD_ARGS[sub]:
                 return True
             if arg.startswith("-") and not arg.startswith("--") and "f" in arg:
+                return True
+            if (
+                sub == "checkout"
+                and arg.startswith("--")
+                and arg.split("=", 1)[0] not in _CHECKOUT_SAFE_LONG
+            ):
                 return True
     return False
 

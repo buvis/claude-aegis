@@ -117,11 +117,19 @@ class TestLoopFixtureVerdicts(unittest.TestCase):
     def _temp_state_dir(self, is_gateguard: bool) -> str | None:
         if not is_gateguard:
             return None
-        d = self.enterContext(tempfile.TemporaryDirectory())
-        return d
+        # Not `enterContext`: it needs Python 3.11, and the floor is 3.10.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return tmp.name
 
     def _assert_loop_present_verdict(
-        self, hook_script: str, tool: str, target: str, i: int, denies_in_loop: bool
+        self,
+        hook_script: str,
+        tool: str,
+        target: str,
+        i: int,
+        denies_in_loop: bool,
+        matched_binary: str | None,
     ) -> None:
         is_gateguard = "gateguard" in hook_script
         r_loop = _run(
@@ -133,9 +141,15 @@ class TestLoopFixtureVerdicts(unittest.TestCase):
         if denies_in_loop:
             self.assertEqual(loop_hso["permissionDecision"], "deny")
         else:
+            assert matched_binary is not None
             self.assertEqual(loop_hso["permissionDecision"], "allow")
-            self.assertIn("additionalContext", loop_hso)
-            self.assertTrue(loop_hso["additionalContext"])
+            # The exact advisory, from the pinned copy: any other wording
+            # (the interactive denial text, for one) fails here.
+            self.assertEqual(
+                loop_hso["additionalContext"],
+                f"Loop mode: allowed bash `{matched_binary}` (would be blocked "
+                f"interactively). {_PREFER_TOOLS_DENY_TARGETS[matched_binary]}",
+            )
 
     def _assert_loop_absent_verdict(
         self,
@@ -174,7 +188,9 @@ class TestLoopFixtureVerdicts(unittest.TestCase):
             LOOP_FIXTURES
         ):
             with self.subTest(row=i, hook=hook_script, target=target):
-                self._assert_loop_present_verdict(hook_script, tool, target, i, denies_in_loop)
+                self._assert_loop_present_verdict(
+                    hook_script, tool, target, i, denies_in_loop, matched_binary
+                )
                 self._assert_loop_absent_verdict(
                     hook_script, tool, target, i, denies_in_loop, matched_binary
                 )

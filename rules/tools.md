@@ -22,6 +22,8 @@ Pipe patterns have first-class replacements:
 
 `rg` for ad-hoc shell recon is allowed (faster than grep, respects `.gitignore`). The native Grep/Glob tools are unregistered in some builds; `rg` works everywhere.
 
+In an autopilot loop session (the variable `_AUTOPILOT_LOOP` is set, even to an empty string), the hook does not block. It allows the command and adds one advisory that names the better tool, so an unattended run does not lose a turn on a style rule.
+
 # Don't Hand-Roll Task-Completion Poll Loops
 
 The `block_poll_loops.py` hook denies `Bash` and `Monitor` commands that poll a background task's output file in a shell loop.

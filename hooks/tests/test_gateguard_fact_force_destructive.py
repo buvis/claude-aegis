@@ -12,7 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_gateguard_fact_force import GateGuardTestCase, HOOK, TestLineOneAndClosingLine
+import test_gateguard_fact_force as base
+from test_gateguard_fact_force import GateGuardTestCase, HOOK
 
 
 class TestDestructiveBash(GateGuardTestCase):
@@ -227,8 +228,10 @@ class TestDestructiveBash(GateGuardTestCase):
                     # Pin the destructive-bash message, not a loose keyword.
                     reason = self.assertDenied(r, contains=["Destructive command detected", "rollback"])
                     lines = reason.splitlines()
-                    self.assertEqual(lines[0], TestLineOneAndClosingLine._LINE1)
-                    self.assertEqual(lines[-1], TestLineOneAndClosingLine._CLOSING)
+                    # Reached through the module: a class imported by name
+                    # is collected again by this module's test discovery.
+                    self.assertEqual(lines[0], base.TestLineOneAndClosingLine._LINE1)
+                    self.assertEqual(lines[-1], base.TestLineOneAndClosingLine._CLOSING)
                 else:
                     self.assertAllowed(r)
 
@@ -255,6 +258,19 @@ class TestDestructiveBash(GateGuardTestCase):
                 # Quoted operands must not disable the check.
                 'git checkout -f "src/x.py"',
                 "git checkout -- 'a b.py'",
+                # Glued to a subshell opener: no `git` token, the regex catches it.
+                "(git checkout --force main)",
+                # git takes an unambiguous prefix of --force.
+                "git checkout --f main",
+                "git checkout --forc main",
+                # Long options that overwrite files in the work tree.
+                "git checkout --theirs package-lock.json",
+                "git checkout --ours file.py",
+                "git checkout --pathspec-from-file=paths.txt",
+                "git checkout --conflict=merge file.py",
+                # A harmless long option first does not clear a later one.
+                "git checkout --quiet --theirs file.py",
+                "(git checkout --theirs file.py)",
             ],
             "cod",
             deny=True,
@@ -324,6 +340,13 @@ class TestDestructiveBash(GateGuardTestCase):
                 # Non-discard flags other than -b must stay allowed.
                 "git checkout -q feature",
                 "git checkout -t origin/x",
+                # Long options that discard nothing.
+                "git checkout --track origin/x",
+                "git checkout --quiet main",
+                "git checkout --detach",
+                "git checkout --no-track -b x origin/x",
+                "git checkout --orphan fresh",
+                "(git checkout --track origin/x)",
             ],
             "coa",
             deny=False,

@@ -17,6 +17,11 @@ flags, e.g. `cmd | tail -20`) reads the pipe, not a file, so it is allowed.
 Policy: see this plugin's rules/tools.md.
 """
 
+# Keeps the `X | None` annotations below out of the runtime: the stock macOS
+# `python3` is 3.9, where they raise TypeError at import. The tested floor
+# stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -72,7 +77,7 @@ _WALK_RE = re.compile(f"{QUOTED_RE.pattern}|({SEGMENT_RE.pattern})")
 # head/tail flags that never name a file. `-f`/`-F`/`--follow` are absent on
 # purpose: follow mode stays denied even after a pipe.
 _HEAD_TAIL_FLAG_RE = re.compile(
-    r"^(-[nc]\d*|--lines(=\d+)?|--bytes(=\d+)?|-\d+|-[qvz]+|--quiet|--silent|--verbose|--zero-terminated)$"
+    r"^(-[nc](\+?\d+)?|--lines(=\+?\d+)?|--bytes(=\+?\d+)?|-\d+|-[qvz]+|--quiet|--silent|--verbose|--zero-terminated)$"
 )
 # Flags whose count may come as the next token (`-n 20`).
 _SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
@@ -91,8 +96,9 @@ WRAPPERS = {"xargs", "time", "nice", "sudo", "command", "env"}
 TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
 
 # An output redirect (`>`, `2>`, `1>&2`, `2>/dev/null`, ...): targets the
-# command's own stdout/stderr, never a file operand it reads.
-_REDIRECT_RE = re.compile(r"^\d*>{1,2}.*$")
+# command's own stdout/stderr, never a file operand it reads. A `<` glued into
+# the token is an input redirect (`2>/dev/null<FILE`), so it does not match.
+_REDIRECT_RE = re.compile(r"^\d*>{1,2}[^<]*$")
 
 
 def _iter_segments(cmd: str) -> list[tuple[str | None, str]]:
@@ -191,6 +197,9 @@ def _is_stream_consumer(rest: list[str]) -> bool:
             # target token after it) and keep scanning what follows.
             i += 1
             if re.match(r"^\d*>{1,2}$", tok) and i < len(rest):
+                if "<" in rest[i]:
+                    # `> out<FILE`: the target carries an input redirect.
+                    return False
                 i += 1
             continue
         if not _HEAD_TAIL_FLAG_RE.match(tok):

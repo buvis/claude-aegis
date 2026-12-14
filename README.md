@@ -11,7 +11,7 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Eight smal
 
 | Hook | Tool matcher | What it blocks |
 |------|--------------|----------------|
-| `prefer_tools.py` | Bash | `grep`, `find`, `cat`, `head`, `tail` — surfaces the Grep/Glob/Read alternative |
+| `prefer_tools.py` | Bash | `grep`, `find`, `cat`, `head`, `tail` — points to `rg`, the Explore agent or the Read tool |
 | `block_working_document_redirects.py` | Bash | shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` — use Write |
 | `block_suppression_markers.py` | Edit, Write, MultiEdit | newly added lint or type-checker suppression comments across 12 languages |
 | `protect_config.py` | Edit, Write, MultiEdit | edits to ~40 well-known linter and formatter config files |
@@ -20,7 +20,11 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Eight smal
 | `block_force_push.py` | Bash | `git push --force` / `-f` / `--force-with-lease` / `+refspec` — force pushes never run automatically |
 | `gateguard_fact_force.py` | Edit, Write, MultiEdit, Bash | first edit/write/destructive-bash per target — returns a fact list to gather before retry |
 
-Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and always exits 0. All eight run as PreToolUse hooks; nothing fires after the fact.
+Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and always exits 0. These eight run as PreToolUse hooks.
+
+A ninth script, `nag_sweep_fix.py`, is the one PostToolUse hook (Bash). It blocks nothing: after a `fix` commit it reminds the agent to look for the same bug pattern elsewhere.
+
+In an autopilot loop session (the variable `_AUTOPILOT_LOOP` is set), `prefer_tools.py` does not block. It allows the command and adds an advisory that names the better tool. The other hooks behave the same in both modes.
 
 `block_force_push.py` does not make force pushing impossible — its block message points at the `!` prefix, which runs a command outside the agent tool layer. The effect is that a force push always takes a deliberate human action and never happens silently.
 

@@ -1,4 +1,6 @@
+import ast
 import json
+import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -21,51 +23,83 @@ def _registered_commands(data: dict) -> list[dict]:
     return commands
 
 
-def test_top_level_hooks_key_present():
-    data = _load_hooks_json()
-    assert "hooks" in data
-    assert "PreToolUse" in data["hooks"]
+def _annotations(tree: ast.AST):
+    """Yield every parameter, return and variable annotation in the tree."""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.arg, ast.AnnAssign)) and node.annotation is not None:
+            yield node.annotation
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
+            yield node.returns
 
 
-def test_every_registered_script_exists():
-    data = _load_hooks_json()
-    for entry in _registered_commands(data):
-        command = entry["command"]
-        assert "${CLAUDE_PLUGIN_ROOT}/" in command, (
-            f"command missing ${{CLAUDE_PLUGIN_ROOT}}/ placeholder: {command!r}"
-        )
-        relative_path = command.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
-        resolved = (REPO_ROOT / relative_path).resolve()
-        assert resolved.is_relative_to(HOOKS_DIR), (
-            f"command script resolves outside hooks/: {command!r}"
-        )
-        assert resolved.is_file(), f"dangling command script: {command!r}"
+# A TestCase, not module-level functions: the release gate runs
+# `unittest discover`, which collects only TestCase methods.
+class TestHooksJson(unittest.TestCase):
+    def test_top_level_hooks_key_present(self):
+        data = _load_hooks_json()
+        assert "hooks" in data
+        assert "PreToolUse" in data["hooks"]
 
+    def test_every_registered_script_exists(self):
+        data = _load_hooks_json()
+        for entry in _registered_commands(data):
+            command = entry["command"]
+            assert "${CLAUDE_PLUGIN_ROOT}/" in command, (
+                f"command missing ${{CLAUDE_PLUGIN_ROOT}}/ placeholder: {command!r}"
+            )
+            relative_path = command.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
+            resolved = (REPO_ROOT / relative_path).resolve()
+            assert resolved.is_relative_to(HOOKS_DIR), (
+                f"command script resolves outside hooks/: {command!r}"
+            )
+            assert resolved.is_file(), f"dangling command script: {command!r}"
 
-def test_every_hook_script_is_registered():
-    data = _load_hooks_json()
-    registered_paths = {
-        entry["command"].partition("${CLAUDE_PLUGIN_ROOT}/")[2]
-        for entry in _registered_commands(data)
-    }
-    scripts = [
-        p.name
-        for p in HOOKS_DIR.glob("*.py")
-        if p.name not in EXCLUDED_SCRIPTS
-    ]
-    for script in scripts:
-        assert any(
-            Path(path).name == script for path in registered_paths
-        ), f"unregistered hook script: {script}"
+    def test_every_hook_script_is_registered(self):
+        data = _load_hooks_json()
+        registered_paths = {
+            entry["command"].partition("${CLAUDE_PLUGIN_ROOT}/")[2]
+            for entry in _registered_commands(data)
+        }
+        scripts = [
+            p.name
+            for p in HOOKS_DIR.glob("*.py")
+            if p.name not in EXCLUDED_SCRIPTS
+        ]
+        for script in scripts:
+            assert any(
+                Path(path).name == script for path in registered_paths
+            ), f"unregistered hook script: {script}"
 
+    def test_every_entry_has_type_and_numeric_timeout(self):
+        data = _load_hooks_json()
+        for entry in _registered_commands(data):
+            assert entry.get("type") == "command", (
+                f"entry missing type=command: {entry}"
+            )
+            timeout = entry.get("timeout")
+            assert isinstance(timeout, int) and not isinstance(timeout, bool), (
+                f"entry missing numeric timeout: {entry}"
+            )
 
-def test_every_entry_has_type_and_numeric_timeout():
-    data = _load_hooks_json()
-    for entry in _registered_commands(data):
-        assert entry.get("type") == "command", (
-            f"entry missing type=command: {entry}"
-        )
-        timeout = entry.get("timeout")
-        assert isinstance(timeout, int) and not isinstance(timeout, bool), (
-            f"entry missing numeric timeout: {entry}"
-        )
+    def test_union_annotations_are_deferred_for_python_39(self):
+        # hooks.json runs a bare `python3`, and the stock macOS one is 3.9.
+        # There an `X | None` annotation raises TypeError when the module
+        # loads, unless `from __future__ import annotations` defers it.
+        for path in sorted([*HOOKS_DIR.glob("*.py"), *(HOOKS_DIR / "lib").glob("*.py")]):
+            tree = ast.parse(path.read_text())
+            deferred = any(
+                isinstance(node, ast.ImportFrom)
+                and node.module == "__future__"
+                and any(alias.name == "annotations" for alias in node.names)
+                for node in tree.body
+            )
+            has_union = any(
+                isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitOr)
+                for annotation in _annotations(tree)
+                for sub in ast.walk(annotation)
+            )
+            with self.subTest(script=path.name):
+                self.assertTrue(
+                    deferred or not has_union,
+                    f"{path.name} has `X | Y` annotations without the __future__ import",
+                )
