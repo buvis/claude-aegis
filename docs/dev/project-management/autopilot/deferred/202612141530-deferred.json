@@ -22,9 +22,9 @@
     },
     {
       "type": "scope-deferred",
-      "finding": "first_binary returns a value-flag operand as the binary for plain wrappers with unquoted separate-token values: sudo -u root rm -> root, xargs -n 1 rm -> 1, env -u X rm -> X (all verified empirically). Fail-open for the deny-table hooks migrating onto this module.",
+      "finding": "first_binary returns a value-flag operand as the binary for plain wrappers with unquoted separate-token values: sudo -u root rm -> root, xargs -n 1 rm -> 1, env -u X rm -> X (all verified empirically). Fail-open for the deny-table hooks migrating onto this module. The same class also affects timeout's own value flags: first_binary(\"timeout -k 5 10 grep pat\") returns \"10\", and \"timeout -s KILL 5 grep\" returns \"5\" (BARE_POSITIONAL_WRAPPERS skips flags without their separate-token values).",
       "reason": "Out of PRD 00011 scope: the PRD specifies separate-token operand handling only for timeout DURATION and nice -n N. Widening WRAPPERS into a value-flag table is a contract change the PRD does not request. Raised by the task-1 per-task reviewer as LOW, confirmed, deliberately not fixed.",
-      "proposed_next_action": "New PRD: give WRAPPERS an optional value-flag table (sudo -u/-g, xargs -n/-I/-P, env -u) alongside OPERAND_WRAPPERS.",
+      "proposed_next_action": "New PRD: give WRAPPERS and BARE_POSITIONAL_WRAPPERS an optional value-flag table (sudo -u/-g, xargs -n/-I/-P, env -u, timeout -k/-s) alongside OPERAND_WRAPPERS.",
       "prd": "00011-extract-shared-shell-parser-v1.md"
     },
     {
