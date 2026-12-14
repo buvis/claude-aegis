@@ -8,6 +8,9 @@ always 0. These tests therefore assert on stdout, never on the exit code, and
 isolate per-session state by pointing GATEGUARD_STATE_DIR at a fresh temp dir.
 """
 
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -379,6 +382,79 @@ class TestMalformedTranscriptLines(GateGuardTestCase):
         r = self.run_hook(self.edit("/x/y.py", session="mt4"), transcript_path=str(tpath))
         self.assertDenied(r)
         self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+
+
+class TestMainFailOpen(GateGuardTestCase):
+    """main() runs in-process: patching evaluate needs the module object."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        sys.path.insert(0, str(HOOK.parent))
+        try:
+            spec = importlib.util.spec_from_file_location("gateguard_fact_force", HOOK)
+            self.module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(self.module)
+        finally:
+            sys.path.remove(str(HOOK.parent))
+        self.module.read_input = lambda: {}
+        old_state = os.environ.get("GATEGUARD_STATE_DIR")
+        os.environ["GATEGUARD_STATE_DIR"] = str(self.state_dir)
+        self.addCleanup(self._restore_state_env, old_state)
+
+    @staticmethod
+    def _restore_state_env(old_state):
+        if old_state is None:
+            os.environ.pop("GATEGUARD_STATE_DIR", None)
+        else:
+            os.environ["GATEGUARD_STATE_DIR"] = old_state
+
+    def _run_main(self, evaluate):
+        self.module.evaluate = evaluate
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.module.main()
+        return code, out.getvalue(), err.getvalue()
+
+    @staticmethod
+    def _raiser(exc):
+        def evaluate(data):
+            raise exc
+
+        return evaluate
+
+    def test_runtime_error_in_evaluate_returns_zero_with_diagnostic(self):
+        code, out, err = self._run_main(self._raiser(RuntimeError("boom")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_diagnostic_names_the_raised_exception_class(self):
+        code, out, err = self._run_main(self._raiser(ValueError("bad")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (ValueError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_system_exit_still_propagates(self):
+        with self.assertRaises(SystemExit):
+            self._run_main(self._raiser(SystemExit(3)))
+
+    def test_keyboard_interrupt_still_propagates(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self._run_main(self._raiser(KeyboardInterrupt()))
+
+    def test_deny_envelope_still_reaches_stdout_and_returns_zero(self):
+        for deny in ('{"decision": "deny-one"}', '{"decision": "deny-two"}'):
+            with self.subTest(deny=deny):
+                code, out, err = self._run_main(lambda data, deny=deny: deny)
+                self.assertEqual(code, 0)
+                self.assertEqual(out.strip(), deny)
+                self.assertEqual(err, "")
+
+    def test_none_from_evaluate_writes_nothing_and_returns_zero(self):
+        code, out, err = self._run_main(lambda data: None)
+        self.assertEqual((code, out, err), (0, "", ""))
 
 
 class TestStatePersistence(GateGuardTestCase):
