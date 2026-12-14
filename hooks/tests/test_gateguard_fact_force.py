@@ -332,6 +332,15 @@ class TestPriorReadSkip(GateGuardTestCase):
         self.assertDenied(r)
 
 
+class TestMalformedTranscriptLines(GateGuardTestCase):
+    def test_non_object_transcript_line_still_denies(self):
+        tpath = self.state_dir / "transcript.jsonl"
+        tpath.write_text('["Read", "/x/y.py"]\n', encoding="utf-8")
+        r = self.run_hook(self.edit("/x/y.py", session="m1"), transcript_path=str(tpath))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertDenied(r)
+
+
 class TestStatePersistence(GateGuardTestCase):
     def _write_state(self, session, checked, last_active):
         sf = self.state_dir / f"state-{session}.json"
