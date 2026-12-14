@@ -468,3 +468,9 @@
 {"id":"caca0797","kind":"ivan","task":"5","queued_at":1797253044,"prompt_bytes":6031}
 {"id":"caca0797","ended_at":1797253082,"elapsed_s":38,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1797253153,"phase":"review","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797253187,"phase":"review","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}
+{"id":"0f405906","kind":"bob","task":"review-202612141300","queued_at":1797253238,"prompt_bytes":13207}
+{"id":"b9e10759","kind":"carl","task":"review-202612141300","queued_at":1797253238,"prompt_bytes":6612}
+{"id":"0f405906","ended_at":1797253912,"elapsed_s":674,"outcome":"ok","detail":null}
+{"id":"b9e10759","ended_at":1797253915,"elapsed_s":677,"outcome":"error","detail":"exit 1"}
+{"kind":"handoff","site":"review","edge":"leave","at":1797254150,"phase":"review","prd":"00012-exempt-docs-from-suppression-scan-v1.md"}

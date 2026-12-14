@@ -1,0 +1,58 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The fail-first replay block lists `test_allows_marker_added_to_markdown_notes` as passing against the pre-change code. That does not match what I measured. I extracted the hook at fdfd7c8 and fed it an Edit payload for `notes.md` with the noqa marker. It exited 2 and printed BLOCKED, so the test (which expects 0) fails at base. The replay flag looks like an overlay or harness artifact, not a tautological test. The other two replay \"passes\" are deliberate characterization tests of unchanged behavior: `test_still_blocks_marker_added_to_python_file` and `test_blocks_write_without_file_path`. They pin the PRD's matrix rows.",
+    "file": "hooks/tests/test_block_suppression_markers.py:198",
+    "reason": "Verified false positive of the replay harness. Alice measured the pre-gate hook directly (extracted at fdfd7c8, fed an Edit payload for notes.md carrying the marker): it exits 2 and prints BLOCKED, so the regression test does fail against the old code. The two other replay rows are deliberate characterization tests of unchanged behavior and pin the PRD's matrix rows, so none of the three is tautological."
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The uppercase TXT test deletes any existing file at a shared temporary path. Use `TemporaryDirectory` and pass a fresh `NOTES.TXT` path inside it.",
+    "file": "hooks/tests/test_block_suppression_markers.py:208",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The hook tests never exercise the `.rst` exemption through a tool payload. Add a marker-bearing `.rst` Edit to the document path cases.",
+    "file": "hooks/tests/test_block_suppression_markers.py:198",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Gateguard exceeds the 800-line limit. The capsule already records the file split as deferred.",
+    "file": "hooks/gateguard_fact_force.py:803",
+    "reason": "single-voice; also pre-existing (the file was already over 800 lines at the review base) and the capsule records the split as deferred"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The gate's `isinstance(target, str)` guard has no test for a non-string `file_path` such as an int or null. The no-`file_path` Write test covers only the empty-string fallthrough. A one-row test would pin the \"non-string falls through to the scan\" contract.",
+    "file": "hooks/tests/test_block_suppression_markers.py:223",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The README says the scan covers code files only, although the hook also scans other nonexempt targets. Describe the four extension exemptions and keep the code-fence note.",
+    "file": "README.md:16",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The capsule says `hold/` is empty and PRDs 00011 through 00013 are in backlog, contradicting the updated batch list. Remove the stale sentence.",
+    "file": "docs/dev/project-management/meta/project-capsule.md:39",
+    "reason": "single-voice"
+  }
+]
