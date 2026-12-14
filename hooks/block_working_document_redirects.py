@@ -9,7 +9,7 @@ from os.path import basename
 
 from _common import allow, read_input
 from lib.hook_flags import emit, is_disabled
-from shell_parse import quoted_spans, tokenize
+from shell_parse import quoted_spans, split_segments, tokenize
 
 _HOOK_ID = "block_working_document_redirects"
 
@@ -46,11 +46,25 @@ def _is_nested_shell_payload(cmd: str) -> bool:
     command, while a false False reopens the hole this guard exists to close.
     A non-shell interpreter payload (`python3 -c "...os.system(...)..."`) stays
     carved out by design; that is the gateguard hook's territory, not this one's.
+
+    A quoted span holding `$(` or a backtick is itself a nested payload (the
+    quotes are shell argument delimiters either way), so it forces strict mode
+    even when no shell/eval token appears. Segments are checked at the
+    operator boundary (`split_segments`), not the whole command, because
+    `shlex.split` leaves an unspaced separator glued to its neighbour token
+    (`echo x|bash` -> one token `x|bash`), hiding a shell name adjacent to a
+    pipe from a whole-command tokenize.
     """
-    tokens = tokenize(cmd)
-    if tokens is None:
-        return True  # unparseable quoting: keep the stricter pre-migration view
-    return any(token == "eval" or basename(token) in _SHELLS for token in tokens)
+    for start, end in quoted_spans(cmd):
+        if "$(" in cmd[start:end] or "`" in cmd[start:end]:
+            return True
+    for _, segment in split_segments(cmd):
+        tokens = tokenize(segment)
+        if tokens is None:
+            return True  # unparseable quoting: keep the stricter pre-migration view
+        if any(token == "eval" or basename(token) in _SHELLS for token in tokens):
+            return True
+    return False
 
 
 def main() -> None:

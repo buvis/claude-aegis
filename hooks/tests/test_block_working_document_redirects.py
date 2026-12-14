@@ -112,6 +112,34 @@ class TestBlocks(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("shell redirect", r.stderr)
 
+    def test_redirect_inside_command_substitution_in_quotes_still_blocked(
+        self,
+    ) -> None:
+        # Command substitution inside a double-quoted span is a real nested
+        # command, so the quoted-span carve-out must not apply even with no
+        # shell/eval token present.
+        for cmd in (
+            'echo "$(echo x > docs/dev/tmp/y)"',
+            'echo "`echo x > docs/dev/tmp/y`"',
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+
+    def test_redirect_reaching_shell_glued_to_pipe_still_blocked(self) -> None:
+        # shlex leaves an unspaced pipe glued to the shell name
+        # (`"echo x > ..." |bash` tokenizes the segment as `|bash`, not
+        # `bash`), so whole-command tokenizing misses it; per-segment
+        # tokenizing must not.
+        for cmd in (
+            'echo "echo x > docs/dev/tmp/y"|bash',
+            'echo "echo x > docs/dev/tmp/y" |bash',
+            'echo "echo x > docs/dev/tmp/y"| bash',
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+
     def test_unparseable_quoting_fails_closed_and_blocks(self) -> None:
         # An unterminated quote makes the token scan unreliable, so the hook
         # must keep the stricter pre-carve-out view rather than fail open.
