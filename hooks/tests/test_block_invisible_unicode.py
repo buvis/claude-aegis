@@ -652,5 +652,77 @@ class TestReportCapHook(unittest.TestCase):
         self.assertNotIn("... and", r.stderr)
 
 
+def subprocess_result(payload: dict) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+ALLOW_PAYLOADS = [
+    write("def f():\n    return 1\n"),
+    edit("x = 2"),
+    write("joined" + chr(0x200D) + "emoji\n"),
+]
+BLOCK_PAYLOADS = [
+    write("a\nb" + ZWSP),
+    edit("x" + TAG_A),
+    multi_edit("clean", "bad" + TAG_A),
+]
+EDGE_PAYLOADS = [
+    {},
+    {"tool_name": "Write"},
+    {"tool_name": "Write", "tool_input": "oops"},
+    {"tool_name": "MultiEdit", "tool_input": {"edits": "oops"}},
+]
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = biu.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        codes = self.assert_parity(ALLOW_PAYLOADS)
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        codes = self.assert_parity(BLOCK_PAYLOADS)
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_malformed_and_empty_payloads(self) -> None:
+        codes = self.assert_parity(EDGE_PAYLOADS)
+        self.assertEqual(codes, {0})
+
+    def test_run_denies_zero_width_space_with_report_on_stderr(self) -> None:
+        code, out, err = biu.run(write("a\nb" + ZWSP))
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("  U+200B ZERO WIDTH SPACE at line 2", err)
+
+    def test_run_allows_zwj_joiner_with_empty_stdout_and_stderr(self) -> None:
+        code, out, err = biu.run(write("joined" + chr(0x200D) + "emoji\n"))
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+
+    def test_run_allows_missing_tool_input_without_traceback(self) -> None:
+        code, _out, err = biu.run({"tool_name": "Write"})
+        self.assertEqual(code, 0)
+        self.assertNotIn("Traceback (most recent call last)", err)
+
+
 if __name__ == "__main__":
     unittest.main()
