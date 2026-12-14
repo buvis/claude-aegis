@@ -340,6 +340,46 @@ class TestMalformedTranscriptLines(GateGuardTestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertDenied(r)
 
+    def test_genuine_read_after_malformed_line_still_allows(self):
+        tpath = self.state_dir / "transcript.jsonl"
+        real = {
+            "message": {
+                "content": [
+                    {"type": "tool_use", "name": "Read", "input": {"file_path": "/x/y.py"}}
+                ]
+            }
+        }
+        tpath.write_text('["Read", "/x/y.py"]\n' + json.dumps(real) + "\n", encoding="utf-8")
+        r = self.run_hook(self.edit("/x/y.py", session="mt2"), transcript_path=str(tpath))
+        self.assertAllowed(r)
+        self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+
+    def test_read_of_other_file_after_malformed_line_still_denies(self):
+        tpath = self.state_dir / "transcript.jsonl"
+        other = {
+            "message": {
+                "content": [
+                    {"type": "tool_use", "name": "Read", "input": {"file_path": "/x/other.py"}}
+                ]
+            }
+        }
+        tpath.write_text('["Read", "/x/y.py"]\n' + json.dumps(other) + "\n", encoding="utf-8")
+        r = self.run_hook(self.edit("/x/y.py", session="mt3"), transcript_path=str(tpath))
+        self.assertDenied(r)
+        self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+
+    def test_non_object_json_string_line_still_denies(self):
+        # json.dumps escapes inner quotes, so '"Read"' only survives in the raw
+        # bytes when the closing quote of the string follows the word. Then the
+        # line passes the byte pre-filter and reaches the JSON parse.
+        line = json.dumps('/x/y.py "Read')
+        self.assertIn('"Read"', line)
+        tpath = self.state_dir / "transcript.jsonl"
+        tpath.write_text(line + "\n", encoding="utf-8")
+        r = self.run_hook(self.edit("/x/y.py", session="mt4"), transcript_path=str(tpath))
+        self.assertDenied(r)
+        self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+
 
 class TestStatePersistence(GateGuardTestCase):
     def _write_state(self, session, checked, last_active):
