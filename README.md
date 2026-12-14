@@ -5,7 +5,7 @@
 
 > "What [Athena] holds is the aegis, terror of mortal men." — *Iliad*, V.738
 
-Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Eight small Python scripts that catch the most common ways an agent quietly degrades a codebase: reaching for bash text utilities instead of dedicated tools, writing into `docs/dev/project-management/` with shell redirects, slipping in a lint-suppression comment to make a warning vanish, editing the linter config to weaken a rule, attaching generated-by boilerplate to a commit, hand-rolling a poll loop to wait for a background task, force-pushing over remote history without a second look, or charging into the first edit of a file or a destructive command without investigating what it touches.
+Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Nine small Python scripts that catch the most common ways an agent quietly degrades a codebase: reaching for bash text utilities instead of dedicated tools, writing into `docs/dev/project-management/` with shell redirects, slipping in a lint-suppression comment to make a warning vanish, smuggling invisible Unicode into a file where no reviewer can see it, editing the linter config to weaken a rule, attaching generated-by boilerplate to a commit, hand-rolling a poll loop to wait for a background task, force-pushing over remote history without a second look, or charging into the first edit of a file or a destructive command without investigating what it touches.
 
 ## What's inside
 
@@ -15,14 +15,17 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Eight smal
 | `block_working_document_redirects.py` | Bash | shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` — use Write |
 | `block_suppression_markers.py` | Edit, Write, MultiEdit | newly added lint or type-checker suppression comments across 12 languages |
 | `protect_config.py` | Edit, Write, MultiEdit | edits to ~40 well-known linter and formatter config files |
+| `block_invisible_unicode.py` | Edit, Write, MultiEdit | invisible and format Unicode in written content - Tag block, bidi controls, zero-width and filler code points |
 | `validate_commit_msg.py` | Bash | non-conventional commit messages, trailing periods, generated-by trailers |
 | `block_poll_loops.py` | Bash, Monitor | hand-rolled task-completion poll loops — points to the `TaskOutput` tool |
 | `block_force_push.py` | Bash | `git push --force` / `-f` / `--force-with-lease` / `+refspec` — force pushes never run automatically |
 | `gateguard_fact_force.py` | Edit, Write, MultiEdit, Bash | first edit/write/destructive-bash per target — returns a fact list to gather before retry |
 
-Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and always exits 0. These eight run as PreToolUse hooks.
+Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and always exits 0. These nine run as PreToolUse hooks.
 
-A ninth script, `nag_sweep_fix.py`, is the one PostToolUse hook (Bash). It blocks nothing: after a `fix` commit it reminds the agent to look for the same bug pattern elsewhere.
+`block_invisible_unicode.py` denies content that carries invisible or format Unicode: the Tag block (U+E0000-U+E007F), the bidi embedding, override and isolate controls (U+202A-U+202E, U+2066-U+2069), zero-width space, zero-width non-joiner and word joiner (U+200B, U+200C, U+2060), U+FEFF, the Mongolian vowel separator (U+180E), the Hangul fillers (U+115F, U+1160, U+3164) and the invisible math operators (U+2061-U+2064). It deliberately does NOT block U+200D (zero width joiner) or the variation selectors U+FE00-U+FE0F and U+E0100-U+E01EF, because both are legitimate inside emoji sequences and blocking them would false-positive on ordinary documents. One exemption: a U+FEFF as the very first character of a `Write`'s content is allowed, as a legitimate UTF-8 byte-order mark. The same code point anywhere else, and in any `Edit` or `MultiEdit` `new_string` regardless of position, is blocked. Accepted v1 false positive: U+200C is meaningful in Persian and Arabic typography and is blocked anyway; `BLOCKED_RANGES` is the single constant to narrow if that bites. This hook does not honor the debug flags below.
+
+A tenth script, `nag_sweep_fix.py`, is the one PostToolUse hook (Bash). It blocks nothing: after a `fix` commit it reminds the agent to look for the same bug pattern elsewhere.
 
 In an autopilot loop session (the variable `_AUTOPILOT_LOOP` is set), `prefer_tools.py` does not block. It allows the command and adds an advisory that names the better tool. The other hooks behave the same in both modes.
 
@@ -37,7 +40,7 @@ Two environment variables help you experiment with the hooks safely:
 - **`BUVIS_HOOK_DRY_RUN`** — **any non-empty value** (including `"0"` and `"false"`, not just `"1"`) makes an adopting hook print a `[DryRun] <hook_id> would <decision>: <reason> (tool=..., target=...)` preview to stderr and exit 0 instead of applying its real effect. This is not a shell boolean: `BUVIS_HOOK_DRY_RUN=0` still turns dry-run mode on. Unset the variable, or set it to the empty string, to turn it off.
 - **`BUVIS_DISABLED_HOOKS`** — a comma-separated list of hook ids (script stems, e.g. `protect_config,prefer_tools`) that pass through (exit 0) without running their logic. A disabled hook warns on stderr every time it fires, so you can see what it would have done.
 
-Five hooks honor these flags: `block_suppression_markers`, `protect_config`, `prefer_tools`, `block_working_document_redirects`, and `validate_commit_msg`. Coverage is partial: `gateguard_fact_force.py`, `block_force_push.py`, and `block_poll_loops.py` do NOT honor them. These are not global dry-run or disable switches.
+Five hooks honor these flags: `block_suppression_markers`, `protect_config`, `prefer_tools`, `block_working_document_redirects`, and `validate_commit_msg`. Coverage is partial: `gateguard_fact_force.py`, `block_force_push.py`, `block_poll_loops.py`, and `block_invisible_unicode.py` do NOT honor them. These are not global dry-run or disable switches.
 
 Both are debug-only, per-invocation flags. Do not export them in your shell profile — a lingering `BUVIS_HOOK_DRY_RUN` disables blocking everywhere for every adopting hook.
 
