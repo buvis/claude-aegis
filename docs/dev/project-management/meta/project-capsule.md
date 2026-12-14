@@ -1,6 +1,6 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00008 autopilot catchup)
+Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530 catchup)
 
 ## Key Invariants
 
@@ -28,7 +28,17 @@ Generated: 2026-06-09 (refreshed 2026-12-13 for PRD 00008 autopilot catchup)
 
 ## Active Work
 
-### Batch 202612131348
+### Batch 202612141530 (current)
+
+- [ ] 00008-block-invisible-unicode-v1 (wip, lane full, design doc reused; previously stalled on `plan_expansion module_drift 3 > 1` — planning must map `README.md`/`CHANGELOG.md` root-level edits to the PRD's Repository Structure tree, which does list both)
+- [ ] 00010-guard-gateguard-transcript-parse-v1 (backlog)
+- [ ] 00011-extract-shared-shell-parser-v1 (backlog)
+- [ ] 00012-exempt-docs-from-suppression-scan-v1 (backlog)
+- [ ] 00013-consolidate-pretooluse-dispatcher-v1 (backlog)
+
+`hold/` is now empty: the triage stubs 00016-00020 and the 00003/00006 stalls recorded below were cleared out of `hold/` after the 202612131348 triage (commit `ab6b230`); only 00010-00013 remain, in `backlog/`.
+
+### Batch 202612131348 (closed)
 - [x] 00001-lead-deny-messages-with-recovery-v1 (1 cycle)
 - [x] 00004-close-gateguard-bash-bypasses-v1 (4 cycles)
 - [x] 00005-add-ci-test-workflow-v1 (1 cycle)
@@ -54,7 +64,7 @@ Observations: moved the existing recovery-step text to line 1 of the deny messag
 
 ## Related context
 
-engram hits for topic "block invisible unicode" (repo and portfolio scopes, same 5 results) are all self-references to PRD 00008's own text — no prior-work signal elsewhere in the portfolio. Portfolio scope staleness: `engram status --scope portfolio` exited 1 (stale/dead rows present across several scopes — memory stale=22/dead=1, transcripts stale=8/dead=25110 — pre-existing index drift, not from this session).
+engram hits for topic "Block invisible Unicode in written content" (repo scope, 2026-12-14) are still all self-references to PRD 00008's own text — no prior-work signal elsewhere. The index still points at the PRD's old `prds/hold/` path, so the repo scope is one move behind. Review files were harvested this run (18 upserted; `202612131348-triage.md` failed on missing frontmatter). Portfolio staleness as of 2026-12-13: `engram status --scope portfolio` exited 1 (pre-existing index drift).
 
 ## GitHub State
 

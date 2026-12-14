@@ -24,5 +24,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    The second batch adds a second QA report. Walk the two reports together.
 >>> 5. Run the second batch: PRDs 00008, 00010, 00011, 00012 and 00013
    00013 depends on 00011 and runs last. Do not commit in this checkout while the loop runs.
+   In work since 2026-12-14 09:57: herdr space `claude-aegis`, tab `aegis-batch-2`, terminal `t22z`. Loop registry: `~/.claude/autopilot-loops/56799.json`.
+   After it ends: read the batch report in `autopilot/reports/` and the stubs in `prds/hold/`, then do step 6.
 6. Triage the deferred findings of the second batch
 7. Make a PRD from intake 00021 (flag forms that gateguard does not gate, for example git clean -fd) after PRD 00011 is done

@@ -322,3 +322,26 @@
 {"id":"5a2e5211","ended_at":1797202450,"elapsed_s":null,"outcome":"ok","detail":"closed-by: artifact"}
 {"kind":"handoff","site":"review","edge":"leave","at":1797202450,"phase":"done","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1797202545,"phase":"done","prd":"00015-nag-sweep-fix-after-fix-commits-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797238665,"phase":"build","prd":"00008-block-invisible-unicode-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1797238671,"phase":"build","prd":"00008-block-invisible-unicode-v1.md"}
+{"id":"22180455","kind":"tess","task":"1","queued_at":1797239151,"prompt_bytes":16873}
+{"id":"22180455","ended_at":1797239232,"elapsed_s":81,"outcome":"ok","detail":null}
+{"id":"aeefed75","kind":"ivan","task":"1","queued_at":1797239298,"prompt_bytes":16826}
+{"id":"aeefed75","ended_at":1797239352,"elapsed_s":54,"outcome":"ok","detail":null}
+{"id":"4c118f0c","kind":"pat","task":"1","queued_at":1797239433,"prompt_bytes":22554}
+{"id":"4c118f0c","ended_at":1797239455,"elapsed_s":22,"outcome":"error","detail":"sonnet-run.sh exit 1: Failed to refresh OAuth token (Keychain unavailable in sandbox)"}
+{"id":"89988dd8","kind":"pat","task":"1","queued_at":1797239465,"prompt_bytes":22554}
+{"id":"89988dd8","ended_at":1797239493,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"d33beee9","kind":"tess","task":"2","queued_at":1797239614,"prompt_bytes":17234}
+{"id":"d33beee9","ended_at":1797239678,"elapsed_s":64,"outcome":"ok","detail":null}
+{"id":"611eba75","kind":"ivan","task":"2","queued_at":1797239753,"prompt_bytes":28791}
+{"id":"611eba75","ended_at":1797239798,"elapsed_s":45,"outcome":"ok","detail":null}
+{"id":"b1bf1258","kind":"pat","task":"2","queued_at":1797239849,"prompt_bytes":25329}
+{"id":"b1bf1258","ended_at":1797239871,"elapsed_s":22,"outcome":"ok","detail":null}
+{"id":"e2b558ed","kind":"tess","task":"3","queued_at":1797239950,"prompt_bytes":16805}
+{"id":"e2b558ed","ended_at":1797240008,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"820d77ff","kind":"ivan","task":"4","queued_at":1797240140,"prompt_bytes":8676}
+{"id":"820d77ff","ended_at":1797240187,"elapsed_s":47,"outcome":"ok","detail":null}
+{"id":"2826f649","kind":"ivan","task":"5","queued_at":1797240301,"prompt_bytes":15302}
+{"id":"2826f649","ended_at":1797240340,"elapsed_s":39,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1797240630,"phase":"review","prd":"00008-block-invisible-unicode-v1.md"}

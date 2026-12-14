@@ -1,0 +1,11 @@
+{
+  "batch_id": "202612141530",
+  "items": [
+    {
+      "type": "assumed-ambiguity",
+      "question": "The PRD sequences the CHANGELOG entry as its own Phase 2 task, so the feature commits (tasks 1-4) land before any changelog line, against the standing same-commit changelog rule.",
+      "assumption": "Follow the PRD sequence; the changelog lands in task 5 with the README.",
+      "prd": "00008-block-invisible-unicode-v1.md"
+    }
+  ]
+}
