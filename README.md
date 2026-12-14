@@ -13,7 +13,7 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Nine small
 |------|--------------|----------------|
 | `prefer_tools.py` | Bash | `grep`, `find`, `cat`, `head`, `tail` — points to `rg`, the Explore agent or the Read tool |
 | `block_working_document_redirects.py` | Bash | shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` — use Write |
-| `block_suppression_markers.py` | Edit, Write, MultiEdit | newly added lint or type-checker suppression comments across 12 languages |
+| `block_suppression_markers.py` | Edit, Write, MultiEdit | newly added lint or type-checker suppression comments across 12 languages, in code files only (working documents `.md`, `.markdown`, `.txt`, `.rst` are exempt, so markers inside doc code fences are never flagged) |
 | `protect_config.py` | Edit, Write, MultiEdit | edits to ~40 well-known linter and formatter config files |
 | `block_invisible_unicode.py` | Edit, Write, MultiEdit | invisible and format Unicode in written content - Tag block, bidi controls, zero-width and filler code points |
 | `validate_commit_msg.py` | Bash | non-conventional commit messages, trailing periods, generated-by trailers |
