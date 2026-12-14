@@ -189,5 +189,42 @@ class TestAllows(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
 
 
+class TestWorkingDocExemption(unittest.TestCase):
+    def _edit_to(self, path: str) -> subprocess.CompletedProcess[str]:
+        payload = edit("x = 1", "x = 1  " + marker(" noqa"))
+        payload["tool_input"]["file_path"] = path
+        return run_hook(payload)
+
+    def test_allows_marker_added_to_markdown_notes(self) -> None:
+        for path in ("notes.md", "docs/notes.md"):
+            with self.subTest(path=path):
+                self.assertEqual(self._edit_to(path).returncode, 0)
+
+    def test_still_blocks_marker_added_to_python_file(self) -> None:
+        r = self._edit_to("app.py")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("noqa", r.stderr)
+
+    def test_allows_marker_written_to_uppercase_txt_extension(self) -> None:
+        path = os.path.join(tempfile.gettempdir(), "aegis_nonexistent_NOTES.TXT")
+        if os.path.exists(path):
+            os.remove(path)
+        content = "x  " + marker(" noqa")
+        r = run_hook({"tool_name": "Write", "tool_input": {"file_path": path, "content": content}})
+        self.assertEqual(r.returncode, 0)
+
+    def test_allows_marker_multiedit_on_markdown_extension(self) -> None:
+        edits = [{"old_string": "x = 1", "new_string": "x = 1  " + marker(" noqa")}]
+        r = run_hook(
+            {"tool_name": "MultiEdit", "tool_input": {"file_path": "README.markdown", "edits": edits}}
+        )
+        self.assertEqual(r.returncode, 0)
+
+    def test_blocks_write_without_file_path(self) -> None:
+        content = "x  " + marker(" noqa")
+        r = run_hook({"tool_name": "Write", "tool_input": {"content": content}})
+        self.assertEqual(r.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
