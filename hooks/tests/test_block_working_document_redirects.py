@@ -84,6 +84,13 @@ class TestBlocks(unittest.TestCase):
         r = run_hook("echo foo | tee docs/dev/tmp/x.md")
         self.assertEqual(r.returncode, 2)
 
+    def test_redirect_inside_shell_c_payload_still_blocked(self) -> None:
+        # The quotes delimit a `-c` payload the nested shell runs, so the
+        # redirect inside them is real.
+        r = run_hook('bash -c "echo x > docs/dev/tmp/y"')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
     def test_dry_run_previews_block_without_blocking(self) -> None:
         r = run_hook(
             "echo foo | tee docs/dev/project-management/x.md",
@@ -115,6 +122,11 @@ class TestAllows(unittest.TestCase):
     def test_allows_tee_reading_from_project_management(self) -> None:
         # Reads FROM docs/dev/project-management and writes elsewhere; no write into docs/dev/project-management.
         r = run_hook("tee /tmp/a < docs/dev/project-management/x.md")
+        self.assertEqual(r.returncode, 0)
+
+    def test_redirect_operator_inside_quoted_message_allowed(self) -> None:
+        # The `>` sits inside the quoted commit message, so it is plain text.
+        r = run_hook('git commit -m "block > docs/dev/tmp/"')
         self.assertEqual(r.returncode, 0)
 
     def test_allows_empty_command(self) -> None:
