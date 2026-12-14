@@ -91,6 +91,34 @@ class TestBlocks(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("shell redirect", r.stderr)
 
+    def test_redirect_reaching_a_shell_without_dash_c_still_blocked(self) -> None:
+        # A payload reaches a nested shell by here-string, by pipe and by
+        # `sh -s` too, not only through `-c`. The quoted-span carve-out must
+        # not apply to any of them.
+        for cmd in (
+            'echo "echo x > docs/dev/tmp/y" | bash',
+            'bash <<< "echo x > docs/dev/tmp/y"',
+            'sh -s <<< "echo x > docs/dev/tmp/y"',
+            'bash -xc "echo x > docs/dev/tmp/y"',
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("shell redirect", r.stderr)
+
+    def test_redirect_inside_eval_payload_still_blocked(self) -> None:
+        # `eval` runs its quoted argument, so the redirect inside it is real.
+        r = run_hook("eval 'echo x > docs/dev/tmp/y'")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
+    def test_unparseable_quoting_fails_closed_and_blocks(self) -> None:
+        # An unterminated quote makes the token scan unreliable, so the hook
+        # must keep the stricter pre-carve-out view rather than fail open.
+        r = run_hook('echo "x > docs/dev/tmp/y')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
     def test_dry_run_previews_block_without_blocking(self) -> None:
         r = run_hook(
             "echo foo | tee docs/dev/project-management/x.md",
@@ -145,7 +173,7 @@ class TestBlocks(unittest.TestCase):
         # same command: here `tee` writes into docs/dev/tmp.
         r = run_hook("tee docs/dev/tmp/x.md < /etc/hosts")
         self.assertEqual(r.returncode, 2)
-        self.assertIn("tee", r.stderr)
+        self.assertIn("`tee` writes", r.stderr)
 
     def test_blocks_redirect_without_space_after_operator(self) -> None:
         # Whitespace around the operator is optional in shell syntax.

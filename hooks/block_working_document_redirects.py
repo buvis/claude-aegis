@@ -34,29 +34,23 @@ Policy: aegis/rules/working-documents.md."""
 _SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh"})
 
 
-def _is_shell_c_or_eval(cmd: str) -> bool:
-    """True when `cmd` hands a payload to a nested shell (`-c` or `eval`).
+def _is_nested_shell_payload(cmd: str) -> bool:
+    """True when `cmd` may hand a payload to a nested shell or to `eval`.
 
-    Inside such a payload the quotes are the outer shell's argument delimiters
+    Inside such a payload the quotes are the OUTER shell's argument delimiters
     and the text they wrap is a real command line, so the quoted-span carve-out
-    must not apply. Deliberately coarser than gateguard_fact_force's
-    `_find_shell_c_payload`: a false True only costs the carve-out for a rare
-    shape, never a missed detection.
+    must not apply. Any shell token counts, not only `bash -c`: a payload also
+    reaches a shell by here-string (`bash <<< "..."`), by pipe
+    (`echo "..." | bash`) and by `sh -s`, and a flag scan sees none of those.
+    Deliberately coarse - a false True only costs the carve-out for that one
+    command, while a false False reopens the hole this guard exists to close.
+    A non-shell interpreter payload (`python3 -c "...os.system(...)..."`) stays
+    carved out by design; that is the gateguard hook's territory, not this one's.
     """
     tokens = tokenize(cmd)
     if tokens is None:
         return True  # unparseable quoting: keep the stricter pre-migration view
-    if "eval" in tokens:
-        return True
-    for i, token in enumerate(tokens):
-        if basename(token) not in _SHELLS:
-            continue
-        for flag in tokens[i + 1 :]:
-            if not flag.startswith("-"):
-                break  # the leading dash-flag run ended with no `-c`
-            if flag == "-c" or (not flag.startswith("--") and flag.endswith("c")):
-                return True
-    return False
+    return any(token == "eval" or basename(token) in _SHELLS for token in tokens)
 
 
 def main() -> None:
@@ -67,16 +61,18 @@ def main() -> None:
     ctx = {"tool": "Bash", "target": cmd}
     if not cmd:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    # No carve-out inside a nested-shell payload; elsewhere a match whose
-    # OPERATOR starts inside a quoted span is plain text, not a redirect. Only
-    # the operator's offset is tested, so a quoted TARGET still blocks.
-    spans: list[tuple[int, int]] = []
-    if not _is_shell_c_or_eval(cmd):
-        spans = quoted_spans(cmd)
+    # No carve-out inside a nested-shell payload (no spans, so every match
+    # counts); elsewhere a match whose OPERATOR starts inside a quoted span is
+    # plain text, not a redirect. Only the operator's offset is tested, so a
+    # quoted TARGET still blocks.
+    spans = [] if _is_nested_shell_payload(cmd) else quoted_spans(cmd)
     for pattern, message in ((REDIRECT_RE, REDIRECT_MSG), (TEE_RE, TEE_MSG)):
         for m in pattern.finditer(cmd):
             if not any(start <= m.start() < end for start, end in spans):
+                # In dry-run mode `emit` returns, so stop here rather than
+                # printing one preview per match.
                 emit("block", message, hook_id=_HOOK_ID, ctx=ctx)
+                return
     emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
