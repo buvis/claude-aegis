@@ -7,6 +7,9 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "block_force_push.py"
+sys.path.insert(0, str(HOOK.parent))
+
+import block_force_push
 
 
 def run_hook(cmd: str) -> subprocess.CompletedProcess[str]:
@@ -129,6 +132,80 @@ class TestAllows(unittest.TestCase):
             timeout=5,
         )
         self.assertEqual(r.returncode, 0)
+
+
+def subprocess_result(payload: dict) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+def tool_payload(cmd: str) -> dict:
+    return {"tool_name": "Bash", "tool_input": {"command": cmd}}
+
+
+ALLOW_COMMANDS = [
+    "git push origin master",
+    "git fetch --force",
+]
+BLOCK_COMMANDS = [
+    "git push --force",
+    "git push --force-with-lease=origin/master",
+]
+EDGE_PAYLOADS = [
+    {},
+    {"tool_input": {}},
+    {"tool_input": {"command": ""}},
+]
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = block_force_push.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        codes = self.assert_parity([tool_payload(c) for c in ALLOW_COMMANDS])
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        codes = self.assert_parity([tool_payload(c) for c in BLOCK_COMMANDS])
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_empty_and_missing_command(self) -> None:
+        codes = self.assert_parity(EDGE_PAYLOADS)
+        self.assertEqual(codes, {0})
+
+    def test_run_denies_force_push_with_exit_2_and_reason_on_stderr(self) -> None:
+        code, out, err = block_force_push.run(tool_payload("git push --force"))
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("BLOCKED", err)
+        self.assertIn("force push", err)
+
+    def test_run_allows_plain_push_with_empty_stdout_and_stderr(self) -> None:
+        code, out, err = block_force_push.run(tool_payload("git push origin master"))
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "")
+        self.assertEqual(err, "")
+
+    def test_run_allows_force_fetch_while_force_push_is_blocked(self) -> None:
+        # Near miss: shares the "--force" token but must not be denied.
+        self.assertEqual(block_force_push.run(tool_payload("git fetch --force"))[0], 0)
+        self.assertEqual(block_force_push.run(tool_payload("git push --force"))[0], 2)
 
 
 if __name__ == "__main__":
