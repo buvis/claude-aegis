@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 from _common import read_input
+from shell_parse import strip_quoted, tokenize
 
 STATE_DIR = Path(os.environ.get("GATEGUARD_STATE_DIR", str(Path.home() / ".claude" / "cache" / "gateguard")))
 SESSION_TIMEOUT_SEC = 30 * 60
@@ -63,8 +64,6 @@ DESTRUCTIVE_BASH = re.compile(
     r"|dd\s+if=\S",
     re.IGNORECASE,
 )
-
-_QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 
 _EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str] | None] = {}
 
@@ -98,16 +97,6 @@ def _extra_destructive_pattern() -> re.Pattern[str] | None:
         pattern = None
     _EXTRA_PATTERN_CACHE[raw] = pattern
     return pattern
-
-
-def _strip_quoted(command: str) -> str:
-    """Remove quoted substrings so destructive tokens in regex args don't trigger.
-
-    `grep -iE 'rm -rf|...'` should not be treated as a destructive command —
-    the literal string is search input, not a command. Quote stripping makes
-    the destructive regex match only on unquoted shell content.
-    """
-    return _QUOTED_RE.sub("", command)
 
 
 _SHELL_C_NAMES = {"bash", "sh", "zsh", "dash", "ksh"}
@@ -158,10 +147,7 @@ def _nested_payloads(command: str) -> list[str] | None:
 
     None means that the command holds more than `_MAX_NESTED_PAYLOADS` of them.
     """
-    try:
-        tokens = shlex.split(command)
-    except ValueError:
-        return []
+    tokens = tokenize(command) or []
     payloads: dict[str, None] = {}
     for i, tok in enumerate(tokens):
         if len(payloads) > _MAX_NESTED_PAYLOADS:
@@ -194,7 +180,7 @@ def _is_flat_destructive(command: str) -> bool:
     """True if the command text itself is destructive (payloads not unpacked)."""
     if _is_git_discard(command):
         return True
-    stripped = _strip_quoted(command)
+    stripped = strip_quoted(command)
     extra = _extra_destructive_pattern()
     if extra is not None and extra.search(stripped):
         return True
