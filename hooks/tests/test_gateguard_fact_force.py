@@ -408,56 +408,8 @@ class TestMainFailOpen(GateGuardTestCase):
         else:
             os.environ["GATEGUARD_STATE_DIR"] = old_state
 
-    def _run_main(self, evaluate):
-        self.module.evaluate = evaluate
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = self.module.main()
-        return code, out.getvalue(), err.getvalue()
-
-    @staticmethod
-    def _raiser(exc):
-        def evaluate(data):
-            raise exc
-
-        return evaluate
-
-    def test_runtime_error_in_evaluate_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main(self._raiser(RuntimeError("boom")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
-
-    def test_diagnostic_names_the_raised_exception_class(self):
-        code, out, err = self._run_main(self._raiser(ValueError("bad")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (ValueError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
-
-    def test_system_exit_still_propagates(self):
-        with self.assertRaises(SystemExit):
-            self._run_main(self._raiser(SystemExit(3)))
-
-    def test_keyboard_interrupt_still_propagates(self):
-        with self.assertRaises(KeyboardInterrupt):
-            self._run_main(self._raiser(KeyboardInterrupt()))
-
-    def test_deny_envelope_still_reaches_stdout_and_returns_zero(self):
-        for deny in ('{"decision": "deny-one"}', '{"decision": "deny-two"}'):
-            with self.subTest(deny=deny):
-                code, out, err = self._run_main(lambda data, deny=deny: deny)
-                self.assertEqual(code, 0)
-                self.assertEqual(out.strip(), deny)
-                self.assertEqual(err, "")
-
-    def test_none_from_evaluate_writes_nothing_and_returns_zero(self):
-        code, out, err = self._run_main(lambda data: None)
-        self.assertEqual((code, out, err), (0, "", ""))
-
-    def _run_main_patched(self, **patches):
-        self.module.evaluate = lambda data: None
+    def _run_main(self, evaluate=None, **patches):
+        self.module.evaluate = evaluate if evaluate is not None else (lambda data: None)
         for name, fn in patches.items():
             setattr(self.module, name, fn)
         out, err = io.StringIO(), io.StringIO()
@@ -472,15 +424,49 @@ class TestMainFailOpen(GateGuardTestCase):
 
         return fn
 
+    def test_runtime_error_in_evaluate_returns_zero_with_diagnostic(self):
+        code, out, err = self._run_main(self._raising(RuntimeError("boom")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_diagnostic_names_the_raised_exception_class(self):
+        code, out, err = self._run_main(self._raising(ValueError("bad")))
+        self.assertEqual(code, 0)
+        self.assertEqual(err.splitlines(), ["gateguard: internal error (ValueError), failing open"])
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(out, "")
+
+    def test_system_exit_still_propagates(self):
+        with self.assertRaises(SystemExit):
+            self._run_main(self._raising(SystemExit(3)))
+
+    def test_keyboard_interrupt_still_propagates(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self._run_main(self._raising(KeyboardInterrupt()))
+
+    def test_deny_envelope_still_reaches_stdout_and_returns_zero(self):
+        for deny in ('{"decision": "deny-one"}', '{"decision": "deny-two"}'):
+            with self.subTest(deny=deny):
+                code, out, err = self._run_main(lambda data, deny=deny: deny)
+                self.assertEqual(code, 0)
+                self.assertEqual(out.strip(), deny)
+                self.assertEqual(err, "")
+
+    def test_none_from_evaluate_writes_nothing_and_returns_zero(self):
+        code, out, err = self._run_main(lambda data: None)
+        self.assertEqual((code, out, err), (0, "", ""))
+
     def test_oserror_in_prune_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main_patched(prune_stale_state_files=self._raising(OSError("disk")))
+        code, out, err = self._run_main(prune_stale_state_files=self._raising(OSError("disk")))
         self.assertEqual(code, 0)
         self.assertEqual(err.splitlines(), ["gateguard: internal error (OSError), failing open"])
         self.assertNotIn("Traceback", err)
         self.assertEqual(out, "")
 
     def test_runtime_error_in_read_input_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main_patched(read_input=self._raising(RuntimeError("stdin")))
+        code, out, err = self._run_main(read_input=self._raising(RuntimeError("stdin")))
         self.assertEqual(code, 0)
         self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
         self.assertNotIn("Traceback", err)
@@ -488,7 +474,7 @@ class TestMainFailOpen(GateGuardTestCase):
 
     def test_system_exit_in_prune_still_propagates(self):
         with self.assertRaises(SystemExit):
-            self._run_main_patched(prune_stale_state_files=self._raising(SystemExit(3)))
+            self._run_main(prune_stale_state_files=self._raising(SystemExit(3)))
 
 
 class TestStatePersistence(GateGuardTestCase):
