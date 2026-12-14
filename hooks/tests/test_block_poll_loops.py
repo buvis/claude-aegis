@@ -206,12 +206,22 @@ class TestRunParity(unittest.TestCase):
 
     def assert_parity(self, payloads: list[dict]) -> set[int]:
         codes = set()
+        by_command: dict[str, dict[str, tuple]] = {}
         for payload in payloads:
             with self.subTest(payload=payload):
                 expected = subprocess_result(payload)
                 actual = block_poll_loops.run(payload)
                 self.assertEqual(actual, expected)
                 codes.add(expected[0])
+                tool_name = payload.get("tool_name")
+                if tool_name is None:
+                    continue
+                command = payload.get("tool_input", {}).get("command")
+                by_command.setdefault(command, {})[tool_name] = actual
+        for command, by_kind in by_command.items():
+            if set(by_kind) == set(KINDS):
+                with self.subTest(monitor_parity=command):
+                    self.assertEqual(by_kind["Monitor"], by_kind["Bash"])
         return codes
 
     def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
@@ -233,14 +243,6 @@ class TestRunParity(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
         self.assertIn("TaskOutput", err)
-
-    def test_monitor_payload_gets_same_triple_as_bash_payload(self) -> None:
-        for cmd in ALLOW_COMMANDS + BLOCK_COMMANDS:
-            with self.subTest(command=cmd):
-                bash = block_poll_loops.run(tool_payload("Bash", cmd))
-                monitor = block_poll_loops.run(tool_payload("Monitor", cmd))
-                self.assertEqual(monitor, bash)
-                self.assertEqual(monitor, subprocess_result(tool_payload("Monitor", cmd)))
 
 
 if __name__ == "__main__":

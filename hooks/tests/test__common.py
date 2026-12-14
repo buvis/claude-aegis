@@ -102,6 +102,10 @@ def _echo_payload() -> None:
     print(json.dumps(_common.read_input(), sort_keys=True))
 
 
+def _echo_stdin_type() -> None:
+    print(json.dumps({"stdin_type": type(sys.stdin).__name__}))
+
+
 def _raise_value_error() -> None:
     raise ValueError("boom")
 
@@ -177,6 +181,12 @@ class TestCaptureMain(unittest.TestCase):
                 code, out, _ = _common.capture_main(_echo_payload, payload)
                 self.assertEqual(code, 0)
                 self.assertEqual(json.loads(out), payload)
+
+    def test_capture_main_swaps_stdin_for_a_payload_stand_in(self) -> None:
+        # Proves the transfer path itself (not just read_input's fail-open
+        # output), so breaking the swap in capture_main fails this test.
+        _, out, _ = _common.capture_main(_echo_stdin_type, {})
+        self.assertEqual(json.loads(out), {"stdin_type": "_PayloadStdin"})
 
     def test_stdin_restored_after_direct_exit(self) -> None:
         sentinel = _FakeStdin(tty=False, content="")
