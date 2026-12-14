@@ -11,10 +11,11 @@ smuggling case using them appears.
 
 Exit 0 = allow, Exit 2 = block."""
 
+import sys
 import unicodedata
 from typing import NamedTuple
 
-from _common import allow, block, read_input
+from _common import allow, block, capture_main, read_input
 
 BLOCKED_RANGES: list[tuple[int, int]] = [
     (0xE0000, 0xE007F),  # tag characters
@@ -121,5 +122,14 @@ def main() -> None:
     allow()
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    main()
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
