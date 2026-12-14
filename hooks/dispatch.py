@@ -93,6 +93,8 @@ def _merge_inner(
         if key == "permissionDecision":
             if value == "deny" or key not in merged:
                 merged[key] = value
+        elif key in merged and merged[key] == value:
+            continue
         elif key in merged:
             warnings.append(
                 f"dispatch: {name} dropped hookSpecificOutput key {key!r};"
@@ -103,15 +105,13 @@ def _merge_inner(
     return warnings
 
 
-def _aggregate(
-    results: list[tuple[int, str, str]], names: list[str] | None = None
-) -> int:
+def _aggregate(results: list[tuple[int, str, str]], names: list[str]) -> int:
     """Write the merged output of every check and return the exit code."""
     exit_code = 0
     plain: list[str] = []
     merged: dict[str, Any] = {}
     errors: list[str] = []
-    for index, (code, out, err) in enumerate(results):
+    for name, (code, out, err) in zip(names, results):
         if code == 2:
             exit_code = 2
         if err:
@@ -120,7 +120,6 @@ def _aggregate(
         if inner is None:
             plain.append(out)
         else:
-            name = names[index] if names else "a routed check"
             errors.extend(_merge_inner(merged, inner, name))
     print("".join(plain), end="")
     if merged:

@@ -188,9 +188,10 @@ class TestMatcherForTool(unittest.TestCase):
 
 class TestAggregate(unittest.TestCase):
     def aggregate(self, results):
+        names = [f"check_{i}" for i in range(len(results))]
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = dispatch._aggregate(results)
+            code = dispatch._aggregate(results, names)
         return code, out.getvalue(), err.getvalue()
 
     def test_returns_zero_for_no_results(self):
@@ -291,6 +292,18 @@ class TestAggregate(unittest.TestCase):
                 self.assertEqual(
                     envelope["hookSpecificOutput"]["permissionDecision"], "deny"
                 )
+
+    def test_equal_hook_event_names_from_real_envelopes_warn_on_nothing(self):
+        allow = (0, _envelope(hookEventName="PreToolUse", permissionDecision="allow"), "")
+        deny = (0, _envelope(hookEventName="PreToolUse", permissionDecision="deny"), "")
+        code, out, err = self.aggregate([allow, deny])
+        _, envelope = _split_stdout(out)
+        self.assertEqual(code, 0)
+        self.assertEqual(err, "")
+        self.assertEqual(
+            envelope["hookSpecificOutput"],
+            {"hookEventName": "PreToolUse", "permissionDecision": "deny"},
+        )
 
     def test_writes_the_merged_envelope_after_the_plain_text_stdout(self):
         results = [
