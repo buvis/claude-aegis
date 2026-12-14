@@ -35,6 +35,83 @@
       "deferred_to": "task 7 (sweep for leftover duplicated parsing)",
       "suggested_fix": "move the peel into shell_parse as a shared helper returning (index, tokens, wrappers) that both first_binary and _peel call, or add a test asserting both agree on wrapper chains such as nice -n 5 xargs tail and timeout 5 grep",
       "prd": "00011-extract-shared-shell-parser-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R5 346a1d7",
+      "op_id": "14c7599dc786",
+      "prd": "00011-extract-shared-shell-parser-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "The nested-payload fix still misses the `fish -c` and shell-executing `watch` cases recorded in cycle 1. Neither reaches the new strict branches (_SHELLS holds only bash/sh/zsh/dash/ksh). Recognize those execution forms and add regression tests for both. (hooks/block_working_document_redirects.py:65)",
+      "severity": "high",
+      "consensus": "1/3",
+      "reason": "rework cap reached with this finding unresolved; cap-check classifies it as a regression of this cycle's own rework (commit 346a1d7)",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "Task 8 closes the two tested substitution cases, but escaped quote delimiters can still make `quoted_spans` hide an active redirect. Both tokenization passes succeed, so the strict fallback never runs. Use escape-aware quote boundaries for the redirect exemption and add a regression test with balanced escaped delimiters. (hooks/block_working_document_redirects.py:82)",
+      "severity": "high",
+      "consensus": "1/3",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd1"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "The new `$(` / backtick check in `_is_nested_shell_payload` also scans single-quoted spans, where substitution never runs. `git commit -m 'block `> docs/dev/tmp/` redirects'` now blocks, reopening the A7 false positive. Apply the test only to spans starting with a double quote, and add a single-quoted allow test. (hooks/block_working_document_redirects.py:58)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd2"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "`quoted_spans(cmd)` is computed twice for a non-strict command (once in `_is_nested_shell_payload`, once in `main`). Compute the spans once and pass them in. (hooks/block_working_document_redirects.py:58)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd3"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "The regex quote model lets an apostrophe in prose swallow a redirect: for `echo it's > docs/dev/tmp/x; echo 'y'` the span `'s > docs/dev/tmp/x; echo '` contains the operator, so the redirect is allowed. A fail-open path that follows the spec's regex-only design. (hooks/block_working_document_redirects.py:82)",
+      "severity": "medium",
+      "consensus": "1/3",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd4"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "The dispatch metrics log records two terminal events for the same Bob and Carl dispatch IDs with conflicting elapsed times. Emit one terminal event per dispatch ID and keep retries under their own IDs. (docs/dev/project-management/autopilot/dispatch-metrics.jsonl:444)",
+      "severity": "medium",
+      "consensus": "1/3",
+      "reason": "rework cap reached with this finding unresolved; autopilot-pack telemetry, outside this repo's hooks",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd5"
+    },
+    {
+      "type": "cap-overflow",
+      "issue": "In `test_redirect_reaching_shell_glued_to_pipe_still_blocked` the last pipe subcase leaves a space before `bash`, which the cycle-1 tokenizer already blocked. Keep only the glued-pipe cases as the regression guard. (hooks/tests/test_block_working_document_redirects.py:129)",
+      "severity": "low",
+      "consensus": "1/3",
+      "reason": "rework cap reached with this finding unresolved",
+      "cycle": 2,
+      "prd": "00011-extract-shared-shell-parser-v1.md",
+      "op_id": "14c7599dc786-dd6"
     }
   ]
 }
