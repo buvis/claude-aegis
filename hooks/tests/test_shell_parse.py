@@ -3,6 +3,7 @@
 import itertools
 import sys
 import unittest
+from os.path import basename
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
@@ -285,6 +286,56 @@ class TestSplitTokenSegments(unittest.TestCase):
             [seg for seg in result if seg],
             [["echo", "a"], ["rm", "-rf", "/"], ["echo", "ok"]],
         )
+
+
+class TestPeelCommand(unittest.TestCase):
+    def test_returns_the_command_word_index_into_the_tokens(self) -> None:
+        i, tokens, _ = shell_parse.peel_command("sudo xargs tail -5")
+        self.assertEqual(tokens[i], "tail")
+        self.assertEqual(tokens[i + 1 :], ["-5"])
+
+    def test_reports_only_the_plain_wrappers_it_peeled_in_order(self) -> None:
+        _, _, wrappers = shell_parse.peel_command("sudo xargs tail -5")
+        self.assertEqual(wrappers, ["sudo", "xargs"])
+
+    def test_reports_no_wrappers_for_a_bare_command(self) -> None:
+        _, _, wrappers = shell_parse.peel_command("tail -5 file")
+        self.assertEqual(wrappers, [])
+
+    def test_operand_and_bare_positional_wrappers_are_not_reported_as_plain(
+        self,
+    ) -> None:
+        # Only plain WRAPPERS names are collected; the xargs check is the one
+        # reader, and `nice`/`timeout` must not look like xargs to it.
+        for command in ("nice -n 5 tail -5", "timeout 5 tail -5"):
+            with self.subTest(command=command):
+                i, tokens, wrappers = shell_parse.peel_command(command)
+                self.assertEqual(tokens[i], "tail")
+                self.assertEqual(wrappers, [])
+
+    def test_index_equals_token_count_when_nothing_is_left(self) -> None:
+        i, tokens, _ = shell_parse.peel_command("sudo")
+        self.assertEqual(i, len(tokens))
+
+    def test_quoted_span_with_spaces_stays_one_token(self) -> None:
+        i, tokens, _ = shell_parse.peel_command('sudo -u "a b" cat f')
+        self.assertEqual(tokens[i], "cat")
+        self.assertIn('"a b"', tokens)
+
+    def test_first_binary_agrees_with_the_peel_it_wraps(self) -> None:
+        # first_binary and peel_command must never disagree about where the
+        # command word is: two copies of this peel drifted apart once already.
+        for command in (
+            "nice -n 5 xargs tail -5",
+            "timeout 5 grep pat",
+            "sudo env A=b nice -n 5 rm -rf /",
+            "LC_ALL=C grep x",
+            "$(/bin/cat file)",
+        ):
+            with self.subTest(command=command):
+                i, tokens, _ = shell_parse.peel_command(command)
+                expected = basename(tokens[i]) if i < len(tokens) else ""
+                self.assertEqual(shell_parse.first_binary(command), expected)
 
 
 class TestFirstBinary(unittest.TestCase):

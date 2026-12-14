@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **aegis**: prefer_tools now denies a path-qualified reader such as `/bin/cat file`, which previously slipped through.
+- **aegis**: prefer_tools now denies a reader hidden behind a background separator, such as `sleep 1 & cat file`.
+- **aegis**: prefer_tools now denies a reader behind a wrapper command, such as `timeout 5 grep pat .`.
+- **aegis**: the working-document redirect guard no longer denies a redirect that appears only inside quoted text, such as `git commit -m "block > docs/dev/tmp/"`; a redirect in a payload handed to a nested shell or to `eval` is still denied.
 - **aegis**: prefer_tools no longer denies `cmd | head` / `cmd | tail` when trimming a command's stdout (closes GitHub issue #1); a file-reading form (`cmd | tail -n file`) still denies.
 - **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed, a path-qualified git such as `/usr/bin/git checkout -f`, and an individually-quoted operand such as `git checkout "-f"`), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check. A command that holds more than 64 distinct `eval` or `<shell> -c` payloads is gated without more parsing.
 - **aegis**: gateguard no longer denies `git checkout` with a long option that discards nothing (`--track`, `--no-track`, `--quiet`, `--detach`, `--orphan`, `--guess`, `--no-guess`, `--progress`, `--no-progress`). Every other long option still denies, also after one of these, and so does the `--` separator.

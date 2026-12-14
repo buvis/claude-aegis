@@ -76,6 +76,10 @@ BARE_POSITIONAL_WRAPPERS: frozenset[str] = frozenset({"timeout"})
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
+# Tokenize on whitespace, but keep a quoted span (which may contain spaces,
+# e.g. `FOO="a b"` or `-u "a b"`) fused into its surrounding token.
+_TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
+
 
 def quoted_spans(command: str) -> list[tuple[int, int]]:
     """Return (start, end) offsets of every single- or double-quoted span in
@@ -156,15 +160,22 @@ def split_token_segments(tokens: list[str]) -> list[list[str]]:
     return result
 
 
-def first_binary(segment: str) -> str:
-    """Resolve the effective first command of one segment: peel subshell
-    openers, env-var assignments (`FOO=bar`), and wrappers (with their operand
-    flags/positionals), then basename the result. Returns "" when the segment
-    has no command word left after peeling."""
+def peel_command(segment: str) -> tuple[int, list[str], list[str]]:
+    """Peel one segment down to its command word.
+
+    Returns `(index, tokens, wrappers)`: the index of the command word in
+    `tokens`, the segment's tokens (a quoted span stays fused into one token),
+    and the plain `WRAPPERS` names peeled. `index == len(tokens)` means empty.
+
+    `first_binary` wraps this. Callers needing the tokens after the command
+    word, or the peeled wrappers, call it directly: two copies of this peel
+    drifted apart once already, so it lives here, not in `first_binary`.
+    """
     seg = segment.strip()
     while opener := next((o for o in _SUBSHELL_OPENERS if seg.startswith(o)), ""):
         seg = seg[len(opener) :].lstrip()
-    tokens = re.findall(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+", seg)
+    tokens = _TOKEN_RE.findall(seg)
+    wrappers: list[str] = []
     i = 0
     while i < len(tokens):
         # Assignments are peeled here, not once before the loop, so that the
@@ -174,6 +185,7 @@ def first_binary(segment: str) -> str:
             continue
         word = tokens[i]
         if word in WRAPPERS:
+            wrappers.append(word)
             i += 1
             while i < len(tokens) and tokens[i].startswith("-"):
                 i += 1
@@ -197,4 +209,13 @@ def first_binary(segment: str) -> str:
                 i += 1  # the wrapper's own bare positional operand (DURATION)
             continue
         break
+    return i, tokens, wrappers
+
+
+def first_binary(segment: str) -> str:
+    """Resolve the effective first command of one segment: peel subshell
+    openers, env-var assignments (`FOO=bar`), and wrappers (with their operand
+    flags/positionals), then basename the result. Returns "" when the segment
+    has no command word left after peeling."""
+    i, tokens, _ = peel_command(segment)
     return basename(tokens[i]) if i < len(tokens) else ""

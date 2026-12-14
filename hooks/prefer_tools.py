@@ -30,13 +30,7 @@ from typing import NoReturn
 
 from _common import allow, read_input
 from lib.hook_flags import emit, is_disabled
-from shell_parse import (
-    BARE_POSITIONAL_WRAPPERS,
-    OPERAND_WRAPPERS,
-    WRAPPERS,
-    first_binary,
-    split_segments,
-)
+from shell_parse import first_binary, peel_command, split_segments
 
 _AUTOPILOT_LOOP_ENV = "_AUTOPILOT_LOOP"
 _HOOK_ID = "prefer_tools"
@@ -80,55 +74,10 @@ _SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
 # `+2`): `+N` trims from the start instead of the end, but is still just a count.
 _COUNT_RE = re.compile(r"^(['\"]?)\+?\d+\1$")
 
-# Tokenize on whitespace, but keep a quoted span (which may contain spaces,
-# e.g. `FOO="a b"` or `-u "a b"`) fused into its surrounding token.
-TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
-
 # An output redirect (`>`, `2>`, `1>&2`, `2>/dev/null`, ...): targets the
 # command's own stdout/stderr, never a file operand it reads. A `<` glued into
 # the token is an input redirect (`2>/dev/null<FILE`), so it does not match.
 _REDIRECT_RE = re.compile(r"^\d*>{1,2}[^<]*$")
-
-
-def _peel(segment: str) -> tuple[int, list[str], list[str]]:
-    """Tokenize a segment and return (index of the command word, tokens, wrappers).
-
-    Peels env-var assignments and wrappers (all three shared kinds). A quoted
-    span (`FOO="a b"`, `-u "a b"`) stays one token, even when it contains
-    spaces. `wrappers` lists the plain `WRAPPERS` peeled, in order (e.g.
-    `["sudo", "xargs"]` for `sudo xargs tail -5`).
-    """
-    tokens = TOKEN_RE.findall(segment.strip())
-    wrappers: list[str] = []
-    i = 0
-    while i < len(tokens):
-        word = tokens[i]
-        if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", word):
-            i += 1
-        elif word in WRAPPERS:
-            wrappers.append(word)
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 1
-                if i < len(tokens) and tokens[i][:1] in ("'", '"'):
-                    i += 1
-        elif word in OPERAND_WRAPPERS:
-            value_flags = OPERAND_WRAPPERS[word]
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                flag = tokens[i]
-                i += 1
-                if flag in value_flags and i < len(tokens):
-                    i += 1
-        elif word in BARE_POSITIONAL_WRAPPERS:
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 1
-            if i < len(tokens):
-                i += 1
-        else:
-            break
-    return i, tokens, wrappers
 
 
 def _tokens_after_first(segment: str) -> list[str]:
@@ -136,7 +85,7 @@ def _tokens_after_first(segment: str) -> list[str]:
 
     A trailing `)` closes an enclosing `$(...)` and is not part of the segment.
     """
-    i, tokens, _ = _peel(segment.rstrip().rstrip(")"))
+    i, tokens, _ = peel_command(segment.rstrip().rstrip(")"))
     return tokens[i + 1 :]
 
 
@@ -147,7 +96,7 @@ def _wrapped_by_xargs(segment: str) -> bool:
     is never reading the pipe directly - the stream-consumer exception must
     not apply (e.g. `ls | xargs tail -5`, `ls | sudo xargs tail -5`).
     """
-    _, _, wrappers = _peel(segment)
+    _, _, wrappers = peel_command(segment)
     return "xargs" in wrappers
 
 
