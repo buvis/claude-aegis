@@ -11,6 +11,7 @@ import io
 import json
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -36,6 +37,12 @@ def run(payload):
 def _envelope(**inner_keys) -> str:
     """One check's stdout: the hookSpecificOutput JSON envelope."""
     return json.dumps({"hookSpecificOutput": inner_keys})
+
+
+def _runless_source(body: str) -> str:
+    """A check module with no run(): only its __main__ block does work."""
+    main_block = textwrap.indent(textwrap.dedent(body), "    ")
+    return "import json\nimport sys\n\nif __name__ == '__main__':\n" + main_block + "\n"
 
 
 def _split_stdout(text: str):
@@ -414,16 +421,18 @@ class TestMainIsolation(_StubBase):
         self.assertEqual([call["module"] for call in self.calls()], [survivor])
 
     def test_allows_and_keeps_siblings_when_a_routed_check_has_no_run(self):
-        runless = self.write_module("stub_without_run", "CHECK = 'no run here'\n")
+        runless = self.write_module(
+            "stub_without_run", _runless_source("print('runless-note')")
+        )
         survivor = self.write_stub(
             "stub_runless_survivor", result=(0, "survivor-note\n", "")
         )
         self.route("Bash", [runless, survivor])
         code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
         self.assertEqual(code, 0)
-        self.assertEqual(out, "survivor-note\n")
-        self.assertIn("Traceback", err)
-        self.assertIn("NotImplementedError", err)
+        self.assertEqual(out, "runless-note\nsurvivor-note\n")
+        self.assertNotIn("Traceback", err)
+        self.assertNotIn("NotImplementedError", err)
         self.assertEqual([call["module"] for call in self.calls()], [survivor])
 
     def test_a_crashing_check_never_masks_a_blocking_sibling(self):
@@ -551,6 +560,149 @@ class TestMainEnvelopeMerge(_StubBase):
         _, envelope = _split_stdout(out)
         self.assertEqual(code, 0)
         self.assertEqual(envelope["hookSpecificOutput"]["permissionDecision"], "deny")
+
+
+class TestSubprocessFallback(_StubBase):
+    def run_fallback(self, name: str, payload: dict):
+        module = importlib.import_module(name)
+        return dispatch._run_subprocess_fallback(module, payload)
+
+    def test_returns_the_stdout_and_stderr_of_the_script_with_exit_zero(self):
+        name = self.write_module(
+            "stub_echo_fallback",
+            _runless_source(
+                """
+                payload = json.load(sys.stdin)
+                print(json.dumps(payload, sort_keys=True))
+                sys.stderr.write("note-for-" + payload["tool_name"])
+                """
+            ),
+        )
+        payloads = [
+            {"tool_name": "Bash", "tool_input": {"command": "git status"}},
+            {"tool_name": "Monitor", "tool_input": {"command": "tail -f app.log"}},
+        ]
+        for payload in payloads:
+            with self.subTest(tool=payload["tool_name"]):
+                code, out, err = self.run_fallback(name, payload)
+                self.assertEqual(code, 0)
+                self.assertEqual(json.loads(out), payload)
+                self.assertEqual(err, "note-for-" + payload["tool_name"])
+
+    def test_passes_a_blocking_exit_code_and_its_stderr_through_unchanged(self):
+        name = self.write_module(
+            "stub_blocking_fallback",
+            _runless_source(
+                """
+                payload = json.load(sys.stdin)
+                sys.stderr.write("BLOCKED: " + payload["tool_name"])
+                sys.exit(2)
+                """
+            ),
+        )
+        for tool in ("Bash", "Edit"):
+            with self.subTest(tool=tool):
+                code, out, err = self.run_fallback(
+                    name, {"tool_name": tool, "tool_input": {}}
+                )
+                self.assertEqual(code, 2)
+                self.assertEqual(out, "")
+                self.assertEqual(err, "BLOCKED: " + tool)
+
+    def test_keeps_a_nonzero_exit_code_other_than_two_and_its_stdout(self):
+        name = self.write_module(
+            "stub_partial_fallback",
+            _runless_source(
+                """
+                print("partial-output")
+                sys.exit(1)
+                """
+            ),
+        )
+        code, out, err = self.run_fallback(name, {"tool_name": "Bash"})
+        self.assertEqual(code, 1)
+        self.assertEqual(out, "partial-output\n")
+        self.assertEqual(err, "")
+
+
+class TestRunlessFallbackInMain(_StubBase):
+    def test_blocking_runless_check_makes_the_final_exit_two_with_its_message(self):
+        blocker = self.write_module(
+            "stub_runless_blocks",
+            _runless_source(
+                """
+                sys.stderr.write("BLOCKED: runless check says no")
+                sys.exit(2)
+                """
+            ),
+        )
+        survivor = self.write_stub("stub_after_runless_block", result=(0, "", ""))
+        self.route("Bash", [blocker, survivor])
+        code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED: runless check says no", err)
+        self.assertEqual([call["module"] for call in self.calls()], [survivor])
+
+    def test_runless_envelope_merges_with_an_in_process_envelope_either_order(self):
+        allow_env = _envelope(permissionDecision="allow", advisoryAlpha="from-runless")
+        deny_env = _envelope(permissionDecision="deny", denyKey="from-runless")
+        runless_allow = self.write_module(
+            "stub_runless_allow", _runless_source(f"print({allow_env!r})")
+        )
+        runless_deny = self.write_module(
+            "stub_runless_deny", _runless_source(f"print({deny_env!r})")
+        )
+        inproc_allow = self.write_stub(
+            "stub_inproc_allow",
+            result=(0, _envelope(permissionDecision="allow", advisoryBeta="from-inproc"), ""),
+        )
+        cases = (
+            (
+                "runless-first",
+                [runless_allow, inproc_allow],
+                {
+                    "permissionDecision": "allow",
+                    "advisoryAlpha": "from-runless",
+                    "advisoryBeta": "from-inproc",
+                },
+            ),
+            (
+                "runless-deny-last",
+                [inproc_allow, runless_deny],
+                {
+                    "permissionDecision": "deny",
+                    "denyKey": "from-runless",
+                    "advisoryBeta": "from-inproc",
+                },
+            ),
+        )
+        for label, names, expected in cases:
+            with self.subTest(order=label):
+                self.route("Bash", names)
+                code, out, _ = self.run_main({"tool_name": "Bash", "tool_input": {}})
+                _, envelope = _split_stdout(out)
+                self.assertEqual(code, 0)
+                self.assertEqual(envelope["hookSpecificOutput"], expected)
+
+    def test_module_exposing_run_is_never_run_as_a_subprocess(self):
+        sentinel = self.stub_dir / "subprocess-ran.txt"
+        source = (
+            "import sys\n"
+            "from pathlib import Path\n\n\n"
+            "def run(payload):\n"
+            "    return (0, 'in-process-note\\n', '')\n\n\n"
+            "if __name__ == '__main__':\n"
+            f"    Path({str(sentinel)!r}).write_text('ran', encoding='utf-8')\n"
+            "    print('subprocess-note')\n"
+            "    sys.exit(2)\n"
+        )
+        name = self.write_module("stub_has_run", source)
+        self.route("Bash", [name])
+        code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "in-process-note\n")
+        self.assertNotIn("subprocess-note", out)
+        self.assertFalse(sentinel.exists())
 
 
 if __name__ == "__main__":
