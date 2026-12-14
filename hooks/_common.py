@@ -9,8 +9,11 @@ Conventions
   code: 0 = allow, 2 = block (with a human-readable reason on stderr).
 """
 
+import contextlib
+import io
 import json
 import sys
+from collections.abc import Callable
 from typing import Any, NoReturn
 
 WORKING_DOC_EXTENSIONS = (".md", ".markdown", ".txt", ".rst")
@@ -43,3 +46,42 @@ def block(reason: str) -> NoReturn:
 def allow() -> NoReturn:
     """Exit 0 (allow the tool call)."""
     sys.exit(0)
+
+
+class _PayloadStdin:
+    """Minimal stdin stand-in that serves a JSON payload to read_input()."""
+
+    def __init__(self, data: str) -> None:
+        self._data = data
+
+    def isatty(self) -> bool:
+        return False
+
+    def read(self) -> str:
+        return self._data
+
+
+def capture_main(
+    main_func: Callable[[], object],
+    payload: dict[str, Any],
+) -> tuple[int, str, str]:
+    """Run main_func() with payload served on stdin; return (code, stdout, stderr).
+
+    An int SystemExit code or int return value becomes the exit code; every
+    other SystemExit code and non-int return value maps to 0. Ordinary
+    exceptions propagate after stdin is restored.
+    """
+    real_stdin = sys.stdin
+    sys.stdin = _PayloadStdin(json.dumps(payload))
+    out, err = io.StringIO(), io.StringIO()
+    code = 0
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                result = main_func()
+            except SystemExit as exc:
+                result = exc.code
+            code = result if isinstance(result, int) else 0
+    finally:
+        sys.stdin = real_stdin
+    return code, out.getvalue(), err.getvalue()
