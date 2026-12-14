@@ -550,3 +550,11 @@
 {"id":"b16a14f4","ended_at":1797259749,"elapsed_s":20,"outcome":"ok","detail":null}
 {"id":"e0bae492","ended_at":1797259879,"elapsed_s":108,"outcome":"ok","detail":"closed-by: commit 384c2638632fe7ed0759a522a2d331305b28d14a"}
 {"kind":"handoff","site":"build","edge":"leave","at":1797259879,"phase":"review","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1797259920,"phase":"review","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}
+{"id":"cc3cdfce","kind":"bob","task":"review-20261214-00013-c1","queued_at":1797259998,"prompt_bytes":13326}
+{"id":"eb20154b","kind":"carl","task":"review-20261214-00013-c1","queued_at":1797259998,"prompt_bytes":6627}
+{"id":"eb20154b","ended_at":1797260083,"elapsed_s":85,"outcome":"error","detail":"exit 1"}
+{"id":"cc3cdfce","ended_at":1797260158,"elapsed_s":160,"outcome":"ok","detail":null}
+{"id":"cc3cdfce","ended_at":1797260299,"elapsed_s":301,"outcome":"ok","detail":null}
+{"id":"eb20154b","ended_at":1797260299,"elapsed_s":301,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1797260373,"phase":"review","prd":"00013-consolidate-pretooluse-dispatcher-v1.md"}

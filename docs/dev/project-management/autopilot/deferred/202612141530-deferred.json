@@ -125,6 +125,14 @@
       "detail": "During task 3 (allowlist: hooks/_common.py only) an unrequested wholesale rewrite of hooks/dispatch.py appeared in the working tree, refactoring task 1 and 2 committed code (renamed _envelope_of/_merge_inner, changed crash isolation to drop results instead of contributing allow, replaced the import-failure traceback with a one-line note). The retry implementor reported FILES_TOUCHED: hooks/_common.py only, so the author is unidentified. Reverted with git checkout; patch preserved at /tmp/foreign-dispatch-rewrite-task3.patch for this session only. Tests green after revert: 54 passed, 51 subtests.",
       "resolved": "Reverted; task 1/2 committed behavior restored and reverified.",
       "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
+    },
+    {
+      "type": "requirements-ambiguity",
+      "issue": "Subprocess fallback has no timeout (hooks/dispatch.py:47): the PRD states there is no per-check timeout and the hooks.json command timeout bounds the dispatcher, while the task-2 contract names timeout=<per-check budget>. Decide which holds before a future check relies on a bounded fallback.",
+      "severity": "medium",
+      "consensus": "2/3",
+      "reason": "PRD and task contract disagree; the code follows the PRD, so no behaviour change was made this cycle",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
     }
   ]
 }
