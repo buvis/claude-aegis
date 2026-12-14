@@ -4,6 +4,8 @@ catchup: force
 
 # Extract shared shell parser
 
+> Done on 2026-12-14. The loop stalled this PRD at the rework cap (`cap_regression`, batch 202612141530) with its code on master. The open findings were fixed by hand or recorded: `docs/dev/project-management/reviews/202612141530-triage.md`.
+
 ## Overview
 
 ### Problem Statement

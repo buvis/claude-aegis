@@ -1,0 +1,27 @@
+# Open findings of the two QA reports of 2026-12-14
+
+Status: new. Recorded 2026-12-14.
+
+Source: `docs/dev/project-management/audit-results/agoge-2026-12-14.md` (report A) and `docs/dev/project-management/audit-results/agoge-2026-12-14-2.md` (report B). The disposition of each finding is in `docs/dev/project-management/reviews/agoge-2026-12-14-triage.md`. Each report gives the evidence and the options for its findings.
+
+## Idea
+
+Eight groups of findings are accepted as work. Each group is one candidate PRD. Read the findings in the reports when you write the PRD; the numbers below name them.
+
+| Order | Candidate PRD | Findings |
+|---|---|---|
+| 1 | Gateguard state: never prune outside the state directory, survive a bad or read-only state file | A12, B12, B22, B23, B29, A32 |
+| 2 | Dispatcher: keep each denial, show a failed check, tokenize once | B1, B5 (after the decision of the owner), B9 |
+| 3 | Loop mode advisory | A2 (after the decision of the owner), B33 |
+| 4 | Force-push guard: separators, wrappers, `--mirror` | B3, A30 |
+| 5 | Destructive commands in gateguard: flag forms, quotes, paths | B4, B6, B13, B28, intake 00021 |
+| 6 | Scan time on large commands | B7, B8, B10, B20, B21, A11 |
+| 7 | Coverage of the other guards | B11, B14, A22, A24, B15, B24, B16, B25, B26, B27, A27, A16, A18, intake 00022 |
+| 8 | Messages and documents | B17, B18, B19, B30, B31, B32, B34, B36, B37, B38, B39, B40, B41, A34, A36, A38, A44 |
+
+## Notes
+
+- Three findings wait for a decision of the owner: A2, B1 and B5. The triage record gives the question for each.
+- Candidates 4, 5 and 7 change shell parsing. `hooks/shell_parse.py` is the one parser since PRD 00011; put new parsing there.
+- Candidate 8 changes message text that tests pin (`hooks/tests/test_deny_first_line.py`).
+- Intake 00021 and 00022 stay as separate items until their candidate PRD is written; then move them with it.
