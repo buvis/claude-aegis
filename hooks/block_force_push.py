@@ -10,13 +10,8 @@ push always takes a deliberate human action and never runs silently.
 Policy: aegis/rules/development-workflow.md (Force Push section).
 """
 
-import shlex
-
 from _common import allow, block, read_input
-
-# Shell tokens that end one command and start another. A force indicator only
-# counts when it shares a segment with its own `git push`.
-SEPARATORS = {"&&", "||", ";", "|", "&"}
+from shell_parse import split_token_segments, tokenize
 
 FORCE_FLAGS = {"-f", "--force", "--force-with-lease"}
 
@@ -61,36 +56,14 @@ def is_plus_refspec(token: str) -> bool:
     return len(token) > 1 and token.startswith("+")
 
 
-def push_segments(tokens: list[str]) -> list[list[str]]:
-    """Split a shlex-tokenized command on separators (&&, ||, ;, |, &).
-
-    Works on a token list (not the raw string) so that a `--force` appearing
-    inside a quoted commit message stays inside its single token and is never
-    mistaken for a bare flag.
-    """
-    result: list[list[str]] = []
-    current: list[str] = []
-    for token in tokens:
-        if token in SEPARATORS:
-            if current:
-                result.append(current)
-            current = []
-        else:
-            current.append(token)
-    if current:
-        result.append(current)
-    return result
-
-
 def is_force_push(command: str) -> bool:
     """True when any shell segment is a `git push` carrying a force indicator."""
-    try:
-        tokens = shlex.split(command, comments=True)
-    except ValueError:
+    tokens = tokenize(command, comments=True)
+    if tokens is None:
         # Unparseable command. A force push is unlikely to be unparseable, and
         # blocking on ambiguity would be noisy; allow it through.
         return False
-    for segment in push_segments(tokens):
+    for segment in split_token_segments(tokens):
         if not any(is_git_token(t) for t in segment) or "push" not in segment:
             continue
         push_args = segment[segment.index("push") + 1 :]
