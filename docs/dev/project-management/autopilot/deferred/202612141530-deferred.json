@@ -139,6 +139,19 @@
       "task": "18",
       "net_lines": 41,
       "reason": "both findings required a real subprocess integration test the design doc specifically mandates; the 41-line diff is almost entirely that one mandated test plus one assertion-strengthening line, fully verified (both test files pass standalone), so the edit was kept rather than discarded and rerun through the full Tess/Ivan/Devon pipeline",
+      "prd": "00013-consolidate-pretooluse-dispatcher-v1.md",
+      "resolved": {
+        "reason": "informational record of an accepted micro-lane overrun, not a pending decision; the kept edit was already verified (both test files pass standalone) and committed"
+      }
+    },
+    {
+      "type": "deferred_decision",
+      "issue": "The subprocess fallback omits the timeout required by its specific contract. A stalled child can consume the full matcher budget before later checks run.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/dispatch.py:47",
+      "cycle": 1,
+      "action": "deferred",
+      "reason": "deferred by review-close",
       "prd": "00013-consolidate-pretooluse-dispatcher-v1.md"
     }
   ]

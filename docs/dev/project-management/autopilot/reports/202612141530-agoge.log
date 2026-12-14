@@ -1,0 +1,41 @@
+The five lanes are running: walter, heidi, wendy, peggy and trudy. judy is unarmed because the repo has nothing for a browser to open. When all five return, I'll re-check that the repo is unchanged, audit their claims and write the report.
+
+walter is back. Its two HIGH items are a lost fact prompt after a content block, and `git clean -fd` and `rm -fr` passing with no prompt. Still waiting on heidi, wendy, peggy and trudy.
+
+trudy is back with 16 findings, the most serious being that a long command times out the whole Bash gate and loses every denial. The poll-loop check was not probed. Still waiting on heidi, wendy and peggy.
+
+wendy is back. It independently confirms both the Bash gate timeout and the fact prompt lost after a content block. Still waiting on heidi and peggy.
+
+heidi is back. It confirms the lost fact prompt a third time, and adds that a crashed check now lets the call through with exit 0. Waiting on peggy, the last lane.
+
+Done. The agoge QA run on `claude-aegis` (`master`, HEAD `882c81e`) is complete, with 41 findings: 0 critical, 5 high, 14 medium, 22 low. 13 are new and 28 repeat this morning's run.
+
+**High findings**
+
+| # | Problem | New |
+|---|---|---|
+| 1 | A large command makes the Bash hook miss its 5 s limit, so even a force push gets no denial. | yes |
+| 2 | When another check blocks an edit, the corrected retry passes. You are unlikely to have seen the fact list (not confirmed in a live session). | yes |
+| 3 | `echo a;git push -f` and `bash -c 'git push -f'` are not blocked. | no |
+| 4 | `rm -fr` and `git clean -fd` run with no fact prompt. | no |
+| 5 | A crashed check lets the call through with exit 0. | yes |
+
+Findings 1, 2 and 5 come from the new single dispatcher (PRD 00013). I recommend that you fix them before the release.
+
+**Verification**
+- 34 findings were reproduced by running the hooks. 2 rest on assumed host behaviour, and 5 come from reading files only.
+- The repo's commits and tracked files did not change during the run. No tests were added, because the tree already had uncommitted changes.
+- No live Claude Code session ran, because its login refresh failed. The installed guards also blocked some probes, including the poll-loop ones.
+
+Report: `docs/dev/project-management/audit-results/agoge-2026-12-14-2.md` (with a `.json` file beside it). The profile in `meta/agoge-profile.md` is updated. Nothing is committed.
+
+**Call to action**
+
+Required: none
+
+Follow-up:
+- Walk both reports together, this one and `agoge-2026-12-14.md`: `/run-agoge --resume <report path>`. No PRDs exist for these findings until you accept them.
+- Decide finding 2 of the first report (loop mode answers `allow` for the whole command line) before the release. I did not file it again or confirm a fix.
+- Add the second report to step 4 of `plans/next-master.md`. I left the plan unchanged, because this unattended run writes only its own reports and profile.
+- Check finding 4 against intake 00021 before you make a PRD, to avoid a duplicate.
+- Current plan step: `>>> 5. Run the second batch`. It is still open in the plan. Its batch report exists, and PRD 00011 is in `prds/hold/`.

@@ -1,0 +1,555 @@
+{
+  "fixture": "claude-aegis",
+  "findings": [
+    {
+      "domain": "performance",
+      "severity": "HIGH",
+      "paths": [
+        "hooks/dispatch.py",
+        "hooks/hooks.json",
+        "hooks/validate_commit_msg.py",
+        "hooks/block_working_document_redirects.py",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "A large command makes the whole Bash gate miss its 5 s limit, so a force push gets no verdict",
+      "lanes": [
+        "peggy",
+        "trudy",
+        "heidi",
+        "wendy"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "HIGH",
+      "paths": [
+        "hooks/dispatch.py",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "mocked",
+      "title": "After another check blocks an edit, the corrected retry passes and the fact list is never shown",
+      "lanes": [
+        "heidi",
+        "walter",
+        "wendy"
+      ],
+      "downgraded": "heidi claimed verified; the symptom depends on host behaviour that was mocked"
+    },
+    {
+      "domain": "security",
+      "severity": "HIGH",
+      "paths": [
+        "hooks/block_force_push.py",
+        "hooks/shell_parse.py"
+      ],
+      "status": "verified",
+      "title": "A force push runs unblocked when a separator touches the command or the push is wrapped",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "journey",
+      "severity": "HIGH",
+      "paths": [
+        "hooks/gateguard_fact_force.py",
+        "skills/gateguard/SKILL.md"
+      ],
+      "status": "verified",
+      "title": "Common spellings of destructive commands run with no fact prompt",
+      "lanes": [
+        "walter",
+        "trudy"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "HIGH",
+      "paths": [
+        "hooks/dispatch.py",
+        "hooks/block_suppression_markers.py"
+      ],
+      "status": "verified",
+      "title": "A crashed or unimportable guard lets the call through with exit 0, so it looks like success",
+      "lanes": [
+        "heidi"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/gateguard_fact_force.py",
+        "hooks/shell_parse.py"
+      ],
+      "status": "verified",
+      "title": "Quotes in comments or around `$()` hide a destructive command from gateguard",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/validate_commit_msg.py"
+      ],
+      "status": "verified",
+      "title": "Text that says `git` many times without `commit` stalls the commit-message check",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/block_working_document_redirects.py"
+      ],
+      "status": "verified",
+      "title": "Many `>` or `tee` in one command stall the working-document check",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/shell_parse.py",
+        "hooks/block_working_document_redirects.py",
+        "hooks/block_force_push.py",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "A large quoted argument is tokenized by three checks and passes 5 s between 300 and 500 KB",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "Sixty `eval` words before a large argument make gateguard rescan it about 120 times",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/hooks.json"
+      ],
+      "status": "verified",
+      "title": "A plugin install path containing a space blocks every gated call",
+      "lanes": [
+        "heidi"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "When gate state cannot be saved, the same operation is denied forever with no reason given",
+      "lanes": [
+        "heidi"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "mocked",
+      "title": "A lone surrogate in a command turns gateguard off for that call",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/protect_config.py"
+      ],
+      "status": "verified",
+      "title": "Protected linter config can be written through another letter case or a symlink",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/block_suppression_markers.py"
+      ],
+      "status": "verified",
+      "title": "Lint-silencing comments pass in upper case, or when a narrow one is widened",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/block_invisible_unicode.py",
+        "CHANGELOG.md"
+      ],
+      "status": "verified",
+      "title": "Several invisible and bidirectional characters can be written",
+      "lanes": [
+        "trudy",
+        "wendy"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/nag_sweep_fix.py",
+        "README.md"
+      ],
+      "status": "verified",
+      "title": "After a fix commit the agent is told to run `/sweep-fix`, which the plugin does not ship",
+      "lanes": [
+        "wendy",
+        "walter"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "MEDIUM",
+      "paths": [
+        "hooks/block_poll_loops.py",
+        "README.md",
+        "CHANGELOG.md"
+      ],
+      "status": "unverified",
+      "title": "The poll-loop denial still recommends TaskOutput, which the changelog says was retired",
+      "lanes": [
+        "wendy"
+      ],
+      "downgraded": "claimed verified; evidence read the code and ran nothing"
+    },
+    {
+      "domain": "release",
+      "severity": "MEDIUM",
+      "paths": [
+        "CHANGELOG.md",
+        "hooks/validate_commit_msg.py",
+        "hooks/protect_config.py",
+        "hooks/block_suppression_markers.py",
+        "hooks/block_invisible_unicode.py"
+      ],
+      "status": "verified",
+      "title": "Several denials do not lead with a recovery step, although the changelog says they do",
+      "lanes": [
+        "wendy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "LOW",
+      "paths": [
+        "hooks/shell_parse.py"
+      ],
+      "status": "verified",
+      "title": "Many single `&` make command splitting quadratic",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "performance",
+      "severity": "LOW",
+      "paths": [
+        "hooks/block_invisible_unicode.py"
+      ],
+      "status": "verified",
+      "title": "Very large writes spend most of the 5 s in the invisible-character scan",
+      "lanes": [
+        "peggy"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "LOW",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "A damaged gate state file switches the gate off for that session",
+      "lanes": [
+        "heidi",
+        "trudy"
+      ]
+    },
+    {
+      "domain": "integration",
+      "severity": "LOW",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "Temporary state files from an interrupted write are never removed",
+      "lanes": [
+        "heidi"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/block_suppression_markers.py"
+      ],
+      "status": "verified",
+      "title": "A write over a non-UTF-8 file skips the lint-silencing check",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/validate_commit_msg.py"
+      ],
+      "status": "verified",
+      "title": "Other ways of passing a commit message skip the policy",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/block_working_document_redirects.py"
+      ],
+      "status": "verified",
+      "title": "Path and quoting variants pass the working-document redirect block",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/shell_parse.py",
+        "hooks/prefer_tools.py"
+      ],
+      "status": "verified",
+      "title": "A newline hides a banned command from the tool-preference check",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "A `..` path or a repo folder named `tmp` skips the gate",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "An invalid extra-destructive pattern protects nothing and says so only on stderr",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "security",
+      "severity": "LOW",
+      "paths": [
+        "hooks/lib/hook_flags.py"
+      ],
+      "status": "verified",
+      "title": "Dry-run mode prints the full command, including any token, to stderr",
+      "lanes": [
+        "trudy"
+      ]
+    },
+    {
+      "domain": "journey",
+      "severity": "LOW",
+      "paths": [
+        "hooks/prefer_tools.py"
+      ],
+      "status": "verified",
+      "title": "Writing a file with a `cat` heredoc is denied with advice to use Read",
+      "lanes": [
+        "walter"
+      ]
+    },
+    {
+      "domain": "journey",
+      "severity": "LOW",
+      "paths": [
+        "skills/gateguard/SKILL.md",
+        "hooks/gateguard_fact_force.py"
+      ],
+      "status": "verified",
+      "title": "Files under temp directories are never gated, and the skill does not say so",
+      "lanes": [
+        "walter"
+      ]
+    },
+    {
+      "domain": "journey",
+      "severity": "LOW",
+      "paths": [
+        "hooks/prefer_tools.py",
+        "README.md"
+      ],
+      "status": "verified",
+      "title": "In loop mode, dry run shows no preview for the tool-preference check",
+      "lanes": [
+        "walter"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        ".claude-plugin/plugin.json",
+        ".claude-plugin/marketplace.json",
+        "README.md"
+      ],
+      "status": "unverified",
+      "title": "The plugin listing says eight hooks and omits the invisible-character guard",
+      "lanes": [
+        "wendy"
+      ],
+      "downgraded": "claimed verified; evidence read files and ran nothing"
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        ".claude-plugin/marketplace.json"
+      ],
+      "status": "verified",
+      "title": "The published marketplace entry says aegis has five hooks",
+      "lanes": [
+        "wendy"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "CHANGELOG.md"
+      ],
+      "status": "unverified",
+      "title": "The changelog says an edit used to start 4 processes; the last release starts 3",
+      "lanes": [
+        "wendy"
+      ],
+      "downgraded": "claimed verified; evidence read a file from git and ran nothing"
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        "hooks/lib/hook_flags.py"
+      ],
+      "status": "verified",
+      "title": "A disabled hook does not show what it would have done, although README says so",
+      "lanes": [
+        "wendy"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        "hooks/nag_sweep_fix.py"
+      ],
+      "status": "verified",
+      "title": "The post-commit reminder ignores disable and dry-run, and README does not say so",
+      "lanes": [
+        "wendy"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        "hooks/block_suppression_markers.py"
+      ],
+      "status": "unverified",
+      "title": "README claims suppression checks for 12 languages; the patterns name 7",
+      "lanes": [
+        "wendy"
+      ],
+      "downgraded": "claimed verified; evidence read the pattern table"
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        "hooks/protect_config.py",
+        "hooks/gateguard_fact_force.py",
+        "hooks/validate_commit_msg.py",
+        "hooks/block_invisible_unicode.py"
+      ],
+      "status": "verified",
+      "title": "README says denials cite `rules/` files; several do not",
+      "lanes": [
+        "wendy"
+      ]
+    },
+    {
+      "domain": "release",
+      "severity": "LOW",
+      "paths": [
+        "README.md",
+        "skills/gateguard/SKILL.md"
+      ],
+      "status": "unverified",
+      "title": "README says the gateguard skill uses Grep and Glob, which 0.3.1 removed",
+      "lanes": [
+        "wendy"
+      ],
+      "downgraded": "claimed verified; evidence was a file read"
+    }
+  ],
+  "authorization": {
+    "route": "invocation",
+    "source": "autoclaude-drain"
+  },
+  "target_integrity": {
+    "status": "unchanged",
+    "violations": [],
+    "touched": []
+  }
+}

@@ -1,0 +1,245 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612141530",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00008-block-invisible-unicode-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 5,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00010-guard-gateguard-transcript-parse-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 3,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00012-exempt-docs-from-suppression-scan-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 14,
+        "escalated_decisions": 0,
+        "tasks_completed": 7,
+        "tasks_total": 7,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00013-consolidate-pretooluse-dispatcher-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 9,
+        "escalated_decisions": 0,
+        "tasks_completed": 19,
+        "tasks_total": 19,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.4.1",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_head_sha": "f189e3163f7e8b54afc96eeb58ef729a06931c9e",
+    "catchup_completed_at": "2026-12-14T14:35:00Z",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00016-triage-r5-346a1d7-v1.md",
+      "00017-triage-the-nested-payload-fix-still-misses-the-v1.md",
+      "00018-triage-task-8-closes-the-two-tested-substitutio-v1.md"
+    ]
+  },
+  "prd": "00013-consolidate-pretooluse-dispatcher-v1.md",
+  "catchup_mode": "force",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612141530",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-14T08:58:04Z"
+  },
+  "tasks_total": 0,
+  "qwen_preflight": {
+    "batch_id": "202612141530",
+    "verdict": "healthy",
+    "detail": null,
+    "checked_at": "2026-12-14T10:10:00Z"
+  },
+  "tasks_completed": 0,
+  "cycle": 1,
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00008-block-invisible-unicode-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00008-block-invisible-unicode-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00010-guard-gateguard-transcript-parse-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00010-guard-gateguard-transcript-parse-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00011-extract-shared-shell-parser-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00012-exempt-docs-from-suppression-scan-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00012-exempt-docs-from-suppression-scan-v1-review-1.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00013-consolidate-pretooluse-dispatcher-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00013-consolidate-pretooluse-dispatcher-v1-review-1.md::tail-sweep"
+  ],
+  "phases_completed": [
+    "review"
+  ],
+  "replan_count": 0,
+  "gate": {
+    "tests_line": "511 passed, 332 subtests passed in 11.65s"
+  },
+  "qwen_gate_failures_consecutive": 0,
+  "codex_probe": {
+    "batch_id": "202612141530",
+    "verdict": "unhealthy",
+    "backend": "codex",
+    "detail": "probe could not create the nonce file: PreToolUse hook blocked the shell redirect into docs/dev/tmp/ and the patch tool failed",
+    "hook_doctor": "stale: _common.py",
+    "checked_at": "2026-12-14T12:47:00Z"
+  },
+  "contract_card": "step: PRD 00013 review cycle 1 CONVERGED and finalized (phase-done --outcome converged). Tail sweep tasks 16-19 all completed via micro lane, Pat-reviewed clean, 723/723 tests pass (dev/bin/release-checks). phase/next_phase now \"done\".\ninvariants: Do NOT reopen review. Do NOT re-run work. Next session runs Phase 9 (phase-done.md): verified wip->done move, batch report, more-PRDs check.\nnext: next session enters Phase 9 finalize for 00013-consolidate-pretooluse-dispatcher-v1.md.",
+  "prd_budget_since": "2026-12-14T13:21:05Z",
+  "design_mode": "run",
+  "design_doc": "docs/dev/project-management/designs/00013-consolidate-pretooluse-dispatcher-v1-design.md",
+  "tasks": [],
+  "autonomous_decisions": [
+    {
+      "type": "assumed-ambiguity",
+      "question": "PRD and design doc both count 3 checks on PreToolUse[Edit|Write|MultiEdit], but hooks.json now registers 4 (block_invisible_unicode.py, added by PRD 00008 after 00013 was written).",
+      "assumption": "dispatch.ROUTES mirrors the registered set, not the PRD's stale count: protect_config, block_suppression_markers, block_invisible_unicode, gateguard_fact_force. Dropping a registered check would silently disable a shipped policy and break the zero-behavior-change metric.",
+      "label": "autonomous"
+    },
+    {
+      "issue": "Nine single-voice medium/low findings discarded (R2, R4, R7, R12, R14, R15, R16, R19, R22); one 2/3 finding deferred as a PRD-vs-task-contract conflict (R3, subprocess fallback timeout); eight consensus medium findings swept into the tail sweep (R1, R5, R6, R8, R9, R10, R11, R13)",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "discard 9, defer 1, sweep 8",
+      "reason": "Cycle 1 converged: no critical or high finding, and the doubt-roster constraint gate certified. Single-voice medium/low rows are discarded per the gate's single-voice rule and recorded in the ledger; R3 contradicts the PRD's explicit no-per-check-timeout decision, so it is deferred rather than implemented; the eight multi-voice rows are swept by normal work tasks before finalize."
+    },
+    {
+      "cycle": 1,
+      "issue": "Real PreToolUse envelopes always carry an identical `hookEventName: \"PreToolUse\"` (prefer_tools.py:145, gateguard_fact_force.py:713). `_merge_inner` warns \"dropped hookSpecificOutput key 'hookEventName'\" whenever any two envelopes meet, e.g. a loop-mode prefer_tools advisory plus a gateguard deny, even though the values are equal and nothing is lost. Skip the warning when `merged[key] == value`. The dispatch tests use stub envelopes without `hookEventName`, so this real shape is untested. Add a case that merges the real prefer_tools allow envelope with the gateguard deny envelope.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "`_aggregate` takes a parallel optional names list solely to support tests that omit check identity. Carry each name with its result so collision messages always identify the check and result order cannot misattribute a warning; the `names=None` placeholder \"a routed check\" branch is reachable only from tests.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The required overlap test uses stub envelopes. It cannot catch a change to the actual `prefer_tools` advisory, gateguard denial, or their routing. Add a dispatcher subprocess test with both real checks, isolated gateguard state, and assertions for the final deny, fact list, and advisory.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The completeness assertion accepts registration under any event as evidence that a script is covered, and hedges with `or`: a PreToolUse check moved to PostToolUse, or a new PreToolUse script registered directly in hooks.json and bypassing the dispatcher, still satisfies it. Assert the exact three PreToolUse dispatcher registrations, check PreToolUse membership in `ROUTES`, and check `nag_sweep_fix.py` under PostToolUse separately.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The supplied base replay reports that `test_payload_reaches_main_through_read_input` passes against the pre-change code. Make the assertion require the payload to reach the callback through `capture_main`, and confirm the test fails when that transfer is removed.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The supplied base replay reports that `test_monitor_payload_gets_same_triple_as_bash_payload` passes against the pre-change code. Consolidate this comparison into the existing parity cases that assert the expected Monitor decision.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The supplied base replay reports that `test_run_fails_open_on_malformed_payloads_as_subprocess` passes against the pre-change code. Require both entry points to return the same explicit allow result for malformed fields.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The supplied base replay reports that `test_run_loop_advisory_envelope_bytes_match_subprocess` passes against the pre-change code. Fold its fixture into the real dispatcher overlap test or pin the full expected advisory independently.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    }
+  ],
+  "work_start_sha": "cb0c4bef2464bf68439c2bb2de92ca72fc34341c",
+  "repo_root": "/Users/bob/git/src/github.com/buvis/claude-aegis",
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "deferred_decisions": [
+    {
+      "cycle": 1,
+      "issue": "The subprocess fallback omits the timeout required by its specific contract. A stalled child can consume the full matcher budget before later checks run.",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/dispatch.py:47",
+      "action": "deferred",
+      "reason": "deferred by review-close"
+    }
+  ],
+  "rework_task_ids": [
+    "16",
+    "17",
+    "18",
+    "19"
+  ]
+}
