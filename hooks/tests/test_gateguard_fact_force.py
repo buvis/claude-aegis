@@ -636,5 +636,109 @@ class TestLineOneAndClosingLine(GateGuardTestCase):
         self._assert_pinned(self.run_hook(payload))
 
 
+_RUN_ENV_KEYS = ("GATEGUARD_STATE_DIR", "GATEGUARD_EXEMPT_GLOBS", *_SESSION_ENV)
+
+
+def _load_gateguard_module():
+    spec = importlib.util.spec_from_file_location("gateguard_fact_force", HOOK)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestRunParity(GateGuardTestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.module = _load_gateguard_module()
+        saved = {k: os.environ.get(k) for k in _RUN_ENV_KEYS}
+        for k in _RUN_ENV_KEYS:
+            os.environ.pop(k, None)
+        os.environ["GATEGUARD_STATE_DIR"] = str(self.state_dir)
+        self.addCleanup(self._restore_env, saved)
+
+    @staticmethod
+    def _restore_env(saved):
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def _clear_state(self):
+        for f in self.state_dir.iterdir():
+            if f.is_file():
+                f.unlink()
+
+    def assert_parity(self, payload):
+        # Each path starts from an empty state dir so neither sees the other's marks.
+        with self.subTest(payload=payload):
+            self._clear_state()
+            sub = self.run_hook(payload)
+            expected = (sub.returncode, sub.stdout, sub.stderr)
+            self._clear_state()
+            actual = self.module.run(payload)
+            self.assertEqual(actual, expected)
+        return actual
+
+    def assert_deny(self, actual):
+        code, out, _ = actual
+        self.assertEqual(code, 0, "hook must always exit 0")
+        env = json.loads(out)
+        hso = env["hookSpecificOutput"]
+        self.assertEqual(hso["permissionDecision"], "deny")
+        self.assertTrue(hso["permissionDecisionReason"].startswith("[Fact-Forcing Gate]"))
+
+    def assert_allow(self, actual):
+        self.assertEqual(actual[0], 0, "hook must always exit 0")
+        self.assertEqual(actual[1], "", "allow must leave stdout empty")
+
+    def test_run_denies_unread_edit_with_same_envelope_as_subprocess(self):
+        self.assert_deny(self.assert_parity(self.edit("/proj/mod.py", session="rp1")))
+
+    def test_run_denies_new_code_write_with_same_envelope_as_subprocess(self):
+        payload = self.edit("/proj/new_mod.py", session="rp2", tool="Write")
+        self.assert_deny(self.assert_parity(payload))
+
+    def test_run_denies_multiedit_with_same_envelope_as_subprocess(self):
+        payload = {
+            "tool_name": "MultiEdit",
+            "tool_input": {
+                "file_path": "/proj/mod.py",
+                "edits": [{"old_string": "a", "new_string": "b"}],
+            },
+            "session_id": "rp3",
+        }
+        self.assert_deny(self.assert_parity(payload))
+
+    def test_run_denies_destructive_bash_with_same_envelope_as_subprocess(self):
+        payload = {"tool_name": "Bash", "tool_input": {"command": "rm -rf build"}, "session_id": "rp4"}
+        self.assert_deny(self.assert_parity(payload))
+
+    def test_run_allows_markdown_edit_with_empty_stdout_as_subprocess(self):
+        self.assert_allow(self.assert_parity(self.edit("/proj/README.md", session="rp5")))
+
+    def test_run_allows_plain_bash_with_empty_stdout_as_subprocess(self):
+        payload = {"tool_name": "Bash", "tool_input": {"command": "ls -la"}, "session_id": "rp6"}
+        self.assert_allow(self.assert_parity(payload))
+
+    def test_run_denies_near_miss_working_doc_path_as_subprocess(self):
+        # Substring of the exempt segment must not exempt the path.
+        path = "/srv/docs/dev/project-management.backup/code.py"
+        self.assert_deny(self.assert_parity(self.edit(path, session="rp7")))
+
+    def test_run_fails_open_on_malformed_payloads_as_subprocess(self):
+        payloads = [
+            {},
+            {"tool_input": {}},
+            {"tool_name": "Edit", "tool_input": "notadict"},
+            {"tool_name": "Bash", "tool_input": {"command": ["x"]}},
+        ]
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                self.assert_allow(self.assert_parity(payload))
+
+
 if __name__ == "__main__":
     unittest.main()
