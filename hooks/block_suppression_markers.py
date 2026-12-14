@@ -6,8 +6,9 @@ Policy: aegis/rules/coding-style.md (Warnings section).
 Exit 0 = allow, Exit 2 = block."""
 
 import re
+import sys
 
-from _common import WORKING_DOC_EXTENSIONS, allow, read_input
+from _common import WORKING_DOC_EXTENSIONS, allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
 
 _HOOK_ID = "block_suppression_markers"
@@ -103,5 +104,14 @@ def main() -> None:
     emit("block", "\n".join(lines), hook_id=_HOOK_ID, ctx=ctx)
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    main()
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
