@@ -5,9 +5,10 @@ Policy: aegis/rules/working-documents.md.
 """
 
 import re
+import sys
 from os.path import basename
 
-from _common import allow, read_input
+from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
 from shell_parse import quoted_spans, split_segments, tokenize
 
@@ -90,5 +91,14 @@ def main() -> None:
     emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
+def run(payload: dict) -> tuple[int, str, str]:
+    return capture_main(main, payload)
+
+
 if __name__ == "__main__":
-    main()
+    _code, _out, _err = run(read_input())
+    if _out:
+        sys.stdout.write(_out)
+    if _err:
+        sys.stderr.write(_err)
+    sys.exit(_code)
