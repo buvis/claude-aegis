@@ -6,8 +6,12 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HOOK = Path(__file__).resolve().parents[1] / "prefer_tools.py"
+sys.path.insert(0, str(HOOK.parent))
+
+import prefer_tools
 
 # The interactive (non-loop) case: today's unchanged deny behavior must be
 # pinned against an environment that does NOT carry _AUTOPILOT_LOOP, even if
@@ -610,6 +614,98 @@ class TestA6ParsingGaps(unittest.TestCase):
         # slip past the deny.
         r = run_hook("uv sync |& grep error", env=NO_LOOP_ENV)
         self.assertEqual(r.returncode, 2)
+
+
+def hook_triple(payload: dict, env: dict[str, str]) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+        env=env,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+def run_in_process(payload: dict, env: dict[str, str]) -> tuple[int, str, str]:
+    with mock.patch.dict(os.environ, env, clear=True):
+        return prefer_tools.run(payload)
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict], env: dict[str, str]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = hook_triple(payload, env)
+                actual = run_in_process(payload, env)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        payloads = [
+            {"tool_input": {"command": "rg foo"}},
+            {"tool_input": {"command": "jq '.x' file"}},
+            {"tool_input": {"command": "cmd | tail -20"}},
+        ]
+        codes = self.assert_parity(payloads, NO_LOOP_ENV)
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        payloads = [
+            {"tool_input": {"command": "cat file"}},
+            {"tool_input": {"command": "grep -r foo ."}},
+            {"tool_input": {"command": "cmd | tail -20 file.log"}},
+        ]
+        codes = self.assert_parity(payloads, NO_LOOP_ENV)
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_empty_and_missing_command(self) -> None:
+        payloads = [{}, {"tool_input": {}}, {"tool_input": {"command": ""}}]
+        codes = self.assert_parity(payloads, NO_LOOP_ENV)
+        self.assertEqual(codes, {0})
+
+    def test_run_block_reason_goes_to_stderr_not_stdout(self) -> None:
+        code, out, err = run_in_process(
+            {"tool_input": {"command": "cat file"}}, NO_LOOP_ENV
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("Read", err)
+
+    def test_run_blocks_cat_but_allows_rg_of_same_shape(self) -> None:
+        blocked = run_in_process({"tool_input": {"command": "cat file"}}, NO_LOOP_ENV)
+        allowed = run_in_process({"tool_input": {"command": "rg file"}}, NO_LOOP_ENV)
+        self.assertEqual(blocked[0], 2)
+        self.assertEqual(allowed, (0, "", ""))
+
+    def test_run_loop_advisory_envelope_bytes_match_subprocess(self) -> None:
+        for loop_value in ["1", ""]:
+            env = _env_with_loop(loop_value)
+            for cmd in ["cat file", "grep -r foo ."]:
+                payload = {"tool_input": {"command": cmd}}
+                with self.subTest(loop_value=loop_value, cmd=cmd):
+                    expected = hook_triple(payload, env)
+                    actual = run_in_process(payload, env)
+                    self.assertEqual(actual, expected)
+                    self.assertEqual(actual[0], 0)
+                    hso = json.loads(actual[1])["hookSpecificOutput"]
+                    self.assertEqual(hso["permissionDecision"], "allow")
+                    self.assertTrue(hso["additionalContext"])
+
+    def test_run_loop_advisory_names_the_denied_binary_per_command(self) -> None:
+        env = _env_with_loop("1")
+        cat_out = run_in_process({"tool_input": {"command": "cat file"}}, env)[1]
+        grep_out = run_in_process({"tool_input": {"command": "grep -r foo ."}}, env)[1]
+        cat_ctx = json.loads(cat_out)["hookSpecificOutput"]["additionalContext"]
+        grep_ctx = json.loads(grep_out)["hookSpecificOutput"]["additionalContext"]
+        self.assertIn("cat", cat_ctx)
+        self.assertIn("grep", grep_ctx)
+        self.assertNotEqual(cat_ctx, grep_ctx)
 
 
 if __name__ == "__main__":
