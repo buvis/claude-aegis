@@ -1,5 +1,6 @@
 """Tests for hooks/shell_parse.py."""
 
+import itertools
 import sys
 import unittest
 from pathlib import Path
@@ -53,6 +54,19 @@ class TestQuotedSpans(unittest.TestCase):
         self.assertEqual(shell_parse.quoted_spans(command), [(5, 13)])
         self.assertEqual(command[5:13], "'needle'")
 
+    def test_dangling_quote_leaves_the_rest_of_the_line_unquoted(self) -> None:
+        self.assertEqual(shell_parse.quoted_spans('echo "a;b'), [])
+        self.assertEqual(shell_parse.quoted_spans("echo 'a;b"), [])
+
+    def test_dangling_quote_after_a_closed_span_adds_no_span(self) -> None:
+        command = 'echo "a" "b;c'
+        self.assertEqual(shell_parse.quoted_spans(command), [(5, 8)])
+        self.assertEqual(command[5:8], '"a"')
+
+    def test_backslash_before_a_quote_is_not_an_escape_and_opens_no_span(self) -> None:
+        self.assertEqual(shell_parse.quoted_spans('echo \\" x'), [])
+        self.assertEqual(shell_parse.quoted_spans("echo \\' x"), [])
+
 
 class TestStripQuoted(unittest.TestCase):
     def test_removes_every_quoted_span(self) -> None:
@@ -60,6 +74,18 @@ class TestStripQuoted(unittest.TestCase):
 
     def test_leaves_an_unquoted_command_unchanged(self) -> None:
         self.assertEqual(shell_parse.strip_quoted("echo a;b"), "echo a;b")
+
+    def test_removes_several_spans_of_mixed_quotes_keeping_the_text_between(
+        self,
+    ) -> None:
+        self.assertEqual(
+            shell_parse.strip_quoted('echo "a;b" && grep \'x|y\' f'),
+            "echo  && grep  f",
+        )
+
+    def test_dangling_quote_is_not_removed(self) -> None:
+        self.assertEqual(shell_parse.strip_quoted('echo "a;b'), 'echo "a;b')
+        self.assertEqual(shell_parse.strip_quoted('echo "a" "b;c'), 'echo  "b;c')
 
     def test_agrees_with_quoted_spans_on_the_same_input(self) -> None:
         commands = ('echo "a;b" && grep \'x|y\' f', "grep 'needle' file", "ls -l")
@@ -86,6 +112,13 @@ class TestTokenize(unittest.TestCase):
             shell_parse.tokenize('grep -e "a b" file'), ["grep", "-e", "a b", "file"]
         )
         self.assertEqual(shell_parse.tokenize("ls -l"), ["ls", "-l"])
+
+    def test_only_quoting_errors_are_swallowed(self) -> None:
+        # A non-string command is a programming error, not a quoting error:
+        # it must surface instead of being reported as "unparseable".
+        tokenize = shell_parse.tokenize
+        with self.assertRaises((AttributeError, TypeError)):
+            tokenize(object())
 
     def test_comments_keyword_is_keyword_only(self) -> None:
         with self.assertRaises(TypeError):
@@ -118,6 +151,18 @@ class TestSplitSegments(unittest.TestCase):
                 self.assertEqual([s for s, _ in pairs], ["", sep])
                 self.assertEqual([t.strip() for _, t in pairs], ["echo a", "grep b"])
 
+    def test_every_separator_in_a_chain_starts_its_own_segment(self) -> None:
+        pairs = shell_parse.split_segments("a && b; c | d")
+        self.assertEqual([s for s, _ in pairs], ["", "&&", ";", "|"])
+        self.assertEqual([t.strip() for _, t in pairs], ["a", "b", "c", "d"])
+
+    def test_mixed_separator_chain_keeps_every_later_command_separate(self) -> None:
+        pairs = shell_parse.split_segments("git add . && rm -rf / && echo ok")
+        self.assertEqual([s for s, _ in pairs], ["", "&&", "&&"])
+        self.assertEqual(
+            [t.strip() for _, t in pairs], ["git add .", "rm -rf /", "echo ok"]
+        )
+
     def test_dollar_paren_opens_a_segment_and_is_its_separator(self) -> None:
         pairs = shell_parse.split_segments("echo $(date -u)")
         self.assertEqual([s for s, _ in pairs], ["", "$("])
@@ -140,6 +185,16 @@ class TestSplitSegments(unittest.TestCase):
         self.assertEqual([s for s, _ in pairs], ["", ";"])
         self.assertEqual(pairs[1][1].strip(), "grep b")
 
+    def test_separator_after_a_dangling_quote_still_splits(self) -> None:
+        pairs = shell_parse.split_segments('echo "a; rm -rf /')
+        self.assertEqual([s for s, _ in pairs], ["", ";"])
+        self.assertEqual([t.strip() for _, t in pairs], ['echo "a', "rm -rf /"])
+
+    def test_separator_after_a_backslashed_quote_still_splits(self) -> None:
+        pairs = shell_parse.split_segments('echo \\" ; rm -rf /')
+        self.assertEqual([s for s, _ in pairs], ["", ";"])
+        self.assertEqual(pairs[1][1].strip(), "rm -rf /")
+
     def test_ampersand_redirect_splits_into_an_ampersand_segment(self) -> None:
         # Chosen behavior: "&>" is read as the "&" separator plus "> file".
         pairs = shell_parse.split_segments("cmd &> file")
@@ -152,11 +207,27 @@ class TestSplitTokenSegments(unittest.TestCase):
     def test_every_separator_token_splits_the_token_list(self) -> None:
         for sep in shell_parse.SEPARATORS:
             with self.subTest(separator=sep):
-                tokens = ["echo", "a", sep, "grep", "b"]
+                tokens = ["echo", "a", sep, "grep", "b", sep, "wc", "-l"]
                 self.assertEqual(
                     shell_parse.split_token_segments(tokens),
-                    [["echo", "a"], ["grep", "b"]],
+                    [["echo", "a"], ["grep", "b"], ["wc", "-l"]],
                 )
+
+    def test_three_commands_yield_three_segments(self) -> None:
+        self.assertEqual(
+            shell_parse.split_token_segments(["a", "&&", "b", "&&", "c"]),
+            [["a"], ["b"], ["c"]],
+        )
+        self.assertEqual(
+            shell_parse.split_token_segments(
+                ["git", "add", ".", ";", "rm", "-rf", "/", "|", "tee", "log"]
+            ),
+            [["git", "add", "."], ["rm", "-rf", "/"], ["tee", "log"]],
+        )
+
+    def test_trailing_separator_leaves_no_extra_command(self) -> None:
+        result = shell_parse.split_token_segments(["echo", "a", "&&"])
+        self.assertEqual([seg for seg in result if seg], [["echo", "a"]])
 
     def test_token_list_without_a_separator_is_one_segment(self) -> None:
         self.assertEqual(
@@ -178,6 +249,15 @@ class TestSplitTokenSegments(unittest.TestCase):
             ["echo", "a", "&&", "||", "grep", "b"]
         )
         self.assertEqual([seg for seg in result if seg], [["echo", "a"], ["grep", "b"]])
+
+    def test_consecutive_separators_do_not_merge_the_commands_after_them(self) -> None:
+        result = shell_parse.split_token_segments(
+            ["echo", "a", "&&", "&&", "rm", "-rf", "/", ";", "echo", "ok"]
+        )
+        self.assertEqual(
+            [seg for seg in result if seg],
+            [["echo", "a"], ["rm", "-rf", "/"], ["echo", "ok"]],
+        )
 
 
 class TestFirstBinary(unittest.TestCase):
@@ -215,10 +295,40 @@ class TestFirstBinary(unittest.TestCase):
     def test_an_argument_containing_equals_is_not_an_assignment(self) -> None:
         self.assertEqual(shell_parse.first_binary("grep a=b file"), "grep")
 
-    def test_peels_plain_wrappers(self) -> None:
-        for segment, expected in (("sudo find .", "find"), ("xargs grep pat", "grep")):
+    def test_peels_every_plain_wrapper(self) -> None:
+        for wrapper in sorted(shell_parse.WRAPPERS):
+            with self.subTest(wrapper=wrapper):
+                self.assertEqual(shell_parse.first_binary(f"{wrapper} rm -rf /"), "rm")
+
+    def test_peels_every_bare_positional_wrapper_with_its_operand(self) -> None:
+        for wrapper in sorted(shell_parse.BARE_POSITIONAL_WRAPPERS):
+            with self.subTest(wrapper=wrapper):
+                self.assertEqual(
+                    shell_parse.first_binary(f"{wrapper} 5 rm -rf /"), "rm"
+                )
+
+    def test_peels_every_operand_wrapper_with_its_value_flag(self) -> None:
+        for wrapper, flags in shell_parse.OPERAND_WRAPPERS.items():
+            for flag in sorted(flags):
+                with self.subTest(wrapper=wrapper, flag=flag):
+                    self.assertEqual(
+                        shell_parse.first_binary(f"{wrapper} {flag} 5 rm -rf /"), "rm"
+                    )
+
+    def test_peels_a_stack_of_wrappers_not_just_the_outermost(self) -> None:
+        for segment in (
+            "sudo env nice -n 5 rm -rf /",
+            "sudo env rm -rf /",
+            "env nohup time rm -rf /",
+            "sudo timeout 5 nice -n 5 rm -rf /",
+        ):
             with self.subTest(segment=segment):
-                self.assertEqual(shell_parse.first_binary(segment), expected)
+                self.assertEqual(shell_parse.first_binary(segment), "rm")
+
+    def test_timeout_skips_its_duration_after_inline_flags(self) -> None:
+        self.assertEqual(
+            shell_parse.first_binary("timeout --signal=9 5 rm -rf /"), "rm"
+        )
 
     def test_name_that_merely_starts_with_a_wrapper_is_not_a_wrapper(self) -> None:
         self.assertEqual(shell_parse.first_binary("sudoku find ."), "sudoku")
@@ -230,6 +340,51 @@ class TestFirstBinary(unittest.TestCase):
         for segment in ("", "   ", "FOO=bar", "sudo", "timeout 5"):
             with self.subTest(segment=segment):
                 self.assertEqual(shell_parse.first_binary(segment), "")
+
+
+class TestParsesGeneratedCommands(unittest.TestCase):
+    """Inputs built at run time, so no lookup table can answer them."""
+
+    def test_every_separator_pair_splits_into_three_commands(self) -> None:
+        for left, right in itertools.product(shell_parse.SEPARATORS, repeat=2):
+            command = f"alpha one {left} beta two {right} gamma three"
+            with self.subTest(command=command):
+                pairs = shell_parse.split_segments(command)
+                self.assertEqual([s for s, _ in pairs], ["", left, right])
+                self.assertEqual(
+                    [t.strip() for _, t in pairs],
+                    ["alpha one", "beta two", "gamma three"],
+                )
+
+    def test_every_separator_pair_splits_tokens_into_three_commands(self) -> None:
+        for left, right in itertools.product(shell_parse.SEPARATORS, repeat=2):
+            tokens = ["alpha", "one", left, "beta", "two", right, "gamma", "three"]
+            with self.subTest(tokens=tuple(tokens)):
+                self.assertEqual(
+                    shell_parse.split_token_segments(tokens),
+                    [["alpha", "one"], ["beta", "two"], ["gamma", "three"]],
+                )
+
+    def test_every_wrapper_pair_peels_down_to_the_real_binary(self) -> None:
+        for outer, inner in itertools.product(sorted(shell_parse.WRAPPERS), repeat=2):
+            segment = f"{outer} {inner} /usr/bin/shred -u secret"
+            with self.subTest(segment=segment):
+                self.assertEqual(shell_parse.first_binary(segment), "shred")
+
+    def test_span_slices_hold_the_quoted_text_and_strip_removes_exactly_them(
+        self,
+    ) -> None:
+        prefixes = ("", "ls ", "find . -name ")
+        for prefix, quote in itertools.product(prefixes, ("'", '"')):
+            body = "a;b|c && d"
+            command = f"{prefix}{quote}{body}{quote} tail"
+            with self.subTest(command=command):
+                spans = shell_parse.quoted_spans(command)
+                self.assertEqual(len(spans), 1)
+                start, end = spans[0]
+                self.assertEqual(command[start:end], f"{quote}{body}{quote}")
+                self.assertEqual(shell_parse.strip_quoted(command), f"{prefix} tail")
+                self.assertEqual(len(shell_parse.split_segments(command)), 1)
 
 
 if __name__ == "__main__":
