@@ -3,7 +3,6 @@
 import itertools
 import sys
 import unittest
-from os.path import basename
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
@@ -325,17 +324,17 @@ class TestPeelCommand(unittest.TestCase):
     def test_first_binary_agrees_with_the_peel_it_wraps(self) -> None:
         # first_binary and peel_command must never disagree about where the
         # command word is: two copies of this peel drifted apart once already.
-        for command in (
-            "nice -n 5 xargs tail -5",
-            "timeout 5 grep pat",
-            "sudo env A=b nice -n 5 rm -rf /",
-            "LC_ALL=C grep x",
-            "$(/bin/cat file)",
+        for command, word, name in (
+            ("nice -n 5 xargs tail -5", "tail", "tail"),
+            ("timeout 5 grep pat", "grep", "grep"),
+            ("sudo env A=b nice -n 5 rm -rf /", "rm", "rm"),
+            ("LC_ALL=C grep x", "grep", "grep"),
+            ("$(/bin/cat file)", "/bin/cat", "cat"),
         ):
             with self.subTest(command=command):
                 i, tokens, _ = shell_parse.peel_command(command)
-                expected = basename(tokens[i]) if i < len(tokens) else ""
-                self.assertEqual(shell_parse.first_binary(command), expected)
+                self.assertEqual(tokens[i], word)
+                self.assertEqual(shell_parse.first_binary(command), name)
 
 
 class TestFirstBinary(unittest.TestCase):
