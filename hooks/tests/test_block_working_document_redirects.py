@@ -143,6 +143,57 @@ class TestBlocks(unittest.TestCase):
                 r = run_hook(cmd)
                 self.assertEqual(r.returncode, 2)
 
+    def test_redirect_inside_payload_of_other_launchers_still_blocked(self) -> None:
+        # `fish`, `csh` and `tcsh` take `-c` like the POSIX shells, `su -c`
+        # runs its argument through a shell, `watch` hands its arguments to
+        # `sh -c`, and `trap` runs its argument later. A subshell paren glued
+        # to the shell name hides nothing. The quotes delimit a payload in each.
+        for cmd in (
+            'fish -c "echo x > docs/dev/tmp/y"',
+            'csh -c "echo x > docs/dev/tmp/y"',
+            'tcsh -c "echo x > docs/dev/tmp/y"',
+            'ash -c "echo x > docs/dev/tmp/y"',
+            'mksh -c "echo x > docs/dev/tmp/y"',
+            'su -c "echo x > docs/dev/tmp/y"',
+            'watch "echo x > docs/dev/tmp/y"',
+            'watch -n 1 "echo x > docs/dev/tmp/y"',
+            "trap 'echo x > docs/dev/tmp/y' EXIT",
+            '(bash -c "echo x > docs/dev/tmp/y")',
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("shell redirect", r.stderr)
+
+    def test_escaped_quote_does_not_hide_an_active_redirect(self) -> None:
+        # A backslash-escaped quote is a literal character. The quote regex
+        # reads it as a delimiter, so the text between two of them is not
+        # quoted and a redirect in it is real.
+        cases = [
+            ('echo \\"x > docs/dev/tmp/y; echo \\"', "shell redirect"),
+            ("echo \\'x > docs/dev/tmp/y; echo \\'", "shell redirect"),
+            ('echo \\"x | tee docs/dev/tmp/y; echo \\"', "`tee` writes"),
+        ]
+        for cmd, fragment in cases:
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn(fragment, r.stderr)
+
+    def test_quote_characters_in_comments_do_not_hide_a_redirect(self) -> None:
+        # A quote character in a comment delimits nothing, but the quote regex
+        # pairs the two apostrophes across the lines and covers the operator.
+        r = run_hook("# don't forget\necho x > docs/dev/tmp/y\n# it's done")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
+    def test_quote_characters_in_a_here_document_do_not_hide_a_redirect(self) -> None:
+        # The body of a here-document is data: its apostrophe opens nothing,
+        # but the quote regex pairs it with the one on the last line.
+        r = run_hook("cat <<EOF\nit's here\nEOF\necho x > docs/dev/tmp/y\necho it's")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
     def test_unparseable_quoting_fails_closed_and_blocks(self) -> None:
         # An unterminated quote makes the token scan unreliable, so the hook
         # must keep the stricter pre-carve-out view rather than fail open.
@@ -256,6 +307,35 @@ class TestAllows(unittest.TestCase):
     def test_redirect_operator_inside_quoted_message_allowed(self) -> None:
         # The `>` sits inside the quoted commit message, so it is plain text.
         r = run_hook('git commit -m "block > docs/dev/tmp/"')
+        self.assertEqual(r.returncode, 0)
+
+    def test_substitution_syntax_inside_single_quoted_message_allowed(self) -> None:
+        # Substitution never runs inside single quotes, so a `$(` or a
+        # backtick there is plain text and the message keeps its carve-out.
+        for cmd in (
+            "git commit -m 'block `> docs/dev/tmp/` redirects'",
+            "git commit -m 'use $(x), not > docs/dev/tmp/'",
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 0)
+
+    def test_quoted_message_keeps_its_carve_out_across_lines(self) -> None:
+        # A newline inside or after a quoted message changes nothing, and a
+        # `#` inside the message is not a comment.
+        for cmd in (
+            'git commit -m "docs: move plan\n\na.md -> docs/dev/tmp/a.md"',
+            'git commit -m "block > docs/dev/tmp/"\n',
+            'git commit -m "fix #12: block > docs/dev/tmp/"',
+        ):
+            with self.subTest(command=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 0)
+
+    def test_runner_name_as_a_plain_word_keeps_the_carve_out(self) -> None:
+        # `watch` runs a payload only as the command itself, not as the
+        # subcommand of another program.
+        r = run_hook('git commit -m "plans -> docs/dev/tmp/" && gh run watch')
         self.assertEqual(r.returncode, 0)
 
     def test_allows_empty_command(self) -> None:

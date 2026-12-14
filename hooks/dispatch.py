@@ -111,6 +111,7 @@ def _aggregate(results: list[tuple[int, str, str]], names: list[str]) -> int:
     plain: list[str] = []
     merged: dict[str, Any] = {}
     errors: list[str] = []
+    deny_reasons: list[str] = []
     for name, (code, out, err) in zip(names, results):
         if code == 2:
             exit_code = 2
@@ -120,7 +121,13 @@ def _aggregate(results: list[tuple[int, str, str]], names: list[str]) -> int:
         if inner is None:
             plain.append(out)
         else:
+            if inner.get("permissionDecision") == "deny":
+                deny_reasons.append(inner.get("permissionDecisionReason", ""))
             errors.extend(_merge_inner(merged, inner, name))
+    if exit_code == 2:
+        # On exit 2 the host reads stderr and drops stdout, so a denial that a
+        # check made through JSON would lose its reason behind the other block.
+        errors.extend(f"\n{reason}\n" for reason in deny_reasons if reason)
     print("".join(plain), end="")
     if merged:
         print(json.dumps({"hookSpecificOutput": merged}))

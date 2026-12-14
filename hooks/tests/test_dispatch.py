@@ -307,6 +307,62 @@ class TestAggregate(unittest.TestCase):
             {"hookEventName": "PreToolUse", "permissionDecision": "deny"},
         )
 
+    def test_exit_two_also_writes_a_json_denial_reason_to_stderr(self):
+        # On exit 2 the host reads stderr and drops stdout. A check that
+        # denies through JSON must not lose its reason behind another block.
+        block = (2, "", "BLOCKED: suppression marker\n")
+        deny = (
+            0,
+            _envelope(
+                permissionDecision="deny",
+                permissionDecisionReason="[Fact-Forcing Gate] list the importers",
+            ),
+            "",
+        )
+        for label, results in (("block-first", [block, deny]), ("deny-first", [deny, block])):
+            with self.subTest(order=label):
+                code, _, err = self.aggregate(results)
+                self.assertEqual(code, 2)
+                self.assertIn("BLOCKED: suppression marker\n", err)
+                self.assertIn("[Fact-Forcing Gate] list the importers\n", err)
+
+    def test_exit_two_writes_the_reason_of_the_denying_check_on_its_own_line(self):
+        # The merged envelope keeps the first reason, which can be an allow
+        # advisory. stderr must carry the reason of the check that denied, and
+        # a block message without a final newline must not run into it.
+        advisory = (
+            0,
+            _envelope(permissionDecision="allow", permissionDecisionReason="advice"),
+            "",
+        )
+        deny = (
+            0,
+            _envelope(permissionDecision="deny", permissionDecisionReason="facts"),
+            "",
+        )
+        code, _, err = self.aggregate([advisory, deny, (2, "", "BLOCKED: no newline")])
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED: no newline\nfacts\n", err)
+        self.assertNotIn("advice", err)
+
+    def test_json_reason_stays_off_stderr_when_the_host_reads_the_envelope(self):
+        # Exit 0: the host reads the envelope, so the reason is not repeated.
+        # Exit 2 with an allow advisory: the call is blocked, the advisory is moot.
+        deny = (
+            0,
+            _envelope(permissionDecision="deny", permissionDecisionReason="deny-reason"),
+            "",
+        )
+        advisory = (
+            0,
+            _envelope(permissionDecision="allow", permissionDecisionReason="advice"),
+            "",
+        )
+        code, _, err = self.aggregate([deny])
+        self.assertEqual((code, err), (0, ""))
+        code, _, err = self.aggregate([(2, "", "BLOCKED\n"), advisory])
+        self.assertEqual((code, err), (2, "BLOCKED\n"))
+
     def test_writes_the_merged_envelope_after_the_plain_text_stdout(self):
         results = [
             (0, "plain-from-alpha\n", ""),
@@ -756,6 +812,36 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
         self.assertEqual(envelope["permissionDecision"], "deny")
         self.assertIn("cat", envelope["additionalContext"])
         self.assertIn("Destructive command detected", envelope["permissionDecisionReason"])
+
+    def test_fact_request_reaches_stderr_when_another_check_blocks_the_same_edit(self):
+        # gateguard marks the file as checked on this call, so the retry
+        # passes its gate. Its fact request must reach the agent now, on the
+        # one channel the host reads when another check exits 2.
+        zero_width_space = chr(0x200B)
+        payload = {
+            "tool_name": "Write",
+            "tool_input": {
+                "file_path": "/proj/mod.py",
+                "content": "x = 1" + zero_width_space + "\n",
+            },
+            "session_id": "overlap",
+        }
+        env = {k: v for k, v in os.environ.items() if k not in self._SESSION_ENV}
+        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env.pop("_AUTOPILOT_LOOP", None)
+        env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
+        proc = subprocess.run(
+            [sys.executable, str(dispatch.__file__)],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=5,
+            env=env,
+        )
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("invisible", proc.stderr)
+        self.assertIn("[Fact-Forcing Gate]", proc.stderr)
+        self.assertIn("/proj/mod.py", proc.stderr)
 
 
 if __name__ == "__main__":
