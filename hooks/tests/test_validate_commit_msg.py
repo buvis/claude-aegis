@@ -8,6 +8,9 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "validate_commit_msg.py"
+sys.path.insert(0, str(HOOK.parent))
+
+import validate_commit_msg
 
 
 def run_hook(cmd: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
@@ -241,6 +244,59 @@ class TestDisable(unittest.TestCase):
             "[HookDisabled] validate_commit_msg is disabled via BUVIS_DISABLED_HOOKS",
             r.stderr,
         )
+
+
+def subprocess_result(payload: dict) -> tuple[int, str, str]:
+    r = subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    return r.returncode, r.stdout, r.stderr
+
+
+PARITY_ALLOW = [
+    {"tool_input": {"command": 'git commit -m "fix: ok"'}},
+    {"tool_input": {"command": 'git commit -m "feat(scope): add thing"'}},
+    {"tool_input": {"command": "git status"}},
+]
+PARITY_BLOCK = [
+    {"tool_input": {"command": 'git commit -m "Fix: ok"'}},
+    {"tool_input": {"command": 'git commit -m "fix: thing\n\nCo-authored-by: alice"'}},
+    {"tool_input": {"command": "git commit -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\""}},
+]
+PARITY_EDGE = [
+    {},
+    {"tool_input": {}},
+]
+
+
+class TestRunParity(unittest.TestCase):
+    """run(payload) must match the subprocess path byte for byte."""
+
+    def assert_parity(self, payloads: list[dict]) -> set[int]:
+        codes = set()
+        for payload in payloads:
+            with self.subTest(payload=payload):
+                expected = subprocess_result(payload)
+                actual = validate_commit_msg.run(payload)
+                self.assertEqual(actual, expected)
+                codes.add(expected[0])
+        return codes
+
+    def test_run_matches_subprocess_for_allowed_payloads(self) -> None:
+        codes = self.assert_parity(PARITY_ALLOW)
+        self.assertEqual(codes, {0})
+
+    def test_run_matches_subprocess_for_blocked_payloads(self) -> None:
+        codes = self.assert_parity(PARITY_BLOCK)
+        self.assertEqual(codes, {2})
+
+    def test_run_matches_subprocess_for_empty_and_missing_command(self) -> None:
+        codes = self.assert_parity(PARITY_EDGE)
+        self.assertEqual(codes, {0})
 
 
 if __name__ == "__main__":
