@@ -15,6 +15,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
+import _common
+import gateguard_fact_force
+
 HOOK = Path(__file__).resolve().parents[1] / "block_suppression_markers.py"
 
 
@@ -119,6 +123,20 @@ class TestBlocks(unittest.TestCase):
         self.assertIn(
             "[HookDisabled] block_suppression_markers is disabled via BUVIS_DISABLED_HOOKS",
             r.stderr,
+        )
+
+
+class TestWorkingDocExtensions(unittest.TestCase):
+    def test_common_exports_working_doc_extension_tuple(self) -> None:
+        self.assertEqual(
+            _common.WORKING_DOC_EXTENSIONS, (".md", ".markdown", ".txt", ".rst")
+        )
+
+    def test_gateguard_alias_is_same_object_as_common_constant(self) -> None:
+        # Identity, not equality: a parallel literal copy must fail this.
+        self.assertIs(
+            gateguard_fact_force._WORKING_DOC_EXTENSIONS,
+            _common.WORKING_DOC_EXTENSIONS,
         )
 
 
