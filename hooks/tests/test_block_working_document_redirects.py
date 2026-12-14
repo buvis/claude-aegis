@@ -105,6 +105,76 @@ class TestBlocks(unittest.TestCase):
             "target=echo foo | tee docs/dev/project-management/x.md", r.stderr
         )
 
+    def test_blocks_every_write_shape_into_working_trees(self) -> None:
+        # Varied producers, file names, path depths and write operators: the
+        # rule is "any shell write into either working tree", not a fixed list
+        # of command strings.
+        cases = [
+            ("printf '%s' hi > docs/dev/tmp/notes.txt", "shell redirect"),
+            (
+                "date >> docs/dev/project-management/reviews/2026/r1.md",
+                "shell redirect",
+            ),
+            ("jq . in.json &> docs/dev/tmp/a/b/c/deep.json", "shell redirect"),
+            (
+                "sed -n 1p a.txt >| docs/dev/project-management/meta/keeper.md",
+                "shell redirect",
+            ),
+            ("echo hi 2> docs/dev/tmp/err.log", "shell redirect"),
+            ("python3 gen.py | tee docs/dev/tmp/out/log.txt", "`tee` writes"),
+            (
+                "rg foo src | tee -a docs/dev/project-management/audits/a.md",
+                "`tee` writes",
+            ),
+        ]
+        for cmd, fragment in cases:
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn(fragment, r.stderr)
+
+    def test_blocks_redirect_following_quoted_message(self) -> None:
+        # A quoted argument earlier in the command does not neutralize a real
+        # redirect that follows it; the command name is irrelevant.
+        r = run_hook('git commit -m "note" > docs/dev/tmp/out.md')
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
+
+    def test_blocks_tee_write_even_when_stdin_is_redirected(self) -> None:
+        # `<` protects a READ from a working tree, not a write to one in the
+        # same command: here `tee` writes into docs/dev/tmp.
+        r = run_hook("tee docs/dev/tmp/x.md < /etc/hosts")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("tee", r.stderr)
+
+    def test_blocks_redirect_without_space_after_operator(self) -> None:
+        # Whitespace around the operator is optional in shell syntax.
+        cases = [
+            "echo x >docs/dev/tmp/f.md",
+            "echo x >>docs/dev/tmp/f.md",
+            "echo x 2>docs/dev/tmp/f.md",
+        ]
+        for cmd in cases:
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("shell redirect", r.stderr)
+
+    def test_dry_run_previews_redirect_block_without_blocking(self) -> None:
+        # Dry run covers the redirect branch too, not just the tee branch.
+        r = run_hook(
+            "echo foo > docs/dev/project-management/x.md",
+            env={"BUVIS_HOOK_DRY_RUN": "1"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(
+            "[DryRun] block_working_document_redirects would block:", r.stderr
+        )
+        self.assertIn("tool=Bash", r.stderr)
+        self.assertIn(
+            "target=echo foo > docs/dev/project-management/x.md", r.stderr
+        )
+
 
 class TestAllows(unittest.TestCase):
     def test_allows_redirect_to_tmp(self) -> None:
@@ -147,6 +217,32 @@ class TestAllows(unittest.TestCase):
         r = run_hook(None)
         self.assertEqual(r.returncode, 0)
 
+    def test_allows_redirect_to_docs_outside_the_working_trees(self) -> None:
+        # Only docs/dev/project-management/ and docs/dev/tmp/ are fenced; the
+        # rest of docs/ is ordinary content.
+        cases = [
+            "echo x > docs/README.md",
+            "echo x > docs/dev/guide.md",
+            "echo x >> docs/dev/project-management-notes.md",
+        ]
+        for cmd in cases:
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 0)
+
+    def test_allows_redirects_unrelated_to_working_documents(self) -> None:
+        # The hook fences two directories, it does not police redirects.
+        cases = [
+            "ls > /tmp/out.txt",
+            "echo x >> build/log.txt",
+            "make 2> errs.txt",
+            "cargo build | tee /tmp/build.log",
+        ]
+        for cmd in cases:
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 0)
+
 
 class TestDisabled(unittest.TestCase):
     def test_disabled_via_env_allows_blockable_redirect(self) -> None:
@@ -168,6 +264,15 @@ class TestDisabled(unittest.TestCase):
             "BUVIS_DISABLED_HOOKS",
             r.stderr,
         )
+
+    def test_unrelated_hook_disabled_still_blocks_redirect(self) -> None:
+        # Only this hook's own id switches it off.
+        r = run_hook(
+            "echo x > docs/dev/tmp/foo.txt",
+            env={"BUVIS_DISABLED_HOOKS": "some_other_hook"},
+        )
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("shell redirect", r.stderr)
 
 
 if __name__ == "__main__":
