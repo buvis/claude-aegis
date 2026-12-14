@@ -240,6 +240,14 @@ class TestSplitTokenSegments(unittest.TestCase):
             shell_parse.split_token_segments(["echo", "a&&b;c"]), [["echo", "a&&b;c"]]
         )
 
+    def test_a_quoted_separator_that_is_its_own_token_splits_by_design(self) -> None:
+        # shlex.split('echo ";" x') gives ["echo", ";", "x"]: the quoting is
+        # gone, so this level cannot tell it from a real separator. Chosen
+        # behavior - callers needing quoting fidelity use split_segments.
+        self.assertEqual(
+            shell_parse.split_token_segments(["echo", ";", "x"]), [["echo"], ["x"]]
+        )
+
     def test_empty_token_list_yields_no_tokens(self) -> None:
         result = shell_parse.split_token_segments([])
         self.assertEqual([seg for seg in result if seg], [])
@@ -291,6 +299,16 @@ class TestFirstBinary(unittest.TestCase):
     def test_peels_env_var_assignments(self) -> None:
         self.assertEqual(shell_parse.first_binary("LC_ALL=C grep x"), "grep")
         self.assertEqual(shell_parse.first_binary("LC_ALL=C LANG=C awk prog"), "awk")
+
+    def test_peels_assignments_that_follow_a_wrapper(self) -> None:
+        self.assertEqual(shell_parse.first_binary("env A=b rm"), "rm")
+        self.assertEqual(shell_parse.first_binary("env LC_ALL=C grep x"), "grep")
+        self.assertEqual(shell_parse.first_binary("sudo FOO=1 rm"), "rm")
+
+    def test_peels_assignments_between_stacked_wrappers(self) -> None:
+        self.assertEqual(
+            shell_parse.first_binary("sudo env A=b nice -n 5 rm -rf /"), "rm"
+        )
 
     def test_an_argument_containing_equals_is_not_an_assignment(self) -> None:
         self.assertEqual(shell_parse.first_binary("grep a=b file"), "grep")

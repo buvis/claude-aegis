@@ -114,10 +114,13 @@ def split_segments(command: str) -> list[tuple[str, str]]:
 
 
 def split_token_segments(tokens: list[str]) -> list[list[str]]:
-    """Split a shlex-tokenized command on SEPARATORS, token level. A separator
-    token inside a quoted span never reaches here as its own token - shlex
-    already fused it into the surrounding token, so this is safe to run
-    directly on `tokenize()`'s output."""
+    """Split a shlex-tokenized command on SEPARATORS, token level. A GLUED
+    separator stays inside its token (`a&&b` is one token) and is not split on.
+    A separator that is a token of its own IS split on, even when the source
+    quoted or backslash-escaped it (`echo ";" x` tokenizes to
+    `["echo", ";", "x"]`, which is indistinguishable from a real separator at
+    this level). Callers that need that quoting fidelity use the string-level
+    `split_segments`."""
     result: list[list[str]] = []
     current: list[str] = []
     for token in tokens:
@@ -138,18 +141,16 @@ def first_binary(segment: str) -> str:
     flags/positionals), then basename the result. Returns "" when the segment
     has no command word left after peeling."""
     seg = segment.strip()
-    while seg[:2] in _SUBSHELL_OPENERS or seg[:1] == "`":
-        for opener in _SUBSHELL_OPENERS:
-            if seg.startswith(opener):
-                seg = seg[len(opener) :].lstrip()
-                break
-        else:
-            seg = seg[1:].lstrip()
+    while opener := next((o for o in _SUBSHELL_OPENERS if seg.startswith(o)), ""):
+        seg = seg[len(opener) :].lstrip()
     tokens = re.findall(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+", seg)
     i = 0
-    while i < len(tokens) and _ENV_ASSIGN_RE.match(tokens[i]):
-        i += 1
     while i < len(tokens):
+        # Assignments are peeled here, not once before the loop, so that the
+        # `env VAR=value cmd` form after a wrapper is peeled too.
+        if _ENV_ASSIGN_RE.match(tokens[i]):
+            i += 1
+            continue
         word = tokens[i]
         if word in WRAPPERS:
             i += 1
