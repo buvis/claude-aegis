@@ -21,4 +21,4 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install pytest pytest-cov
-      - run: python -m pytest hooks/tests/ -q --cov=hooks --cov-report=term
+      - run: python -m pytest hooks/tests/ -q --cov=hooks --cov-report=term --cov-fail-under=80
