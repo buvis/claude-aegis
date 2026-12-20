@@ -22,17 +22,13 @@ Policy: see this plugin's rules/tools.md.
 # stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
 from __future__ import annotations
 
-import json
-import os
 import re
 import sys
-from typing import NoReturn
 
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
 from shell_parse import first_binary, peel_command, split_segments
 
-_AUTOPILOT_LOOP_ENV = "_AUTOPILOT_LOOP"
 _HOOK_ID = "prefer_tools"
 
 DENY = {
@@ -132,26 +128,6 @@ def _is_stream_consumer(rest: list[str]) -> bool:
     return True
 
 
-def _loop_advisory(first: str) -> str:
-    target = DENY[first]
-    return f"Loop mode: allowed bash `{first}` (would be blocked interactively). {target}"
-
-
-def allow_with_advisory(advisory: str) -> NoReturn:
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "permissionDecision": "allow",
-                    "additionalContext": advisory,
-                }
-            }
-        )
-    )
-    sys.exit(0)
-
-
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
@@ -160,7 +136,6 @@ def main() -> None:
     ctx = {"tool": "Bash", "target": cmd}
     if not cmd:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    loop_mode = _AUTOPILOT_LOOP_ENV in os.environ
     segments = split_segments(cmd)
     for i, (separator, segment) in enumerate(segments):
         first = first_binary(segment)
@@ -177,8 +152,6 @@ def main() -> None:
                 and _is_stream_consumer(_tokens_after_first(segment))
             ):
                 continue
-            if loop_mode:
-                allow_with_advisory(_loop_advisory(first))
             if first == "grep" and separator == "|":
                 target = DENY_GREP_PIPE
             reason = (

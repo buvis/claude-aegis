@@ -27,8 +27,6 @@ Most hooks read a single JSON object from stdin and signal via exit code (0 = al
 
 A tenth script, `nag_sweep_fix.py`, is the one PostToolUse hook (Bash). It blocks nothing: after a `fix` commit it reminds the agent to look for the same bug pattern elsewhere.
 
-In an autopilot loop session (the variable `_AUTOPILOT_LOOP` is set), `prefer_tools.py` does not block. It allows the command and adds an advisory that names the better tool. The other hooks behave the same in both modes.
-
 `block_force_push.py` does not make force pushing impossible — its block message points at the `!` prefix, which runs a command outside the agent tool layer. The effect is that a force push always takes a deliberate human action and never happens silently.
 
 The `rules/` directory documents the policy each hook enforces. Hooks cite these paths in their error messages so you can look up the "why" without leaving the terminal.

@@ -777,11 +777,11 @@ class TestRunlessFallbackInMain(_StubBase):
 
 
 class TestRealCheckOverlapSubprocess(unittest.TestCase):
-    """Design doc's required overlap test: a Bash payload that is both a
-    loop-mode advisory candidate for prefer_tools and destructive for
-    gateguard_fact_force must merge to deny through the real dispatcher
-    subprocess running both real checks - stub envelopes cannot catch a
-    change to the actual advisory, the actual deny, or their routing."""
+    """Overlap test through the real dispatcher subprocess and the real
+    checks: a Bash payload that prefer_tools denies and that is destructive
+    for gateguard_fact_force must be blocked with the two reasons, also in an
+    autopilot loop session - stub envelopes cannot catch a change to the
+    actual denials or their routing."""
 
     _SESSION_ENV = ("CLAUDE_SESSION_ID", "CLAUDE_TRANSCRIPT_PATH", "CLAUDE_PROJECT_DIR")
 
@@ -792,7 +792,7 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
     def tearDown(self) -> None:
         self._tmp.cleanup()
 
-    def test_real_prefer_tools_advisory_and_real_gateguard_deny_merge_to_deny(self):
+    def test_real_prefer_tools_and_real_gateguard_block_with_two_reasons_in_a_loop(self):
         command = "cat notes.txt; rm -rf /tmp/scratch"
         payload = {"tool_name": "Bash", "tool_input": {"command": command}}
         env = {k: v for k, v in os.environ.items() if k not in self._SESSION_ENV}
@@ -807,11 +807,10 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
             timeout=5,
             env=env,
         )
-        self.assertEqual(proc.returncode, 0)
-        envelope = json.loads(proc.stdout)["hookSpecificOutput"]
-        self.assertEqual(envelope["permissionDecision"], "deny")
-        self.assertIn("cat", envelope["additionalContext"])
-        self.assertIn("Destructive command detected", envelope["permissionDecisionReason"])
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("Blocked bash `cat`", proc.stderr)
+        self.assertIn("Destructive command detected", proc.stderr)
+        self.assertNotIn('"allow"', proc.stdout)
 
     def test_fact_request_reaches_stderr_when_another_check_blocks_the_same_edit(self):
         # gateguard marks the file as checked on this call, so the retry
