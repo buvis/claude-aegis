@@ -1,0 +1,6 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "contract_card": "step: bootstrap drained\ninvariants: no selectable PRD; no implementation or review ran; state changes use canonical CLI\nnext: stop; add an eligible backlog PRD before the next build"
+}
