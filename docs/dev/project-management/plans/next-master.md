@@ -9,7 +9,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 2. Do the checks after the batch
    Master was pushed on 2026-12-16 22:45 (not by the session that wrote this plan), before the three decisions of step 4. Origin had `b860d27` then.
    - [x] PRD 00005: push master with `.github/workflows/test.yml`. Done on 2026-12-16.
-   - [ ] PRD 00005: the first `test` run is green in all four matrix cells. Run 49912585784 (`b860d27`): three cells are green; `macos-latest, 3.13` was cancelled after 15 minutes with no step, so it had no runner. Rerun that job on GitHub, or read the run of the next push. The agent token cannot rerun a job.
+   - [x] PRD 00005: a `test` run is green in all four matrix cells: run 49998268154 (`7b44150`, 2026-12-17), with the coverage threshold. The first run 49912585784 (`b860d27`) had three green cells; `macos-latest, 3.13` was cancelled after 15 minutes with no step, so it had no runner.
    - [x] The first run of the lint workflow: not applicable. `.github/workflows/` holds `test.yml` only.
    - [x] Coverage, measured 2026-12-17 on Python 3.13: the total in the log is 94%, so `--cov-fail-under=80` is in the workflow. The total includes the test files. The hook code alone is at 77%: `gateguard_fact_force.py` 61%, `nag_sweep_fix.py` 68%, `block_working_document_redirects.py` 75%, `protect_config.py` 78%. Part of the gap is code that only a subprocess test runs, which the measure does not see.
    - [x] README badge: it is there and it shows the `test` workflow.
