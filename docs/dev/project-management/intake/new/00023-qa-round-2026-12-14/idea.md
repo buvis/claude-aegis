@@ -10,12 +10,12 @@ Eight groups of findings are accepted as work. Each group is one candidate PRD. 
 
 | Order | Candidate PRD | Findings |
 |---|---|---|
-| 1 | Gateguard state: never prune outside the state directory, survive a bad or read-only state file | A12, B12, B23, B29, A32 (B22 is fixed) |
+| 1 | Gateguard state: never prune outside the state directory, survive a bad or read-only state file | A12, B12, B23, B29, A32 (B22 is fixed; state that cannot be saved is a named block since 2026-12-21) |
 | 2 | Dispatcher: tokenize once | B9 (B1 and B5 are done) |
 | 3 | Loop mode advisory: closed, no loop mode stays | none (A2 is done, B33 has no subject) |
 | 4 | Force-push guard: separators, wrappers, `--mirror` | B3, A30 |
 | 5 | Destructive commands in gateguard: flag forms, quotes, paths | B4, B6, B28, intake 00021 (B13 is fixed) |
-| 6 | Scan time on large commands | B7, B8, B10, B20, B21, A11 |
+| 6 | Scan time on large commands | B7, B8, B10, B20, B21, A11, and the `find ... -delete` scan of gateguard (review of 2026-12-21, in the triage record) |
 | 7 | Coverage of the other guards | B11, B14, A22, A24, B15, B16, B25, B26, B27, A27, A16, A18, intake 00022 (B24 is fixed) |
 | 8 | Messages and documents | B17, B18, B19, B30, B31, B32, B34, B36, B37, B38, B39, B40, B41, A34, A36, A38, A44 |
 
