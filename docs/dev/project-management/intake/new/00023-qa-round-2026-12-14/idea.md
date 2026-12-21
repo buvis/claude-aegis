@@ -10,18 +10,18 @@ Eight groups of findings are accepted as work. Each group is one candidate PRD. 
 
 | Order | Candidate PRD | Findings |
 |---|---|---|
-| 1 | Gateguard state: never prune outside the state directory, survive a bad or read-only state file | A12, B12, B22, B23, B29, A32 |
-| 2 | Dispatcher: keep each denial, show a failed check, tokenize once | B1, B5 (after the decision of the owner), B9 |
-| 3 | Loop mode advisory | A2 (after the decision of the owner), B33 |
+| 1 | Gateguard state: never prune outside the state directory, survive a bad or read-only state file | A12, B12, B23, B29, A32 (B22 is fixed) |
+| 2 | Dispatcher: tokenize once | B9 (B1 and B5 are done) |
+| 3 | Loop mode advisory: closed, no loop mode stays | none (A2 is done, B33 has no subject) |
 | 4 | Force-push guard: separators, wrappers, `--mirror` | B3, A30 |
-| 5 | Destructive commands in gateguard: flag forms, quotes, paths | B4, B6, B13, B28, intake 00021 |
+| 5 | Destructive commands in gateguard: flag forms, quotes, paths | B4, B6, B28, intake 00021 (B13 is fixed) |
 | 6 | Scan time on large commands | B7, B8, B10, B20, B21, A11 |
-| 7 | Coverage of the other guards | B11, B14, A22, A24, B15, B24, B16, B25, B26, B27, A27, A16, A18, intake 00022 |
+| 7 | Coverage of the other guards | B11, B14, A22, A24, B15, B16, B25, B26, B27, A27, A16, A18, intake 00022 (B24 is fixed) |
 | 8 | Messages and documents | B17, B18, B19, B30, B31, B32, B34, B36, B37, B38, B39, B40, B41, A34, A36, A38, A44 |
 
 ## Notes
 
-- Three findings wait for a decision of the owner: A2, B1 and B5. The triage record gives the question for each.
+- The owner decided A2, B1 and B5 on 2026-12-20, and the work is done. The triage record gives each decision, the review of the work, and one open question for the owner (an invalid `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` pattern is ignored).
 - Candidates 4, 5 and 7 change shell parsing. `hooks/shell_parse.py` is the one parser since PRD 00011; put new parsing there.
 - Candidate 8 changes message text that tests pin (`hooks/tests/test_deny_first_line.py`).
 - Intake 00021 and 00022 stay as separate items until their candidate PRD is written; then move them with it.

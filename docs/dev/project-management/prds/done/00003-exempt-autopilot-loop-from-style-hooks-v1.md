@@ -1,6 +1,8 @@
 # Exempt the Autopilot Loop from Style Hooks
 
 > Done on 2026-12-14. The loop stalled this PRD at the rework cap (`cap_regression`, batch 202612131348) with its code on master. The open findings were fixed by hand: `docs/dev/project-management/reviews/202612131348-triage.md`. Open question for the owner: QA finding 2 (the `allow` verdict covers the whole command line).
+>
+> Reversed on 2026-12-20, before a release: the owner decided QA finding 2 ("it must do what is safest and in all cases"). `prefer_tools.py` has no loop exception now, and `_AUTOPILOT_LOOP` changes no verdict (commit `9e8819c`). The text below is history. Record: `docs/dev/project-management/reviews/agoge-2026-12-14-triage.md`.
 
 ## Overview
 

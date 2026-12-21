@@ -4,6 +4,8 @@ catchup: force
 
 # Consolidate aegis PreToolUse hooks into one dispatcher
 
+> Changed on 2026-12-20 by two decisions of the owner (QA findings B1 and B5). A failed check now blocks the call; the text "isolated and treated as an allow" below no longer holds. The dispatcher still runs all checks, and a watchdog blocks the call when they pass 4 s. Record: `docs/dev/project-management/reviews/agoge-2026-12-14-triage.md`.
+
 > Source: 2026-07-14 setup-review walkthrough in the buvis home repo (finding 9).
 > Sibling PRD: `~/.claude` repo PRD 00071 (done) does the same for the link-ok:
 > operator's personal hooks. Together: a Bash call drops from 11 interpreter
