@@ -15,15 +15,14 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] README badge: it is there and it shows the `test` workflow.
    - [x] PRD 00006: GitHub issue #1 is closed (2026-12-17) with a link to `80603bf`.
    - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Do it after the release is installed (step 3): 0.4.1 still denies a piped `tail`. Commit it in the dotfiles repo (warrant).
-3. Release aegis
+>>> 3. Release aegis
    Then: `/plugin update aegis@buvis-plugins`, a new session, and one live `fix:` commit to see the nag line (PRD 00015).
    Precondition: steps 2 and 4 are done.
-   The release must also correct the plugin manifests ("eight hooks") and the aegis entry in the central marketplace ("five hooks").
->>> 4. Decide the three QA findings that are against PRD text: A2, B1 and B5
-   The person decides. The question for each is in `reviews/agoge-2026-12-14-triage.md`, section "Decisions of the owner".
-   A2: in loop mode `prefer_tools.py` answers `allow` for the whole command line (PRD 00003 pins that answer). B1: one slow check makes the dispatcher lose the denial of a fast check (PRD 00013: never short-circuits). B5: a failed check is not visible (PRD 00013: treated as an allow).
-   Master is public since 2026-12-16 and the marketplace entry has no `ref`, so a new install takes master: it gets the hooks of the two batches under the version 0.4.1.
-   A Claude session gave each of the 86 findings of the two QA reports a disposition on 2026-12-14. No walk of the packets is necessary. The line `AGOGE-WALKTHROUGH-PENDING` stays in the two reports until the three decisions are recorded.
+   The plugin manifests and the aegis entry in the central marketplace name nine checks since 2026-12-21 (`c8cb279`, claude-plugins `976da14`).
+4. Decide the three QA findings that are against PRD text: A2, B1 and B5 DONE 2026-12-21.
+   The owner decided the three on 2026-12-20. Record: `reviews/agoge-2026-12-14-triage.md`, section "Decisions of the owner".
+   A2: `prefer_tools.py` denies a bash reader in a loop session too (`9e8819c`). B1: a watchdog process blocks the call at 4 s, and the hook entries set `onFailure: block`. B5: a failed check blocks the call and names itself (B1 and B5: `4bd1f11`).
+   Two independent reviews read the work. Their findings and the dispositions are in the same record.
 5. Run the second batch: PRDs 00008, 00010, 00011, 00012 and 00013 DONE 2026-12-14.
    00013 depends on 00011 and runs last. Do not commit in this checkout while the loop runs.
    Ran 2026-12-14 09:57 to 16:14 (batch 202612141530). Report: `autopilot/reports/202612141530-report.md`.
@@ -32,4 +31,4 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Done by hand on 2026-12-14: `reviews/202612141530-triage.md`. 00011 is in `prds/done/`. `prds/hold/` is empty. An independent reviewer read the fixes; its nine findings are in the record.
    Master is 283 commits ahead of origin (measured 2026-12-14 17:39 CET). Nothing is pushed.
 7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
-   Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Groups 2 and 3 wait for step 4.
+   Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
