@@ -172,8 +172,17 @@ class TestCaptureMain(unittest.TestCase):
     def test_non_int_return_value_is_code_zero(self) -> None:
         self.assertEqual(_common.capture_main(_return_string, {})[0], 0)
 
-    def test_non_int_system_exit_code_is_code_zero(self) -> None:
-        self.assertEqual(_common.capture_main(_exit_with_message, {})[0], 0)
+    def test_system_exit_with_a_message_is_code_one_with_the_message_on_stderr(
+        self,
+    ) -> None:
+        # As in a script. Code 0 here would turn a fatal error into an allow.
+        self.assertEqual(
+            _common.capture_main(_exit_with_message, {}),
+            (1, "", "some message\n"),
+        )
+
+    def test_system_exit_with_no_code_is_code_zero(self) -> None:
+        self.assertEqual(_common.capture_main(sys.exit, {})[0], 0)
 
     def test_payload_reaches_main_through_read_input(self) -> None:
         for payload in ({"tool_name": "Edit", "n": 1}, {"tool_name": "Write"}):

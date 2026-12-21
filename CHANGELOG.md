@@ -17,7 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **aegis**: hook deny messages lead with the recovery step; gateguard denials end with an unattended closing line.
-- **aegis**: a single `hooks/dispatch.py` command per matcher now runs the nine PreToolUse checks in-process, so a gated Bash call starts 1 hook process instead of 6 and an Edit/Write/MultiEdit call starts 1 instead of 4; one check crashing or failing to import cannot take down the other checks or the gate (it is isolated and treated as an allow), and the strictest decision across the checks still wins. When one check blocks a call and gateguard asks for facts on the same call, the agent gets the two messages together.
+- **aegis**: a single `hooks/dispatch.py` command per matcher now runs the nine PreToolUse checks in-process, so a gated Bash call starts 1 hook process instead of 6 and an Edit/Write/MultiEdit call starts 1 instead of 4; the strictest decision across the checks still wins. When one check blocks a call and gateguard asks for facts on the same call, the agent gets the two messages together.
+- **aegis**: a check that crashes, cannot be imported or exits with an unknown code now blocks the call and names itself, instead of letting the call pass with no visible sign; this includes an internal error of gateguard. `BUVIS_DISABLED_HOOKS=<check>` switches a failed check off until it is repaired.
+- **aegis**: when the checks do not finish in 4 seconds (a very large command), the call is blocked with a message that names the check that ran at that moment; before, Claude Code ran the call with no verdict after the 5 second limit of the hook. The call is also blocked when the dispatcher itself fails. The hook entries also set `onFailure: block`, so Claude Code 2.1.295 or later blocks a call when the hook cannot start, for example without `python3`. On Windows only that host setting covers a slow check.
 
 ### Fixed
 
@@ -29,7 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: gateguard now denies `git checkout`/`git switch` discard forms (including the stricter `git checkout HEAD -- path`, working as designed, a path-qualified git such as `/usr/bin/git checkout -f`, and an individually-quoted operand such as `git checkout "-f"`), destructive commands hidden inside an `eval` payload, and `find ... -delete` - closing several bypasses of its destructive-command check. A command that holds more than 64 distinct `eval` or `<shell> -c` payloads is gated without more parsing.
 - **aegis**: gateguard no longer denies `git checkout` with a long option that discards nothing (`--track`, `--no-track`, `--quiet`, `--detach`, `--orphan`, `--guess`, `--no-guess`, `--progress`, `--no-progress`). Every other long option still denies, also after one of these, and so does the `--` separator.
 - **aegis**: gateguard's command tokenizer no longer misses a destructive `git checkout`/`git switch` discard form split across a shell line continuation or hidden behind a quoted operand containing a literal newline.
-- **aegis**: gateguard no longer crashes on a malformed transcript line (valid JSON but not an object), and any remaining internal error fails open with a one-line stderr notice - so a crash no longer silently lets an unreviewed Edit through ungated.
+- **aegis**: gateguard no longer crashes on a malformed transcript line (valid JSON but not an object).
+- **aegis**: gateguard keeps its gate when its state file is damaged, or when a destructive command or a long session id holds a lone surrogate; before, the call passed with no fact request.
+- **aegis**: gateguard no longer denies each retry of the same edit with no end when it cannot save its state; the call is blocked with a message that names the check and tells how to switch it off.
+- **aegis**: `block_suppression_markers` now checks a Write over a file that is not UTF-8 or that it cannot open; before, the check failed and the call passed.
 - **aegis**: documents (`.md`, `.markdown`, `.txt`, `.rst`) that merely name a lint-suppression marker are no longer blocked; code files are scanned as before.
 
 ## [0.4.1] - 2026-10-11

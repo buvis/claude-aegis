@@ -67,9 +67,10 @@ def capture_main(
 ) -> tuple[int, str, str]:
     """Run main_func() with payload served on stdin; return (code, stdout, stderr).
 
-    An int SystemExit code or int return value becomes the exit code; every
-    other SystemExit code and non-int return value maps to 0. Ordinary
-    exceptions propagate after stdin is restored.
+    An int SystemExit code or int return value becomes the exit code. A
+    SystemExit with a message is code 1 with the message on stderr, as in a
+    script. A SystemExit with no code and a non-int return value map to 0.
+    Ordinary exceptions propagate after stdin is restored.
     """
     real_stdin = sys.stdin
     sys.stdin = _PayloadStdin(json.dumps(payload))
@@ -81,6 +82,9 @@ def capture_main(
                 result = main_func()
             except SystemExit as exc:
                 result = exc.code
+                if result is not None and not isinstance(result, int):
+                    print(result, file=sys.stderr)
+                    result = 1
             code = result if isinstance(result, int) else 0
     finally:
         sys.stdin = real_stdin

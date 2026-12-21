@@ -384,7 +384,7 @@ class TestMalformedTranscriptLines(GateGuardTestCase):
         self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
 
 
-class TestMainFailOpen(GateGuardTestCase):
+class TestMainErrorsPropagate(GateGuardTestCase):
     """main() runs in-process: patching evaluate needs the module object."""
 
     def setUp(self) -> None:
@@ -424,19 +424,13 @@ class TestMainFailOpen(GateGuardTestCase):
 
         return fn
 
-    def test_runtime_error_in_evaluate_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main(self._raising(RuntimeError("boom")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
-
-    def test_diagnostic_names_the_raised_exception_class(self):
-        code, out, err = self._run_main(self._raising(ValueError("bad")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (ValueError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
+    # An internal error must reach the dispatcher, which blocks the call. A
+    # catch-all that returns 0 here would turn the gate off with no visible sign.
+    def test_an_error_in_evaluate_propagates_to_the_dispatcher(self):
+        for exc in (RuntimeError("boom"), ValueError("bad")):
+            with self.subTest(exc=type(exc).__name__):
+                with self.assertRaises(type(exc)):
+                    self._run_main(self._raising(exc))
 
     def test_system_exit_still_propagates(self):
         with self.assertRaises(SystemExit):
@@ -458,23 +452,23 @@ class TestMainFailOpen(GateGuardTestCase):
         code, out, err = self._run_main(lambda data: None)
         self.assertEqual((code, out, err), (0, "", ""))
 
-    def test_oserror_in_prune_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main(prune_stale_state_files=self._raising(OSError("disk")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (OSError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
+    def test_an_oserror_in_prune_propagates_to_the_dispatcher(self):
+        with self.assertRaises(OSError):
+            self._run_main(prune_stale_state_files=self._raising(OSError("disk")))
 
-    def test_runtime_error_in_read_input_returns_zero_with_diagnostic(self):
-        code, out, err = self._run_main(read_input=self._raising(RuntimeError("stdin")))
-        self.assertEqual(code, 0)
-        self.assertEqual(err.splitlines(), ["gateguard: internal error (RuntimeError), failing open"])
-        self.assertNotIn("Traceback", err)
-        self.assertEqual(out, "")
+    def test_an_error_in_read_input_propagates_to_the_dispatcher(self):
+        with self.assertRaises(RuntimeError):
+            self._run_main(read_input=self._raising(RuntimeError("stdin")))
 
     def test_system_exit_in_prune_still_propagates(self):
         with self.assertRaises(SystemExit):
             self._run_main(prune_stale_state_files=self._raising(SystemExit(3)))
+
+    def test_an_error_propagates_through_run_too(self):
+        # The dispatcher calls run(), not main().
+        self.module.evaluate = self._raising(RuntimeError("boom"))
+        with self.assertRaises(RuntimeError):
+            self.module.run({"tool_name": "Edit", "tool_input": {}})
 
 
 class TestStatePersistence(GateGuardTestCase):
@@ -517,10 +511,36 @@ class TestStatePersistence(GateGuardTestCase):
                 r = self.run_hook(self.edit("/foo.py", session=session))
                 self.assertDenied(r)
 
-    def test_state_dir_mkdir_failure_does_not_crash(self):
+    def test_state_file_that_is_not_utf8_counts_as_fresh_and_denies(self):
+        (self.state_dir / "state-st8.json").write_bytes(b"\xff\xfe\x00")
+        r = self.run_hook(self.edit("/foo.py", session="st8"))
+        self.assertDenied(r)
+        self.assertEqual(r.stderr, "")
+
+    def test_state_with_a_damaged_last_active_counts_as_expired_and_denies(self):
+        for i, value in enumerate([None, "yesterday", [1]]):
+            with self.subTest(value=value):
+                session = f"st6_{i}"
+                self._write_state(session, ["/foo.py"], value)
+                self.assertDenied(self.run_hook(self.edit("/foo.py", session=session)))
+
+    def test_destructive_command_with_a_lone_surrogate_denies_with_no_error(self):
+        # JSON can carry a lone surrogate; strict UTF-8 refuses to encode it.
+        payload = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "rm -rf build\ud800"},
+            "session_id": "st7",
+        }
+        r = self.run_hook(payload)
+        self.assertDenied(r)
+        self.assertEqual(r.stderr, "")
+
+    def test_state_that_cannot_be_saved_is_an_error_and_not_an_endless_deny(self):
         # Point GATEGUARD_STATE_DIR at a path whose parent is a regular file,
         # so mkdir(parents=True) raises NotADirectoryError (an OSError subclass).
-        # The hook must NOT crash: exit code 0, empty stderr.
+        # With no saved state the gate would deny each retry of the same edit
+        # with no end. The error must reach the dispatcher, which blocks the
+        # call, names this check and tells how to switch it off.
         blocker = self.state_dir / "blocker"
         blocker.write_bytes(b"x")
         bad_state_dir = str(blocker / "sub")
@@ -534,11 +554,21 @@ class TestStatePersistence(GateGuardTestCase):
             timeout=5,
             env=env,
         )
-        self.assertEqual(r.returncode, 0, f"hook crashed (non-zero exit): stderr={r.stderr!r}")
-        self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertIn("NotADirectoryError", r.stderr)
 
 
 class TestSessionKeyResolution(GateGuardTestCase):
+    def test_long_session_id_with_a_lone_surrogate_gates_with_no_error(self):
+        # JSON can carry a lone surrogate; strict UTF-8 refuses to encode it.
+        # An id over 64 characters is hashed, and the hash encodes it.
+        payload = self.edit("/a.py", session="s" * 70 + "\ud800")
+        r = self.run_hook(payload)
+        self.assertDenied(r)
+        self.assertEqual(r.stderr, "")
+        self.assertAllowed(self.run_hook(payload))
+
     def test_camelcase_session_id_isolates_state(self):
         payload = {"tool_name": "Edit", "tool_input": {"file_path": "/a.py"}, "sessionId": "camel1"}
         self.assertDenied(self.run_hook(payload))

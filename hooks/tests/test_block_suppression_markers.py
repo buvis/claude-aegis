@@ -175,6 +175,46 @@ class TestAllows(unittest.TestCase):
         finally:
             os.remove(path)
 
+    def test_write_over_a_file_that_is_not_utf8_gets_a_verdict_and_no_error(
+        self,
+    ) -> None:
+        m = marker(" type: ignore")
+        old_files = {
+            "latin-1 with the marker": b"caf\xe9 = 1  " + m.encode() + b"\n",
+            "utf-16": "x = 1\n".encode("utf-16"),
+            "binary": b"\xff\xfe\x00\x01",
+        }
+        for label, old in old_files.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "legacy.py")
+                with open(path, "wb") as f:
+                    f.write(old)
+                plain = run_hook(write_payload(path, "x = 2\n"))
+                self.assertEqual((plain.returncode, plain.stderr), (0, ""))
+                marked = run_hook(write_payload(path, "x = 2  " + m + "\n"))
+                # Only the first file had the marker before: there it is not new.
+                expected = 0 if old.startswith(b"caf") else 2
+                self.assertEqual(marked.returncode, expected, marked.stderr)
+                self.assertNotIn("Traceback", marked.stderr)
+
+    def test_write_to_a_path_that_cannot_be_opened_gets_a_verdict_and_no_error(
+        self,
+    ) -> None:
+        m = marker(" type: ignore")
+        with tempfile.TemporaryDirectory() as tmp:
+            plain_file = os.path.join(tmp, "plain")
+            with open(plain_file, "w") as f:
+                f.write("x")
+            paths = {
+                "a NUL in the path": os.path.join(tmp, "a\x00b.py"),
+                "below a regular file": os.path.join(plain_file, "mod.py"),
+            }
+            for label, path in paths.items():
+                with self.subTest(label):
+                    marked = run_hook(write_payload(path, "x = 2  " + m + "\n"))
+                    self.assertEqual(marked.returncode, 2, marked.stderr)
+                    self.assertNotIn("Traceback", marked.stderr)
+
     def test_allows_empty_stdin(self) -> None:
         # Regression: bare json.loads used to crash (exit 1) on empty input.
         r = run_hook(None)

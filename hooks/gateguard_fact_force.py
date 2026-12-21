@@ -9,8 +9,9 @@ Non-destructive bash commands are not gated.
 State persists per session under $GATEGUARD_STATE_DIR (default
 ~/.claude/cache/gateguard). Sessions expire after 30 minutes of inactivity.
 
-Exit code is always 0; deny is communicated via the JSON envelope on stdout
-(hookSpecificOutput.permissionDecision = "deny").
+A verdict is exit code 0; deny is communicated via the JSON envelope on stdout
+(hookSpecificOutput.permissionDecision = "deny"). An internal error is not a
+verdict: it propagates, and the dispatcher blocks the call and names this check.
 
 Concurrency (accepted limitation): mark_checked does an unlocked
 read-modify-write (load_state -> mutate -> atomic os.replace). Concurrent
@@ -375,7 +376,8 @@ def is_code_file(file_path: str) -> bool:
 # --- session-key resolution ---
 
 def _hash_key(prefix: str, value: str) -> str:
-    return f"{prefix}-{hashlib.sha256(value.encode('utf-8')).hexdigest()[:24]}"
+    digest = hashlib.sha256(value.encode("utf-8", "surrogatepass")).hexdigest()
+    return f"{prefix}-{digest[:24]}"
 
 
 def _sanitize_session_key(value: str | None) -> str:
@@ -419,11 +421,13 @@ def load_state(state_file: Path) -> dict:
         return {"checked": [], "last_active": time.time()}
     try:
         state = json.loads(state_file.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError):  # ValueError: not JSON, or not UTF-8
         return {"checked": [], "last_active": time.time()}
     if not isinstance(state, dict):
         return {"checked": [], "last_active": time.time()}
     last_active = state.get("last_active", 0)
+    if not isinstance(last_active, (int, float)):
+        last_active = 0  # A damaged state file counts as expired.
     if time.time() - last_active > SESSION_TIMEOUT_SEC:
         try:
             state_file.unlink()
@@ -447,13 +451,15 @@ def _prune_checked(checked: list[str]) -> list[str]:
 
 
 def save_state(state_file: Path, state: dict) -> None:
+    """Write the state; an OSError propagates.
+
+    With no saved state the gate would deny each retry with no end, so the
+    dispatcher must block the call and name this check.
+    """
     state["last_active"] = time.time()
     state["checked"] = _prune_checked(state.get("checked", []))
-    try:
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        fd, tmp_path = tempfile.mkstemp(dir=str(STATE_DIR), prefix=state_file.name + ".tmp.")
-    except OSError:
-        return
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    fd, tmp_path = tempfile.mkstemp(dir=str(STATE_DIR), prefix=state_file.name + ".tmp.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(state, f, indent=2)
@@ -463,6 +469,7 @@ def save_state(state_file: Path, state: dict) -> None:
             os.unlink(tmp_path)
         except OSError:
             pass
+        raise
 
 
 def mark_checked(state_file: Path, key: str) -> None:
@@ -770,7 +777,11 @@ def _eval_bash(tool_input: dict, state_file: Path) -> str | None:
     if not isinstance(command, str):
         return None
     if _is_destructive(command):
-        key = "__destructive__" + hashlib.sha256(command.encode("utf-8")).hexdigest()[:16]
+        # surrogatepass: JSON can carry a lone surrogate, which strict UTF-8 refuses.
+        key = (
+            "__destructive__"
+            + hashlib.sha256(command.encode("utf-8", "surrogatepass")).hexdigest()[:16]
+        )
         if is_checked(state_file, key):
             return None
         mark_checked(state_file, key)
@@ -800,17 +811,14 @@ def evaluate(data: dict) -> str | None:
 
 
 def main() -> int:
-    try:
-        prune_stale_state_files()
-        data = read_input()
-        deny_json = evaluate(data)
-        if deny_json is not None:
-            sys.stdout.write(deny_json)
-        return 0
-    except Exception as exc:
-        # Fail open: a crash here would silently disable the gate.
-        print(f"gateguard: internal error ({type(exc).__name__}), failing open", file=sys.stderr)
-        return 0
+    # No catch-all: an internal error reaches the dispatcher, which blocks the
+    # call. An allow here would turn the gate off with no visible sign.
+    prune_stale_state_files()
+    data = read_input()
+    deny_json = evaluate(data)
+    if deny_json is not None:
+        sys.stdout.write(deny_json)
+    return 0
 
 
 def run(payload: dict) -> tuple[int, str, str]:

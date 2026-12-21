@@ -81,10 +81,12 @@ def main() -> None:
         new_text = inp.get("content", "")
         path = inp.get("file_path", "")
         old_text = ""
+        # A file that is not UTF-8 or not readable must not stop the check.
+        # With no old text, each marker in the new text counts as added.
         try:
-            with open(path) as f:
+            with open(path, encoding="utf-8", errors="replace") as f:
                 old_text = f.read()
-        except (FileNotFoundError, IsADirectoryError, PermissionError):
+        except (OSError, ValueError):
             pass
         for label, n in diff_added(old_text, new_text):
             additions.append((label, n, "Write"))

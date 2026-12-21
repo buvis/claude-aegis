@@ -1,8 +1,8 @@
 """Tests for hooks/dispatch.py: the single PreToolUse dispatcher.
 
-Routing, aggregation and crash isolation are exercised against fixture stub
-modules written into a temporary directory; the real check modules are never
-imported here.
+Routing, aggregation, failed checks and the deadline are exercised against
+fixture stub modules written into a temporary directory; the real check
+modules are never imported here.
 """
 
 import contextlib
@@ -14,8 +14,10 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import dispatch
@@ -461,7 +463,11 @@ class TestMainRouting(_StubBase):
 
 
 class TestMainIsolation(_StubBase):
-    def test_logs_a_traceback_for_a_crashing_check_and_still_runs_its_siblings(self):
+    """A check that fails blocks the call: a guard that cannot run must not
+    pass a call. Its siblings still run, and the person can switch the failed
+    check off."""
+
+    def test_blocks_the_call_for_a_crashing_check_and_still_runs_its_siblings(self):
         self.route(
             "Bash",
             [
@@ -470,26 +476,70 @@ class TestMainIsolation(_StubBase):
             ],
         )
         code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 2)
         self.assertEqual(out, "survivor-note\n")
+        self.assertIn(
+            "the aegis check `stub_crashes` failed, so this call is blocked",
+            err,
+        )
+        self.assertIn("BUVIS_DISABLED_HOOKS=stub_crashes", err)
         self.assertIn("Traceback", err)
         self.assertIn("stub exploded", err)
-        self.assertIn("stub_crashes", err)
         self.assertEqual(
             [call["module"] for call in self.calls()],
             ["stub_crashes", "stub_survivor"],
         )
 
-    def test_allows_and_names_a_routed_check_that_cannot_be_imported(self):
+    def test_blocks_the_call_and_names_a_routed_check_that_cannot_be_imported(self):
         survivor = self.write_stub(
             "stub_import_survivor", result=(0, "survivor-note\n", "")
         )
         self.route("Bash", ["stub_absent_module", survivor])
         code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "survivor-note\n")
+        self.assertIn(
+            "the aegis check `stub_absent_module` failed, so this call is blocked",
+            err,
+        )
+        self.assertEqual([call["module"] for call in self.calls()], [survivor])
+
+    def test_blocks_the_call_when_a_check_exits_with_a_code_other_than_0_or_2(self):
+        runless = self.write_module(
+            "stub_exits_one",
+            _runless_source("sys.stderr.write('died early')\nsys.exit(1)"),
+        )
+        self.route("Bash", [runless])
+        code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertIn(
+            "the aegis check `stub_exits_one` failed, so this call is blocked",
+            err,
+        )
+        self.assertIn("exit code 1", err)
+        self.assertIn("died early", err)
+
+    def test_a_failed_check_that_the_person_switched_off_lets_the_call_pass(self):
+        self.route(
+            "Bash",
+            [
+                self.write_stub("stub_crashes_off", raises="stub exploded"),
+                self.write_stub("stub_off_survivor", result=(0, "survivor-note\n", "")),
+            ],
+        )
+        switch = {"BUVIS_DISABLED_HOOKS": "another_check, stub_crashes_off"}
+        with mock.patch.dict(os.environ, switch):
+            code, out, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
         self.assertEqual(code, 0)
         self.assertEqual(out, "survivor-note\n")
-        self.assertIn("stub_absent_module", err)
-        self.assertEqual([call["module"] for call in self.calls()], [survivor])
+        self.assertIn("[HookDisabled] stub_crashes_off is disabled", err)
+        self.assertIn("stub exploded", err)
+
+    def test_the_switch_of_another_check_does_not_unblock_a_failed_check(self):
+        self.route("Bash", [self.write_stub("stub_crashes_on", raises="stub exploded")])
+        with mock.patch.dict(os.environ, {"BUVIS_DISABLED_HOOKS": "stub_crashes"}):
+            code, _, _ = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
 
     def test_allows_and_keeps_siblings_when_a_routed_check_has_no_run(self):
         runless = self.write_module(
@@ -520,20 +570,264 @@ class TestMainIsolation(_StubBase):
         self.assertEqual(code, 2)
         self.assertIn("BLOCKED: denied", err)
 
-    def test_does_not_swallow_a_checks_systemexit_as_a_crash(self):
+    def test_a_check_that_exits_gives_its_verdict_and_its_siblings_still_run(self):
         self.route(
             "Bash",
             [
                 self.write_stub("stub_exits", exits=2),
-                self.write_stub("stub_never_reached", result=(0, "", "")),
+                self.write_stub("stub_after_exit", result=(0, "", "")),
             ],
         )
-        sys.stdin = io.StringIO(json.dumps({"tool_name": "Bash", "tool_input": {}}))
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            with self.assertRaises(SystemExit):
-                dispatch.main()
-        self.assertNotIn("Traceback", err.getvalue())
+        code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertNotIn("Traceback", err)
+        self.assertEqual(
+            [call["module"] for call in self.calls()],
+            ["stub_exits", "stub_after_exit"],
+        )
+
+    def test_a_check_that_exits_with_0_does_not_drop_the_block_of_a_sibling(self):
+        for label, call in (("zero", "sys.exit(0)"), ("no_code", "sys.exit()")):
+            with self.subTest(call=call):
+                exits_ok = self.write_module(
+                    f"stub_exits_ok_{label}",
+                    f"import sys\n\n\ndef run(payload):\n    {call}\n",
+                )
+                self.route(
+                    "Bash",
+                    [
+                        self.write_stub(
+                            f"stub_blocks_first_{label}",
+                            result=(2, "", "BLOCKED: denied"),
+                        ),
+                        exits_ok,
+                    ],
+                )
+                code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+                self.assertEqual(code, 2)
+                self.assertIn("BLOCKED: denied", err)
+                self.assertNotIn("failed", err)
+
+    def test_blocks_the_call_when_a_check_exits_with_a_message(self):
+        self.route(
+            "Bash", [self.write_stub("stub_exits_fatal", exits="fatal: no config")]
+        )
+        code, _, err = self.run_main({"tool_name": "Bash", "tool_input": {}})
+        self.assertEqual(code, 2)
+        self.assertIn("the aegis check `stub_exits_fatal` failed", err)
+        self.assertIn("fatal: no config", err)
+
+
+@unittest.skipUnless(hasattr(os, "fork"), "no fork on this platform")
+class TestDeadline(_StubBase):
+    """The dispatcher blocks the call when its checks do not finish in time,
+    and when the process that runs them fails. After its own limit the host
+    would run the call with no verdict."""
+
+    # On Python 3.9 and 3.10 some regular expressions hold a signal back until
+    # they return. This stub has the same effect in bounded time: it blocks the
+    # signals and sleeps.
+    _DEAF = (
+        "import signal\nimport time\n\n\n"
+        "def run(payload):\n"
+        "    signal.pthread_sigmask(\n"
+        "        signal.SIG_BLOCK, {signal.SIGALRM, signal.SIGTERM, signal.SIGINT}\n"
+        "    )\n"
+        "    time.sleep(8)\n"
+        "    return 0, '', ''\n"
+    )
+
+    def write_driver(self, names: list[str], deadline: float, setup: str = "") -> str:
+        """Write a script that runs the hook entry point with stub routes."""
+        driver = self.stub_dir / "driver.py"
+        driver.write_text(
+            "import sys\n"
+            f"sys.path[:0] = [{str(Path(__file__).resolve().parents[1])!r}, {str(self.stub_dir)!r}]\n"
+            "import dispatch\n"
+            f"dispatch.ROUTES = {{'Bash': {names!r}}}\n"
+            f"dispatch.DEADLINE_SECONDS = {deadline!r}\n"
+            f"{setup}\n"
+            "sys.exit(dispatch.run_hook())\n",
+            encoding="utf-8",
+        )
+        return str(driver)
+
+    def run_driver(self, names: list[str], deadline: float, setup: str = "", **popen):
+        """Run the dispatcher as its own process with stub routes."""
+        popen = {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, **popen}
+        return subprocess.run(
+            [sys.executable, self.write_driver(names, deadline, setup)],
+            input=json.dumps({"tool_name": "Bash", "tool_input": {}}),
+            text=True,
+            timeout=20,
+            **popen,
+        )
+
+    def test_blocks_the_call_at_the_deadline_and_names_the_check_that_did_not_finish(
+        self,
+    ):
+        fast = self.write_stub("stub_fast", result=(0, "", ""))
+        deaf = self.write_module("stub_deaf", self._DEAF)
+        start = time.monotonic()
+        proc = self.run_driver([fast, deaf], 1.0)
+        elapsed = time.monotonic() - start
+        self.assertEqual(proc.returncode, 2)
+        self.assertEqual(proc.stdout, "")
+        self.assertIn(
+            "aegis did not finish its checks in 1 s (it stopped in `stub_deaf`), "
+            "so this call is blocked.",
+            proc.stderr,
+        )
+        # The stub sleeps 8 s: a deadline that waits for the check ends later.
+        self.assertLess(elapsed, 5)
+
+    def test_blocks_the_call_at_the_deadline_when_nobody_reads_stderr(self):
+        deaf = self.write_module("stub_deaf_closed", self._DEAF)
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        try:
+            proc = self.run_driver([deaf], 1.0, stderr=write_end)
+        finally:
+            os.close(write_end)
+        self.assertEqual(proc.returncode, 2)
+
+    def test_the_deadline_covers_all_the_checks_together(self):
+        # Each check alone ends before the deadline; the two together do not.
+        nap = "import time\n\n\ndef run(payload):\n    time.sleep(0.7)\n    return 0, '', ''\n"
+        names = [self.write_module(f"stub_nap_{i}", nap) for i in (1, 2)]
+        proc = self.run_driver(names, 1.0)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("aegis did not finish its checks in 1 s", proc.stderr)
+
+    def test_the_checks_end_soon_after_the_deadline_when_the_dispatcher_is_gone(self):
+        # The host can stop the dispatcher (an interrupt). Nobody watches the
+        # checks then, and they hold the pipes of the host until they end.
+        body = "    import time\n    time.sleep(8)\n    return 0, '', ''"
+        source = _STUB_TEMPLATE.format(log=str(self.log), name="stub_orphan", body=body)
+        name = self.write_module("stub_orphan", source)
+        with subprocess.Popen(
+            [sys.executable, self.write_driver([name], 0.5)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        ) as proc:
+            proc.stdin.write(json.dumps({"tool_name": "Bash", "tool_input": {}}))
+            proc.stdin.close()
+            waited = time.monotonic()
+            while not self.calls() and time.monotonic() - waited < 10:
+                time.sleep(0.01)
+            self.assertTrue(self.calls(), "the check did not start")
+            proc.kill()
+            start = time.monotonic()
+            proc.stdout.read()  # Returns when the last holder of the pipe ends.
+            elapsed = time.monotonic() - start
+        # The stub sleeps 8 s: a check with no limit of its own ends that late.
+        self.assertLess(elapsed, 5)
+
+    def test_keeps_the_verdict_of_the_checks_when_the_host_ignores_sigchld(self):
+        # With SIGCHLD ignored the system takes the exit code of the child
+        # away, and that code is the verdict.
+        name = self.write_stub("stub_blocks", result=(2, "", "BLOCKED: denied\n"))
+        setup = "import signal\nsignal.signal(signal.SIGCHLD, signal.SIG_IGN)"
+        proc = self.run_driver([name], 5.0, setup=setup)
+        self.assertEqual((proc.returncode, proc.stderr), (2, "BLOCKED: denied\n"))
+
+    def test_blocks_the_call_when_the_watchdog_itself_fails(self):
+        name = self.write_stub("stub_fine_too", result=(0, "", ""))
+        setup = (
+            "import os\n\n\n"
+            "def _no_pipe():\n"
+            "    raise OSError(24, 'Too many open files')\n\n\n"
+            "os.pipe = _no_pipe"
+        )
+        proc = self.run_driver([name], 5.0, setup=setup)
+        self.assertEqual(proc.returncode, 2)
+        self.assertIn("the aegis dispatcher failed, so this call is blocked", proc.stderr)
+        self.assertIn("Too many open files", proc.stderr)
+
+    def test_the_hook_command_blocks_the_call_when_the_payload_read_fails(self):
+        # hooks.json runs dispatch.py as a script, so the script itself must
+        # block. With stdin closed the payload read fails: in the child of the
+        # watchdog, and in the script when no child can start.
+        def close_stdin():
+            os.close(0)
+
+        def close_stdin_and_allow_no_new_process():
+            import resource
+
+            os.close(0)
+            hard = resource.getrlimit(resource.RLIMIT_NPROC)[1]
+            resource.setrlimit(resource.RLIMIT_NPROC, (0, hard))
+
+        cases = (
+            ("child", close_stdin),
+            ("no child", close_stdin_and_allow_no_new_process),
+        )
+        for label, preexec_fn in cases:
+            with self.subTest(label):
+                proc = subprocess.run(
+                    [sys.executable, str(dispatch.__file__)],
+                    capture_output=True,
+                    timeout=10,
+                    preexec_fn=preexec_fn,
+                )
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertIn(b"the aegis dispatcher failed", proc.stderr)
+
+    def test_checks_that_finish_in_time_get_their_own_verdict(self):
+        for result in ((0, "note\n", ""), (2, "note\n", "BLOCKED: denied\n")):
+            with self.subTest(result=result):
+                name = self.write_stub(f"stub_in_time_{result[0]}", result=result)
+                proc = self.run_driver([name], 5.0)
+                self.assertEqual((proc.returncode, proc.stdout, proc.stderr), result)
+
+    def test_blocks_the_call_when_the_process_that_runs_the_checks_fails(self):
+        name = self.write_stub("stub_fine", result=(0, "", ""))
+        setups = {
+            "an error": "dispatch._aggregate = lambda results, names: 1 // 0",
+            "an unknown code": "dispatch._aggregate = lambda results, names: 7",
+            "a signal": "import os, signal\n"
+            "dispatch._aggregate = lambda results, names: os.kill(os.getpid(), signal.SIGKILL)",
+        }
+        for label, setup in setups.items():
+            with self.subTest(label):
+                proc = self.run_driver([name], 5.0, setup=setup)
+                self.assertEqual(proc.returncode, 2)
+                self.assertIn("the aegis dispatcher failed", proc.stderr)
+                self.assertIn("so this call is blocked", proc.stderr)
+
+    def test_runs_the_checks_in_this_process_when_no_child_can_start(self):
+        self.route(
+            "Bash", [self.write_stub("stub_no_fork", result=(2, "", "BLOCKED: denied"))]
+        )
+        for label in ("fork fails", "the platform has no fork"):
+            with self.subTest(label):
+                payload = {"tool_name": "Bash", "tool_input": {}}
+                sys.stdin = io.StringIO(json.dumps(payload))
+                out, err = io.StringIO(), io.StringIO()
+                with mock.patch.object(os, "fork", side_effect=OSError("no more")):
+                    if label != "fork fails":
+                        del os.fork  # The patch puts it back.
+                    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = dispatch.run_with_deadline()
+                self.assertEqual(code, 2)
+                self.assertIn("BLOCKED: denied", err.getvalue())
+
+    def test_the_deadline_is_below_the_limit_of_the_host_for_each_entry(self):
+        # At its limit the host stops the hook; the dispatcher must answer first.
+        hooks = json.loads(
+            (Path(__file__).resolve().parents[1] / "hooks.json").read_text(
+                encoding="utf-8"
+            ),
+        )
+        limits = [
+            hook["timeout"]
+            for entry in hooks["hooks"]["PreToolUse"]
+            for hook in entry["hooks"]
+        ]
+        self.assertTrue(limits)
+        self.assertLessEqual(dispatch.DEADLINE_SECONDS, min(limits) - 1)
 
 
 class TestMainEnvelopeMerge(_StubBase):

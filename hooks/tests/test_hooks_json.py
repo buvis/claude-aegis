@@ -77,6 +77,14 @@ class TestHooksJson(unittest.TestCase):
             ["python3 ${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"] * 3,
         )
 
+    def test_every_pretooluse_entry_blocks_the_call_when_the_hook_fails(self):
+        # Without `onFailure` the host runs the call when the dispatcher times
+        # out, exits with an error or cannot start.
+        data = _load_hooks_json()
+        for block in data["hooks"]["PreToolUse"]:
+            for entry in block["hooks"]:
+                self.assertEqual(entry.get("onFailure"), "block", entry)
+
     def test_every_pretooluse_check_is_a_dispatcher_route(self):
         routed = {name for names in dispatch.ROUTES.values() for name in names}
         scripts = {
