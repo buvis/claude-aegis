@@ -4,6 +4,8 @@ rework_cap: 4
 
 # Extend gateguard destructive detection (git-discard, eval, find -delete, operator knob)
 
+> Changed on 2026-12-22 (QA finding B29, decided by Claude; the owner can reverse it): an invalid `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` pattern now blocks Bash calls and the message names the variable. The text "invalid regex ignored (fail-open)" below no longer holds. Record: `docs/dev/project-management/reviews/agoge-2026-12-14-triage.md`.
+
 > **Merge note (2026-07-08 assessment):** this PRD is the union of the *remaining* work from former PRD 00004 and all of former PRD 00007 (now deleted). Both edited the same two functions (`_is_destructive`, `DESTRUCTIVE_BASH`) and the same test file; keeping them separate forced two rebases of identical code. Priority within this PRD: the **git working-tree-discard forms are the highest-value item** (silent data loss) — do them first.
 >
 > **Already shipped, dropped from scope:** former 00004's Phase 0 (operand-taking option before `-c`, e.g. `bash -O extglob -c "rm -rf /"`) landed as commit `ec970f6`; `bash -O extglob -c "rm -rf /"` is denied today and the "uncommitted red tests in the working tree" that 00004 referenced are stale (tree is clean). This PRD does not re-do it.

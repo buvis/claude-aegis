@@ -58,7 +58,19 @@ The reviewer also found one more slow scan (`find ... -delete` in gateguard, 200
 
 Checks on 2026-12-21 on macOS, after the fixes: 753 tests pass on Python 3.10, 3.13 and 3.15. The dispatcher tests pass on Python 3.9 (86 tests; the full suite does not load there, because test files use `X | None` annotations). Each of 11 mutations of the fixes of the second review fails a test. The 13 mutations of 2026-12-20 were not run again. A command of 100 KB is blocked at 4.07 s on Python 3.10 and at 4.03 s on Python 3.9, and `git status` passes in 0.09 s. Python 3.15 reads stdin with `surrogateescape`, so input that is not UTF-8 counts there as "not JSON": no check runs and the exit code is 0.
 
-Open for the owner, not changed: an invalid `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` pattern is ignored with a warning and gateguard runs with its built-in list (the PRD of that pattern asks for this). Not checked: a Claude Code older than 2.1.295 with the `onFailure` key, a live host, Windows. Linux was not run locally: the `test` workflow covers it.
+B29, decided by Claude on 2026-12-22 (the owner can reverse it): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern is an error of the check, so Bash calls are blocked and the message names the variable. Before, the value was ignored with a warning on stderr, as PRD 00004 asked, and the QA report recommended a visible warning. Reason: this is the case of B5 (a guard that cannot run), where the owner chose a block over a warning. Not checked: a Claude Code older than 2.1.295 with the `onFailure` key, a live host, Windows. Linux was not run locally: the `test` workflow covers it.
+
+An independent reviewer read the B29 change on 2026-12-22 (7 items).
+
+| Item | Finding | Disposition |
+|---|---|---|
+| 1 (medium) | A command that a built-in checkout rule gates first got the normal fact request, and its retry passed with no sign of the invalid value. | Fixed. The value is read before any verdict, so each Bash call is blocked. |
+| 2 (low) | A repeat count that is too large (`x{4294967296}`) and nesting that is too deep blocked the call, but the message did not name the variable. | Fixed. |
+| 3 (low) | Mutations of the rules survived the tests: a git command with an invalid value, invalid values other than an open bracket, Write and MultiEdit, the case of the letters. One assertion could not fail. | Fixed: tests added, the assertion removed. Not added: a test for a value of one space (it gates each command that has a space; the change did not touch this). |
+| 4 (low) | The README and the CHANGELOG said more than the code did. | True after items 1 and 2. |
+| 5 (low) | The message starts with the switch `BUVIS_DISABLED_HOOKS=gateguard_fact_force`, and the line that names the variable came after two tracebacks. With that switch the built-in Bash gate of gateguard is off too. | The traceback of the `re` module is removed, so the message is short. The switch is the documented meaning of B5: accepted. |
+| 6 (information) | With the invalid value in the shell that runs the tests, 142 tests failed. | The base test case now removes the variable: 14 failures stay, in `test_dispatch.py`, `test_loop_fixtures.py`, `test_deny_first_line.py` and the in-process tests of `test_gateguard_fact_force.py`. Open, in group 6. |
+| 7 (information) | Which values are valid depends on the Python version (`a++b` is valid from 3.11). | The README now says "Python `re` pattern for the `python3` that runs the hooks". |
 
 ## Open, accepted as work (8 groups)
 
@@ -69,7 +81,7 @@ Open for the owner, not changed: an invalid `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` p
 | 3. Force-push guard | B3 (high; = A1): separators that touch the command, wrappers, `--mirror`, a `#` in a branch name. A30: `rm -f` on the next line is read as part of the push. |
 | 4. Destructive commands in gateguard | B4 (high; = A6; intake 00021): usual flag spellings. B6 (= A8): quotes in comments and `$()` hide a command. B13 (a lone surrogate): fixed on 2026-12-20. B28 (= A40): a `..` path and a repo folder named `tmp`. |
 | 5. Scan time | B7 (= A10), B8 (= A31), B10, B20, B21, A11: scans that are quadratic on large commands. Also the `find ... -delete` scan of gateguard (review of 2026-12-21). Since 2026-12-20 such a command is blocked at 4 s. |
-| 6. Gateguard state | A12: an empty `GATEGUARD_STATE_DIR` makes the pruner delete `state-*.json` in the current directory. B12 (= A14), B23, B29, A32. B22 (= A13): fixed on 2026-12-20. State that cannot be saved: fixed on 2026-12-21. |
+| 6. Gateguard state | A12: an empty `GATEGUARD_STATE_DIR` makes the pruner delete `state-*.json` in the current directory. B12 (= A14), B23, A32. B22 (= A13): fixed on 2026-12-20. B29: fixed on 2026-12-22, see above. State that cannot be saved: fixed on 2026-12-21. From the B29 review: 14 tests take `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` from the shell that runs them. |
 | 7. Coverage of the other guards | B11 (= A3): a plugin path with a space. B14 (= A23), A22, A24: linter config. B15 (= A25): suppression markers. B24 (= A15): fixed on 2026-12-20. B16: more invisible code points. B25 (= A26): commit message forms. B26 (= A41): path forms of a redirect target. B27 (= A17), A27: newline as a separator. A16: commands through Monitor. A18 (commit and poll-loop cases). Intake 00022: wrapper value flags. |
 | 8. Messages and documents | B17 (= A20), B18 (= A19), B19 (= A39), B31: message text. B30: dry run prints the full command. B32 (= A35), B34, B36, B37, B38 (= A43), B39 (= A42), B40 (= A45), B41, A34, A36, A38, A44 (rest): README, changelog and manifests. |
 
