@@ -6,7 +6,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Ran 2026-12-13 13:47 to 23:54 (batch 202612131348). Report: `autopilot/reports/202612131348-report.md`.
    Result: 00001, 00004, 00005, 00009 and 00015 are done. 00003 and 00006 stalled at the rework cap with their code on master. 00008, 00010, 00011, 00012 and 00013 stalled at the plan gate and were not built.
    Triage on 2026-12-14, by hand: `reviews/202612131348-triage.md`. 00003 and 00006 are in `prds/done/`. The five PRDs that were not built are back in `prds/backlog/` with a repo-relative tree.
-2. Do the checks after the batch
+>>> 2. Do the checks after the batch
    Master was pushed on 2026-12-16 22:45 (not by the session that wrote this plan), before the three decisions of step 4. Origin had `b860d27` then.
    - [x] PRD 00005: push master with `.github/workflows/test.yml`. Done on 2026-12-16.
    - [x] PRD 00005: a `test` run is green in all four matrix cells: run 49998268154 (`7b44150`, 2026-12-17), with the coverage threshold. The first run 49912585784 (`b860d27`) had three green cells; `macos-latest, 3.13` was cancelled after 15 minutes with no step, so it had no runner.
@@ -14,9 +14,10 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] Coverage, measured 2026-12-17 on Python 3.13: the total in the log is 94%, so `--cov-fail-under=80` is in the workflow. The total includes the test files. The hook code alone is at 77%: `gateguard_fact_force.py` 61%, `nag_sweep_fix.py` 68%, `block_working_document_redirects.py` 75%, `protect_config.py` 78%. Part of the gap is code that only a subprocess test runs, which the measure does not see.
    - [x] README badge: it is there and it shows the `test` workflow.
    - [x] PRD 00006: GitHub issue #1 is closed (2026-12-17) with a link to `80603bf`.
-   - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Do it after the release is installed (step 3): 0.4.1 still denies a piped `tail`. Commit it in the dotfiles repo (warrant).
->>> 3. Release aegis
-   Then: `/plugin update aegis@buvis-plugins`, a new session, and one live `fix:` commit to see the nag line (PRD 00015).
+   - [ ] The person: `/plugin update aegis@buvis-plugins`, then a new session, then one live `fix:` commit to see the nag line (PRD 00015). 0.5.0 is not tested on a live host. If each call is blocked after the update, disable the plugin with `/plugin`.
+   - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Do it after 0.5.0 is installed: 0.4.1 still denies a piped `tail`. Commit it in the dotfiles repo (warrant).
+3. Release aegis DONE 2026-12-22.
+   Released v0.5.0 on 2026-12-22: release commit `04eedde`, tag `v0.5.0`, central marketplace `6cdf6f6`, GitHub Release published. The `test` workflow was green in all four cells on `f5f8e38` (run 50752790800).
    Precondition: steps 2 and 4 are done.
    The plugin manifests and the aegis entry in the central marketplace name nine checks since 2026-12-21 (`c8cb279`, claude-plugins `976da14`).
 4. Decide the three QA findings that are against PRD text: A2, B1 and B5 DONE 2026-12-21.
