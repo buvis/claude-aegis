@@ -8,7 +8,7 @@
     {
       "name": "aegis",
       "description": "Nine PreToolUse checks: prefer tools over bash, block working-document redirects, block suppression markers, protect linter configs, validate commit messages, block task-completion poll loops, block automatic force pushes, block invisible Unicode, and a fact-forcing gate before first edits and destructive bash.",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "author": {
         "name": "buvis"
       },

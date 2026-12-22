@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - **aegis**: `block_invisible_unicode` denies an Edit/Write/MultiEdit whose content carries invisible or format Unicode (Tag block, bidi controls, zero-width and filler code points), naming each code point, its Unicode name and its line; emoji joiners, variation selectors and a leading UTF-8 BOM stay allowed.
