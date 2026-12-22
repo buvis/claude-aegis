@@ -67,38 +67,33 @@ DESTRUCTIVE_BASH = re.compile(
     re.IGNORECASE,
 )
 
-_EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str] | None] = {}
+_EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
 
 
 def _extra_destructive_pattern() -> re.Pattern[str] | None:
-    """Compile GATEGUARD_BASH_EXTRA_DESTRUCTIVE, or None if unset/empty/invalid.
+    """Compile GATEGUARD_BASH_EXTRA_DESTRUCTIVE, or None if unset or empty.
 
     Memoized in `_EXTRA_PATTERN_CACHE`, keyed on the raw env string, for the
-    lifetime of the process. `_is_destructive` scans once per `<shell>
-    -c` or `eval` payload (an 8-layer nested command scans 8 payloads),
-    and without memoization an invalid regex would print its
-    stderr warning once per payload - violating the PRD's "exactly
-    one stderr warning" requirement. The cache is per-process; the hook
-    process itself is one-shot per tool call, so "once per process" and
-    "once per hook invocation" coincide here. An invalid regex is caught
-    and logged exactly once to stderr as `[gateguard] invalid
-    GATEGUARD_BASH_EXTRA_DESTRUCTIVE: <error>`, cached as `None`, then
-    treated as unset (fail-open) on every subsequent call in this process -
-    a malformed operator regex must never crash the gate or block Bash,
-    and must never spam stderr once discovered invalid.
+    lifetime of the process: `_is_destructive` scans once per `<shell> -c` or
+    `eval` payload. An invalid pattern is an error, not a verdict: it
+    propagates, and the dispatcher blocks the call and names this check. The
+    operator asked for a guard that cannot run, so a call that passes would
+    turn that guard off with no visible sign.
     """
     raw = os.environ.get("GATEGUARD_BASH_EXTRA_DESTRUCTIVE", "")
     if not raw:
         return None
-    if raw in _EXTRA_PATTERN_CACHE:
-        return _EXTRA_PATTERN_CACHE[raw]
-    try:
-        pattern = re.compile(raw, re.IGNORECASE)
-    except re.error as exc:
-        print(f"[gateguard] invalid GATEGUARD_BASH_EXTRA_DESTRUCTIVE: {exc}", file=sys.stderr)
-        pattern = None
-    _EXTRA_PATTERN_CACHE[raw] = pattern
-    return pattern
+    if raw not in _EXTRA_PATTERN_CACHE:
+        try:
+            _EXTRA_PATTERN_CACHE[raw] = re.compile(raw, re.IGNORECASE)
+        # OverflowError: a repeat count too large. RecursionError: nesting too deep.
+        except (re.error, OverflowError, RecursionError) as exc:
+            # `from None`: the traceback of the `re` module would bury this line.
+            raise ValueError(
+                f"GATEGUARD_BASH_EXTRA_DESTRUCTIVE is not a valid pattern ({exc}). "
+                "Correct it or unset it, then start the session again."
+            ) from None
+    return _EXTRA_PATTERN_CACHE[raw]
 
 
 _SHELL_C_NAMES = {"bash", "sh", "zsh", "dash", "ksh"}
@@ -776,6 +771,10 @@ def _eval_bash(tool_input: dict, state_file: Path) -> str | None:
     command = tool_input.get("command") or ""
     if not isinstance(command, str):
         return None
+    # Read the operator pattern before any verdict: a built-in rule that
+    # matches first, or a retry that is already cleared, must not hide an
+    # invalid pattern.
+    _extra_destructive_pattern()
     if _is_destructive(command):
         # surrogatepass: JSON can carry a lone surrogate, which strict UTF-8 refuses.
         key = (

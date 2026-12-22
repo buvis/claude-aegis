@@ -79,63 +79,82 @@ class TestExtraDestructive(GateGuardTestCase):
         r = self.run_hook(self.bash("terraform plan", session="xd8"))
         self.assertAllowed(r)
 
-    # --- invalid regex: fails open, never crashes ---
+    def test_operator_pattern_ignores_case(self):
+        self._extra_destructive = r"terraform\s+destroy"
+        r = self.run_hook(self.bash("TERRAFORM DESTROY", session="xd12"))
+        self.assertDenied(r)
 
-    def test_invalid_regex_benign_command_allows(self):
-        self._extra_destructive = "("
-        r = self.run_hook(self.bash("echo hi", session="xd9"))
-        self.assertEqual(r.returncode, 0, "hook must always exit 0")
-        self.assertAllowed(r)
+    # --- invalid pattern: an error that blocks the call, never a silent allow ---
 
-    def test_invalid_regex_existing_destructive_still_denies(self):
-        # The invalid operator pattern fails open for itself only; it must
-        # not disable the hook's own built-in destructive detection.
-        self._extra_destructive = "("
-        r = self.run_hook(self.bash("rm -rf /tmp/x", session="xd10"))
-        self.assertEqual(r.returncode, 0, "hook must always exit 0")
-        self.assertDenied(r, contains=["Destructive command detected", "rollback"])
+    _INVALID_PATTERN_TEXT = "GATEGUARD_BASH_EXTRA_DESTRUCTIVE is not a valid pattern"
 
-    def test_invalid_regex_logs_single_warning_line(self):
-        self._extra_destructive = "("
-        r = self.run_hook(self.bash("echo hi", session="xd11"))
-        self.assertEqual(r.returncode, 0, "hook must always exit 0")
-        warning_lines = [
-            line
-            for line in r.stderr.splitlines()
-            if line.startswith("[gateguard] invalid GATEGUARD_BASH_EXTRA_DESTRUCTIVE:")
-        ]
-        self.assertEqual(
-            len(warning_lines),
-            1,
-            f"expected exactly one warning line, got: {r.stderr!r}",
-        )
-
-    def test_invalid_regex_deeply_nested_bash_dash_c_single_warning(self):
-        # Same invalid-regex warning check, but behind 8 layers of nested
-        # bash -c "bash -c ...". The warning must still fire exactly once
-        # per hook invocation, not once per recursion level. Mirrors
-        # test_deeply_nested_bash_dash_c_does_not_crash's construction.
-        self._extra_destructive = "("
-        command = "echo hi"
-        for _ in range(8):
-            escaped = command.replace("\\", "\\\\").replace('"', '\\"')
-            command = f'bash -c "{escaped}"'
-        r = subprocess.run(
-            [sys.executable, str(HOOK)],
-            input=json.dumps(self.bash(command, session="xd12")),
+    def run_dispatcher(self, payload: dict):
+        env = self._env()
+        env.pop("BUVIS_DISABLED_HOOKS", None)
+        return subprocess.run(
+            [sys.executable, str(HOOK.parent / "dispatch.py")],
+            input=json.dumps(payload),
             capture_output=True,
             text=True,
-            timeout=5,
-            env=self._env(),
+            timeout=10,
+            env=env,
         )
-        self.assertEqual(r.returncode, 0, f"hook crashed (non-zero exit): stderr={r.stderr!r}")
-        warning_lines = [
-            line
-            for line in r.stderr.splitlines()
-            if line.startswith("[gateguard] invalid GATEGUARD_BASH_EXTRA_DESTRUCTIVE:")
-        ]
-        self.assertEqual(
-            len(warning_lines),
-            1,
-            f"expected exactly one warning line despite 8 levels of recursion, got: {r.stderr!r}",
-        )
+
+    def test_invalid_operator_pattern_blocks_the_bash_call_and_names_the_variable(self):
+        # The operator asked for a guard on `kubectl delete`. A typo must not
+        # turn that guard off with no visible sign.
+        self._extra_destructive = r"kubectl\s+delete("
+        for command in ("kubectl delete ns x", "rm -rf /tmp/x", 'bash -c "echo hi"'):
+            with self.subTest(command=command):
+                r = self.run_dispatcher(self.bash(command, session="xd9"))
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("`gateguard_fact_force` failed", r.stderr)
+                self.assertIn(self._INVALID_PATTERN_TEXT, r.stderr)
+
+    def test_invalid_operator_pattern_blocks_a_command_that_a_built_in_rule_gates_first(self):
+        # A built-in rule matches this command before the operator pattern is
+        # read. The second call is the retry that passes the fact request.
+        self._extra_destructive = r"kubectl\s+delete("
+        command = "git checkout -- . ; kubectl delete ns prod"
+        for attempt in ("first call", "retry"):
+            with self.subTest(attempt=attempt):
+                r = self.run_dispatcher(self.bash(command, session="xd13"))
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn(self._INVALID_PATTERN_TEXT, r.stderr)
+
+    def test_each_kind_of_invalid_operator_pattern_blocks_and_names_the_variable(self):
+        # The last two values do not raise `re.error`: the repeat count is too
+        # large for the engine, and the nesting is too deep for the parser.
+        values = ("[", "*", "a{2,1}", "x{4294967296}", "(?:" * 5000 + "a" + ")" * 5000)
+        for value in values:
+            with self.subTest(value=value[:20]):
+                self._extra_destructive = value
+                r = self.run_dispatcher(self.bash("echo hi", session="xd14"))
+                self.assertEqual(r.returncode, 2, r.stderr[-400:])
+                self.assertIn(self._INVALID_PATTERN_TEXT, r.stderr)
+                # Short enough to read: no chained traceback of the `re` module.
+                self.assertLess(len(r.stderr), 4000)
+
+    def test_invalid_operator_pattern_is_an_error_of_the_check_and_not_a_verdict(self):
+        # The check alone: exit code 0 is a verdict, so it must not be 0.
+        self._extra_destructive = "("
+        r = self.run_hook(self.bash("echo hi", session="xd10"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertIn(self._INVALID_PATTERN_TEXT, r.stderr)
+
+    def test_invalid_operator_pattern_does_not_fail_the_check_for_an_edit(self):
+        # The pattern is for Bash commands only.
+        self._extra_destructive = "("
+        edit = {"old_string": "a", "new_string": "b"}
+        inputs = {
+            "Edit": {"file_path": "/proj/mod.py", **edit},
+            "Write": {"file_path": "/proj/mod.py", "content": "b"},
+            "MultiEdit": {"file_path": "/proj/mod.py", "edits": [edit]},
+        }
+        for tool, tool_input in inputs.items():
+            with self.subTest(tool=tool):
+                payload = {"tool_name": tool, "tool_input": tool_input, "session_id": "xd11"}
+                r = self.run_dispatcher(payload)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn(self._INVALID_PATTERN_TEXT, r.stderr)

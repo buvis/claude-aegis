@@ -40,8 +40,10 @@ class GateGuardTestCase(unittest.TestCase):
 
     def _env(self) -> dict:
         env = {k: v for k, v in os.environ.items() if k not in _SESSION_ENV}
-        # Exemptions must come only from the test, never the outer shell.
+        # Exemptions and operator patterns must come only from the test, never
+        # the outer shell.
         env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env.pop("GATEGUARD_BASH_EXTRA_DESTRUCTIVE", None)
         env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         return env
 

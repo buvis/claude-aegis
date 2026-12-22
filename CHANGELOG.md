@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **aegis**: a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid Python `re` pattern now blocks each Bash call with a message that names the variable, until the value is corrected or removed; before, gateguard ignored the value with a warning that the host does not show.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
