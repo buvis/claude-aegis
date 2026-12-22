@@ -14,11 +14,16 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] Coverage, measured 2026-12-17 on Python 3.13: the total in the log is 94%, so `--cov-fail-under=80` is in the workflow. The total includes the test files. The hook code alone is at 77%: `gateguard_fact_force.py` 61%, `nag_sweep_fix.py` 68%, `block_working_document_redirects.py` 75%, `protect_config.py` 78%. Part of the gap is code that only a subprocess test runs, which the measure does not see.
    - [x] README badge: it is there and it shows the `test` workflow.
    - [x] PRD 00006: GitHub issue #1 is closed (2026-12-17) with a link to `80603bf`.
-   - [ ] The person: `/plugin update aegis@buvis-plugins`, then a new session, then one live `fix:` commit to see the nag line (PRD 00015). 0.5.0 is not tested on a live host. If each call is blocked after the update, disable the plugin with `/plugin`.
-   - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Do it after 0.5.0 is installed: 0.4.1 still denies a piped `tail`. Commit it in the dotfiles repo (warrant).
+   - [ ] The person: a new session, then one live `fix:` commit to see the nag line (PRD 00015). If each call is blocked in the new session, disable the plugin with `/plugin`.
+     0.5.0 is installed at user scope since 2026-12-22 21:50 CET (`installed_plugins.json`). A session that started before the update still runs 0.4.1.
+     `installed_plugins.json` also holds project-scope records for `~/git/src/github.com/buvis/home`: aegis 0.4.1 and strunk 0.2.0 (user scope: 0.5.0 and 0.3.0; read 2026-12-22 22:27 CET). Not checked: which version a session in that project loads. To update a record, run `claude plugin update aegis@buvis-plugins --scope project` in that folder, and the same for `strunk@buvis-plugins`.
+   - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule (waiting for the person: two warrant requests)
+     The edit is done (2026-12-22): one sentence says that a stream trim (`cmd | head`, `cmd | tail` with no file argument, `cmd | rg`) passes aegis 0.5.0, and that the "never pipe" rule stays. A probe of the installed 0.5.0 showed the same.
+     Approve in this order: `~/bin/warrant approve 23b61fec02cc8c27cf8700277ac9142e` (commit in the dotfiles repo), then `~/bin/warrant approve 4665d61d2bd480fb3bc6b787c0f4868f` (push). A request ends after 24 hours.
 3. Release aegis DONE 2026-12-22.
    Released v0.5.0 on 2026-12-22: release commit `04eedde`, tag `v0.5.0`, central marketplace `6cdf6f6`, GitHub Release published. The `test` workflow was green in all four cells on `f5f8e38` (run 50752790800).
    After the release GitHub cancelled macOS cells that got no runner in 15 minutes: `macos-latest, 3.10` on `04eedde` (run 51162370542) and the two macOS cells on `dbd04b9` (run 51162575916). No test failed, and the other cells were green. Such a run shows as failed in the badge. The agent token cannot rerun a job: the person reruns the cancelled jobs, or the next push starts a new run.
+   Run 51165976070 (`4b4c74c`, which holds the release commit) lost its `macos-latest, 3.10` cell the same way. The person started it again on 2026-12-22: the second attempt is green in all four cells.
    Precondition: steps 2 and 4 are done.
    The plugin manifests and the aegis entry in the central marketplace name nine checks since 2026-12-21 (`c8cb279`, claude-plugins `976da14`).
 4. Decide the three QA findings that are against PRD text: A2, B1 and B5 DONE 2026-12-21.
@@ -34,3 +39,9 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Master is 283 commits ahead of origin (measured 2026-12-14 17:39 CET). Nothing is pushed.
 7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
    Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
+8a. Release aegis with the B29 change (waiting for step 7 and the live check of 0.5.0)
+   `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash call. Before, gateguard ignored the value.
+   A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
+   The release is public. Do it only after 0.5.0 worked in a live session (step 2).
+8. Run /run-agoge on aegis after the PRDs of step 7 are built (waiting for step 7)
+   The release script recommends this run after each release. A run before step 7 would report the open findings of intake 00023 again.
