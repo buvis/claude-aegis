@@ -18,6 +18,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [ ] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Do it after 0.5.0 is installed: 0.4.1 still denies a piped `tail`. Commit it in the dotfiles repo (warrant).
 3. Release aegis DONE 2026-12-22.
    Released v0.5.0 on 2026-12-22: release commit `04eedde`, tag `v0.5.0`, central marketplace `6cdf6f6`, GitHub Release published. The `test` workflow was green in all four cells on `f5f8e38` (run 50752790800).
+   After the release GitHub cancelled macOS cells that got no runner in 15 minutes: `macos-latest, 3.10` on `04eedde` (run 51162370542) and the two macOS cells on `dbd04b9` (run 51162575916). No test failed, and the other cells were green. Such a run shows as failed in the badge. The agent token cannot rerun a job: the person reruns the cancelled jobs, or the next push starts a new run.
    Precondition: steps 2 and 4 are done.
    The plugin manifests and the aegis entry in the central marketplace name nine checks since 2026-12-21 (`c8cb279`, claude-plugins `976da14`).
 4. Decide the three QA findings that are against PRD text: A2, B1 and B5 DONE 2026-12-21.
