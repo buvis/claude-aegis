@@ -22,7 +22,7 @@ People who rely on the linter rules of their project, and users with a space in 
 ### Success Metrics
 
 - Each row of the table is a named test with the wanted verdict.
-- Each present test of the three check modules passes without a change.
+- Each present test of the three check modules passes without a change, except the tests that hold the list of blocked code points (Phase 0 names them).
 
 ### Edits and verdicts
 
@@ -138,7 +138,7 @@ hooks/
 - **Maps to capability**: Start from any path, Invisible characters
 - **Location**: `hooks/hooks.json`, `hooks/block_invisible_unicode.py`
 - **Responsibility**: start the hooks, and list the denied characters.
-- New symbols: `TestPluginPathWithASpace`, `TestMoreInvisibleCharacters`
+- New symbols: `TestPluginPathWithASpace`, `TestMoreInvisibleCharacters`, `test_blocked_ranges_hold_exactly_the_expected_entries`
 
 ## Dependency Graph
 
@@ -160,7 +160,7 @@ No dependencies - built first.
 
 **Tasks**:
 - [ ] Quote the four commands in `hooks/hooks.json` (no deps) - Acceptance: `TestPluginPathWithASpace` fails on the unquoted form and passes on the quoted one; the present tests of `test_hooks_json.py` pass.
-- [ ] Add the code points to `BLOCKED_RANGES` (no deps) - Acceptance: `TestMoreInvisibleCharacters` denies the first and last code point of each new range and allows U+200D, U+FE0F and U+2070.
+- [ ] Add the code points to `BLOCKED_RANGES` (no deps) - Acceptance: `TestMoreInvisibleCharacters` denies the first and last code point of each new range and allows U+200D, U+FE0F and U+2070. In `hooks/tests/test_block_invisible_unicode.py`, `EXPECTED_RANGES` gets the new ranges, `test_blocked_ranges_hold_exactly_the_twelve_entries` becomes `test_blocked_ranges_hold_exactly_the_expected_entries` and compares the two lists only, and `test_allows_neighbours_outside_each_range` loses U+2065 and U+206A, which are blocked now, and gets U+2070.
 
 **Exit Criteria**: `python3 -m unittest discover -s hooks/tests -p "test_hooks_json.py"` passes.
 

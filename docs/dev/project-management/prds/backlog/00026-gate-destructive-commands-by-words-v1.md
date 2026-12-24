@@ -23,7 +23,7 @@ People whose agent can run shell commands, and agents that lose time on a false 
 ### Success Metrics
 
 - Each row of the table is a named test with the wanted verdict.
-- Each present test of the gateguard modules keeps its verdict, except `test_relative_tmp_dir_exempt`, which this PRD turns around.
+- Each present test of the gateguard modules keeps its verdict, except two that this PRD turns around: `test_relative_tmp_dir_exempt` and `test_eval_multi_arg_search_pattern_denies`.
 
 ### Commands and verdicts
 
@@ -40,9 +40,9 @@ People whose agent can run shell commands, and agents that lose time on a false 
 | `mysql <<< "truncate t"`, `echo "drop table x" \| sqlite3 a.db` | pass | gate |
 | `psql <<'EOF'` with `delete from t` | gate | gate |
 | `docker exec c rm -rf /data`, `kubectl exec p -- rm -rf /data`, `find . -exec rm -rf {} \;`, `sudo -u root rm -rf /data` | gate | gate |
-| `drop table users`, `truncate logs`, `dd if=a of=b` | gate | gate |
+| `drop table users`, `DROP TABLE users`, `RM -rf x`, `truncate logs`, `dd if=a of=b` | gate | gate |
 | `rm -r x`, `rm -f x`, `git clean -nfd`, `git clean --dry-run -f`, `git restore --staged a`, `git branch -D x` | pass | pass |
-| `rg truncate src`, `echo rm -rf x`, `cat > a.sh <<'EOF'` with `rm -rf x`, `# rm -rf x` | gate | pass |
+| `rg truncate src`, `echo rm -rf x`, `eval grep "rm -rf" x`, `cat > a.sh <<'EOF'` with `rm -rf x`, `# rm -rf x` | gate | pass |
 | `git push --force-if-includes` | gate | pass |
 | Edit of `/repo/tmp/a.py`, `/repo/tmp/../src/a.py`, `/tmp/../repo/src/a.py` | pass | gate |
 
@@ -72,7 +72,7 @@ People whose agent can run shell commands, and agents that lose time on a false 
 - **Description**: SQL that deletes data is gated in all input of an SQL client.
 - **Inputs**: the calls of the clients in `SQL_CLIENTS`: `psql mysql mariadb sqlite3 duckdb sqlcmd clickhouse-client`.
 - **Outputs**: destructive or not.
-- **Behavior**: the pattern `\b(drop\s+table|delete\s+from|truncate)\b`, without regard to letter case, is searched in: the arguments joined with spaces; the body of the here-document (quoted or not) and the here-string of the command; the arguments of an `echo` or `printf` on the left of its pipe. A command whose own first words are `drop table` or `delete from` is destructive too. In a `coarse` command the pattern is searched in all its words.
+- **Behavior**: the pattern `\b(drop\s+table|delete\s+from|truncate)\b`, without regard to letter case, is searched in: the arguments joined with spaces; the body of the here-document (quoted or not) and the here-string of the command; the arguments of an `echo` or `printf` on the left of its pipe. A command whose own first words are `drop table` or `delete from`, in any letter case, is destructive too. In a `coarse` command the pattern is searched in all its words.
 
 #### Feature: Read what runs and nothing else
 - **Description**: Comments, quoted text and nested commands are read as the shell reads them.
@@ -103,16 +103,17 @@ hooks/
 └── tests/
     ├── test_gateguard_commands.py                  # new tests: the command rows of the table
     ├── test_gateguard_paths.py                     # new tests: the path rows of the table
-    └── test_gateguard_fact_force.py                # one exemption test turns around
+    ├── test_gateguard_fact_force.py                # one exemption test turns around
+    └── test_gateguard_fact_force_eval.py           # one search test turns around
 ```
 
 ### Module: destructive commands
 - **Maps to capability**: Destructive commands
 - **Location**: `hooks/gateguard_fact_force.py`
 - **Responsibility**: say if a command can destroy data.
-- New symbols: `is_destructive_call`, `is_destructive_git`, `is_destructive_sql`, `SQL_CLIENTS`, `test_gateguard_commands`, `TestFlagSpellings`, `TestGitDestroysUncommittedWork`, `TestSqlRunsInAClient`, `TestQuotesAndComments`, `TestCommandsBehindARunner`, `TestTextIsNotACommand`, `read_commands`, `invocations`, `git_calls`, `GitCall`, `is_forced_push`, `truncated`, `coarse`
+- New symbols: `is_destructive_call`, `is_destructive_git`, `is_destructive_sql`, `SQL_CLIENTS`, `test_gateguard_commands`, `TestFlagSpellings`, `TestGitDestroysUncommittedWork`, `TestSqlRunsInAClient`, `TestQuotesAndComments`, `TestCommandsBehindARunner`, `TestTextIsNotACommand`, `test_eval_multi_arg_search_pattern_allows`, `read_commands`, `invocations`, `git_calls`, `GitCall`, `is_forced_push`, `truncated`, `coarse`
 - **Exports**: `_is_destructive(command)` keeps its signature. `read_commands`, `invocations`, `git_calls`, `GitCall`, `is_forced_push`, `truncated` and `coarse` come from PRDs 00024 and 00025.
-- **Notes**: the reading replaces these parts, so delete them: `DESTRUCTIVE_BASH`, `_find_shell_c_payload`, `_nested_payloads`, `_is_flat_destructive`, `_split_newlines_quote_aware`, `_punctuation_aware_tokens`, `_is_git_discard`, `_MAX_NESTED_PAYLOADS`, `_SHELL_C_NAMES`, `_OPERAND_FLAGS`, `_SHELL_PUNCTUATION_CHARS`, and the imports that only they use.
+- **Notes**: the reading replaces these parts, so delete them: `DESTRUCTIVE_BASH`, `_find_shell_c_payload`, `_nested_payloads`, `_is_flat_destructive`, `_split_newlines_quote_aware`, `_punctuation_aware_tokens`, `_is_git_discard`, `_MAX_NESTED_PAYLOADS`, `_SHELL_C_NAMES`, `_OPERAND_FLAGS`, `_SHELL_PUNCTUATION_CHARS`, and the imports that only they use. The two new test modules remove each `GATEGUARD_*` variable from the environment and set `GATEGUARD_STATE_DIR` to a new directory, as PRD 00023 wants.
 
 ### Module: path exemptions
 - **Maps to capability**: Path exemptions
@@ -148,7 +149,7 @@ PRDs 00024 and 00025 are done - the frontmatter check waits for them.
 **Goal**: the gate reads what runs.
 
 **Tasks**:
-- [ ] Rewrite `_is_destructive` with `read_commands` and the rules, and delete the parts of the Notes above (depends on: Phase 0) - Acceptance: `TestQuotesAndComments`, `TestCommandsBehindARunner` and `TestTextIsNotACommand` hold the other command rows of the table, plus `bash <<'EOF'` with `rm -rf x`, `echo "rm -rf x" | sh` and `echo "rm -rf x` with an open quote (gate). These modules pass without a change: `hooks/tests/test_gateguard_fact_force_destructive.py`, `hooks/tests/test_gateguard_fact_force_eval.py`, `hooks/tests/test_gateguard_fact_force_find.py`, `hooks/tests/test_gateguard_fact_force_extra.py`.
+- [ ] Rewrite `_is_destructive` with `read_commands` and the rules, and delete the parts of the Notes above (depends on: Phase 0) - Acceptance: `TestQuotesAndComments`, `TestCommandsBehindARunner` and `TestTextIsNotACommand` hold the other command rows of the table, plus `bash <<'EOF'` with `rm -rf x`, `echo "rm -rf x" | sh` and `echo "rm -rf x` with an open quote (gate). These modules pass without a change: `hooks/tests/test_gateguard_fact_force_destructive.py`, `hooks/tests/test_gateguard_fact_force_find.py`, `hooks/tests/test_gateguard_fact_force_extra.py`. In `hooks/tests/test_gateguard_fact_force_eval.py` one test changes: `test_eval_multi_arg_search_pattern_denies` becomes `test_eval_multi_arg_search_pattern_allows` and expects no denial, because `eval grep "rm -rf" x` only runs `grep`.
 
 **Exit Criteria**: `rg shlex hooks/gateguard_fact_force.py` finds nothing.
 
@@ -171,5 +172,5 @@ PRDs 00024 and 00025 are done - the frontmatter check waits for them.
 ## Risks
 
 - **More questions in daily work**: `git restore a.py` and `git restore b.py` cost two requests. The changelog says so.
-- **A destructive command passes that was gated before**: the list "Verdicts that become an allow" is complete, and the present tests stay.
+- **A destructive command passes that was gated before**: the list "Verdicts that become an allow" is complete, and the present tests stay, except the two that the Success Metrics name.
 - **The gate looks like a sandbox**: it is not. Interpreter payloads (`python3 -c`) and scripts on disk are still not read (scope rule of PRD 00004).

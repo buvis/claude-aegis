@@ -33,7 +33,7 @@ Agents that send a large here-document or a large inline payload, and get a bloc
 ### Success Metrics
 
 - One Bash call through `hooks/dispatch.py`, with all its checks, needs less than 2 s for 300 KB of each shape in `TestLargeCommandsFinish`.
-- Each present test of the three check modules passes without a change.
+- Each present test of the changed modules passes without a change, except the four `_is_blocked` calls of `TestIsBlocked`, which use `BLOCKED_RE`.
 
 ## Functional Decomposition
 
@@ -68,7 +68,7 @@ Agents that send a large here-document or a large inline payload, and get a bloc
 - **Description**: `block_invisible_unicode` finds the characters with one compiled pattern.
 - **Inputs**: the written text.
 - **Outputs**: the same violations, with the same offsets.
-- **Behavior**: build the pattern from `BLOCKED_RANGES` at import and use it in `find_violations`. `BLOCKED_RANGES` stays the one constant to change. `_is_blocked` goes away.
+- **Behavior**: build the pattern from `BLOCKED_RANGES` at import and use it in `find_violations`. `BLOCKED_RANGES` stays the one constant to change. `_is_blocked` goes away; only the class `TestIsBlocked` still calls it, and that class matches `BLOCKED_RE` instead.
 
 ### Capability: Prove the limit
 
@@ -76,7 +76,7 @@ Agents that send a large here-document or a large inline payload, and get a bloc
 - **Description**: A test measures the call that the host makes.
 - **Inputs**: 300 KB of each shape: one quoted argument, one word, one here-document body, 60 `eval` words before the text, and each of these repeated: `git `, `find `, `>`, `tee `, `& `, `;`, `'a' `, `$(a) `, `# x` lines, `-m ` after `git commit `, `while `.
 - **Outputs**: less than 2 s for each call.
-- **Behavior**: the test runs `hooks/dispatch.py` as a script with a new state directory. It asserts the time and that stderr does not hold the message of the watchdog. The verdict may be a block of another check (`prefer_tools` denies `find`). The payload limits of `read_commands` (64 payloads, 1,000,000 characters) bound the `eval` shape.
+- **Behavior**: the test runs `hooks/dispatch.py` as a script, with no `GATEGUARD_*` variable of the caller and a new state directory. It asserts the time and that stderr does not hold the message of the watchdog. The verdict may be a block of another check (`prefer_tools` denies `find`). The payload limits of `read_commands` (64 payloads, 1,000,000 characters) bound the `eval` shape.
 
 ## Structural Decomposition
 
@@ -94,7 +94,7 @@ hooks/
     ├── test_validate_commit_msg.py                 # rows of finding A18
     ├── test_nag_sweep_fix.py                       # one row in quotes
     ├── test_block_working_document_redirects.py    # rows of finding A18
-    └── test_block_invisible_unicode.py             # one timing test
+    └── test_block_invisible_unicode.py             # one timing test, TestIsBlocked uses BLOCKED_RE
 ```
 
 ### Module: commit checks
@@ -142,7 +142,7 @@ PRDs 00024 to 00026 are done - the frontmatter check waits for them.
 **Goal**: a large write is scanned fast.
 
 **Tasks**:
-- [ ] Use one compiled character class in `hooks/block_invisible_unicode.py` (no deps) - Acceptance: the present tests pass without a change, a test checks the first and last code point of each range and their outer neighbors, and 10 MB of plain text takes less than 1 s.
+- [ ] Use one compiled character class in `hooks/block_invisible_unicode.py` (no deps) - Acceptance: `TestIsBlocked` keeps its code points and its verdicts and matches `BLOCKED_RE`; the other present tests pass without a change; and 10 MB of plain text takes less than 1 s.
 
 **Exit Criteria**: `python3 -m unittest discover -s hooks/tests -p "test_block_invisible_unicode.py"` passes.
 

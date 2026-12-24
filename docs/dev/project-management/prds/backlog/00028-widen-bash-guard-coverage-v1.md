@@ -163,7 +163,7 @@ PRD 00027 is done - the frontmatter check waits for it.
 **Goal**: the command word is found behind each wrapper of the table.
 
 **Tasks**:
-- [ ] Add `WRAPPER_VALUE_FLAGS` and use it in `peel_words` (no deps) - Acceptance: `TestPeelWords` in `hooks/tests/test_shell_read.py` gets the five results that intake 00022 wants, the same result for each flag of the table, and the present result for `xargs -n1 cat` and `nice -n 5 cat`.
+- [ ] Add `WRAPPER_VALUE_FLAGS` and use it in `peel_words` (no deps) - Acceptance: `TestPeelWords` in `hooks/tests/test_shell_read.py` gets the five results that intake 00022 wants, the same result for each flag of the table, `cat` for `sudo -u "a b" cat f`, and the present result for `xargs -n1 cat` and `nice -n 5 cat`.
 
 **Exit Criteria**: `python3 -m unittest discover -s hooks/tests -p "test_shell_read.py"` passes.
 
@@ -182,7 +182,7 @@ PRD 00027 is done - the frontmatter check waits for it.
 **Goal**: Monitor is guarded, and no old parser stays.
 
 **Tasks**:
-- [ ] Route Monitor in `hooks/dispatch.py` and `hooks/gateguard_fact_force.py` (depends on: Phase 1) - Acceptance: `TestMonitorRoutes` runs the `Monitor` rows through `hooks/dispatch.py`; the route test in `hooks/tests/test_dispatch.py` names the four checks.
+- [ ] Route Monitor in `hooks/dispatch.py` and `hooks/gateguard_fact_force.py` (depends on: Phase 1) - Acceptance: `TestMonitorRoutes` runs the `Monitor` rows through `hooks/dispatch.py`, with no `GATEGUARD_*` variable of the caller and a new state directory; the route test in `hooks/tests/test_dispatch.py` names the four checks.
 - [ ] Delete the functions of `hooks/shell_parse.py` that have no caller (depends on: Phase 1) - Acceptance: each function of the module that the Notes name is used by a hook or is gone.
 - [ ] Update `rules/tools.md`, `rules/development-workflow.md` and `CHANGELOG.md` (depends on: the tasks above) - Acceptance: the rules name the newline and group positions, `ps -p`, Monitor, `--trailer` and `--signoff`. The changelog has a Changed line for Monitor, a Fixed line for the new denials and a Fixed line for the text that passes now.
 

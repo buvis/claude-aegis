@@ -119,6 +119,7 @@ hooks/
 │   └── hook_flags.py                           # Maps to: Reminder and preview
 └── tests/
     ├── test_deny_first_line.py                 # line 1 and policy of each denial
+    ├── test_gateguard_fact_force.py            # closing lines of the gateguard messages
     ├── test_block_poll_loops.py                # new message text
     ├── test_block_invisible_unicode.py         # new message text
     ├── test_prefer_tools.py                    # advice for a cat that writes
@@ -173,7 +174,7 @@ PRDs 00028 and 00029 are done - the frontmatter check waits for them.
 **Goal**: each denial starts with the recovery step.
 
 **Tasks**:
-- [ ] Change the messages of the table, each with its policy line (no deps) - Acceptance: `test_deny_first_line.py` has one row for each line of the table and for the four checks that keep their first line; `TestEachDenialNamesItsPolicy` finds a `rules/` path, or the skill for gateguard, in each denial, and checks that the named file and section exist.
+- [ ] Change the messages of the table, each with its policy line (no deps) - Acceptance: `test_deny_first_line.py` has one row for each line of the table and for the four checks that keep their first line; `TestEachDenialNamesItsPolicy` finds a `rules/` path, or the skill for gateguard, in each denial, and checks that the named file and section exist. In `hooks/tests/test_gateguard_fact_force.py`, the class `TestLineOneAndClosingLine` expects the skill line as the last line and the `Unattended:` line directly before it, with the short text for a Bash command and for a new file.
 - [ ] Give the Write advice in `hooks/prefer_tools.py` (no deps) - Acceptance: `TestCatThatWrites` covers `cat > a <<'X'`, `cat <<X`, `cat a > b` (Write), and `cat a` (Read); `test_loop_fixtures.py` passes without a change.
 
 **Exit Criteria**: `python3 -m unittest discover -s hooks/tests -p "test_deny_first_line.py"` passes.

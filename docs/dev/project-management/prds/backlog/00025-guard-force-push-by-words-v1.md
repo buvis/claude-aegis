@@ -49,13 +49,13 @@ Everybody whose agent can push: a force push must always take a deliberate actio
 - **Description**: One function gives the position of the command word behind assignments and wrappers.
 - **Inputs**: `peel_words(words)`, with the words of a `Command`.
 - **Outputs**: `(index, wrappers)`: the index of the command word (`len(words)` when there is none) and the skipped wrapper names.
-- **Behavior**: the same rules and the same tables as `peel_command` has today, on words. A wrapper is known by the last part of its path. PRD 00028 adds the flags with a separate value.
+- **Behavior**: the same rules and the same tables as `peel_command` has today, on words. One rule cannot move: `peel_command` skips a quoted word after a wrapper flag, and `words` holds no quotes. A wrapper is known by the last part of its path. PRD 00028 adds the flags with a separate value, which replaces that rule.
 
 #### Feature: Find the calls of a program
 - **Description**: One function returns each call of a named program.
 - **Inputs**: `invocations(commands, *names)`.
 - **Outputs**: a tuple of `Invocation`, a `NamedTuple` of `name: str`, `args: tuple[str, ...]` and `command: int` (the index of the command).
-- **Behavior**: a word is a call when the last part of its path is one of the names, and it is the command word or it is not quoted. So a push behind a program that runs commands is found (`docker exec c git push -f`). `args` are the words after it. There is one exception: when the command word is `echo`, `printf`, `rg` or `grep` (`TEXT_COMMANDS`) and the command is not `coarse`, only the command word itself can be a call.
+- **Behavior**: a word is a call when the last part of its path, in lower case, is one of the names, and it is the command word or it is not quoted. The names are in lower case, because the file system of macOS runs `RM` as `rm`. One `Command` gives at most its first 64 calls, so that `args` stays linear for a long line; the number of commands has no limit. So a push behind a program that runs commands is found (`docker exec c git push -f`). `args` are the words after it. There is one exception: when the command word is `echo`, `printf`, `rg` or `grep` (`TEXT_COMMANDS`) and the command is not `coarse`, only the command word itself can be a call.
 
 #### Feature: Read nested payloads
 - **Description**: One function returns the commands of a text and of each text that it hands to a shell.
@@ -66,7 +66,7 @@ Everybody whose agent can push: a force push must always take a deliberate actio
   - for each call of `eval`: its arguments joined with spaces
   - for each call of ssh: the words after the host, joined with spaces. The host is the first argument that is not a flag. The flags with a separate value are `-B -b -c -D -E -e -F -I -i -J -L -l -m -O -o -P -p -Q -R -S -W -w`
   - when the command word is `watch`: its arguments joined with spaces; `trap`: its first argument; `su`: the argument of `-c` or `--command`
-  - Limits: 64 distinct payloads, and 1,000,000 characters of payloads together. Past a limit, reading stops and `truncated` is true. The result is cached like the result of the scanner.
+  - Limits: 64 distinct payloads, and 1,000,000 characters of payloads together. Past a limit, reading stops and `truncated` is true. The length of a payload is added up before its text is joined, so a payload past the limit is never built. The result is cached like the result of the scanner.
 
 #### Feature: Find the git subcommand
 - **Description**: One function returns the subcommand and arguments of each git call.
@@ -140,8 +140,8 @@ PRD 00024 is done - the frontmatter check waits for it.
 **Goal**: a guard can ask for the calls of a program.
 
 **Tasks**:
-- [ ] Add `peel_words` in `hooks/shell_parse.py` (no deps) - Acceptance: `TestPeelWords` gets the same command word and wrappers as `peel_command` for each command of the `peel_command` tests in `hooks/tests/test_shell_parse.py`.
-- [ ] Add `TEXT_COMMANDS`, `Invocation` and `invocations` (depends on: the task above) - Acceptance: `TestInvocations` finds `rm` in `/bin/rm x`, `"rm" x`, `sudo -u root rm x`, `docker exec c rm x`, `find . -exec rm x {} +`, and in the coarse reading of `echo "rm x`. It does not find it in `echo rm x`, `rg rm src` or `gh issue list --label "rm"`.
+- [ ] Add `peel_words` in `hooks/shell_parse.py` (no deps) - Acceptance: `TestPeelWords` holds each command of the `TestPeelCommand` class in `hooks/tests/test_shell_parse.py`, except `sudo -u "a b" cat f`, with the command word and the wrappers as literal values. It does not call `peel_command`, which PRD 00028 deletes.
+- [ ] Add `TEXT_COMMANDS`, `Invocation` and `invocations` (depends on: the task above) - Acceptance: `TestInvocations` finds `rm` in `/bin/rm x`, `RM x`, `"rm" x`, `sudo -u root rm x`, `docker exec c rm x`, `find . -exec rm x {} +`, and in the coarse reading of `echo "rm x`. It does not find it in `echo rm x`, `rg rm src` or `gh issue list --label "rm"`. After 100 commands `git status;`, it finds the `git` of the next command too. 300 KB of `git ` and of `find ` take less than 1 s each, without the time of the scanner.
 
 **Exit Criteria**: `python3 -m unittest discover -s hooks/tests -p "test_shell_read.py"` passes.
 
@@ -149,7 +149,7 @@ PRD 00024 is done - the frontmatter check waits for it.
 **Goal**: a text gives all commands that it runs.
 
 **Tasks**:
-- [ ] Add `Reading` and `read_commands` (depends on: Phase 0) - Acceptance: `TestReadCommands` finds `rm` through each payload kind of the feature, and through `bash -xc`, `bash -O extglob -c`, `docker exec c bash -c`, `ssh -p 22 host "rm x"`, `ssh host rm x`, eight nested levels of `bash -c`, and `cat <<'EOF' | bash`. It does not find it in the body of `cat > f <<'EOF'`. 65 distinct payloads set `truncated`, 64 do not. 60 `eval` words before 100 KB of text take less than 1 s.
+- [ ] Add `Reading` and `read_commands` (depends on: Phase 0) - Acceptance: `TestReadCommands` finds `rm` through each payload kind of the feature, and through `bash -xc`, `bash -O extglob -c`, `docker exec c bash -c`, `ssh -p 22 host "rm x"`, `ssh host rm x`, eight nested levels of `bash -c`, and `cat <<'EOF' | bash`. It does not find it in the body of `cat > f <<'EOF'`. 65 distinct payloads set `truncated`, 64 do not. 60 `eval` words before 100 KB of text take less than 1 s. 300 KB of `eval ` take less than 1.5 s and set `truncated`.
 - [ ] Add `GitCall` and `git_calls` (depends on: Phase 0) - Acceptance: `TestGitCalls` gets `push` behind each global option of the feature, for `/usr/bin/git push` and for `GIT_DIR=x git push`; for `git stash push -f` it does not.
 
 **Exit Criteria**: the module test passes on Python 3.10 and 3.13.
