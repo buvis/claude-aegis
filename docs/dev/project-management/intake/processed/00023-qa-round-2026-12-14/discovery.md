@@ -207,3 +207,10 @@ No question went to the owner before the review (Q8): the reports, the triage re
 
 ### Q8: What did the review of this document change?
 **Answer**: the owner decided 13 findings on 2026-12-24 (`/review-discovery-doc`), and the text above holds the results. The decisions: match commands at any unquoted position except after text commands (P3, P4); gate all input of an SQL client (P4); one coarse fallback for text that cannot be parsed, and no guess on unknown syntax (P2); check the given and the real name of a config (P7); one push rule for both checks (P3, P4); validate `$TMPDIR` (P4); one time limit for the full call (P5, P6); `-s` counts as `--signoff` (P6); compare the codes of a marker (P7); a CI job on Python 3.9 (P2); each PRD lists its commands; the true cost of a denial (Risks).
+
+### Q9: Which choices came up while the PRDs were written?
+**Answer**: agent, 2026-12-24. P1 to P8 are the PRDs 00023 to 00030, in this order. Each choice can be reversed before the build:
+- Text that is not parsed gives commands with a `coarse` mark, so that each guard has one code path (00024). Arrays, functions and extended patterns are such text.
+- The text of a redirect in a comment, in quotes, or in a here-document that no shell reads is no longer denied, because the guard reads real targets (00027). The document named this for commit messages and poll loops only.
+- `/var/tmp` is not a temporary directory for gateguard, because the list of P4 does not name it (00026).
+- `git commit -m fix: ok` stays allowed: a present test wants it, and git rejects the command (00028).

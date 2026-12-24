@@ -1,6 +1,6 @@
 # Open findings of the two QA reports of 2026-12-14
 
-Status: new. Recorded 2026-12-14.
+Status: processed, specced as PRD 00023, 00024, 00025, 00026, 00027, 00028, 00029 and 00030. Recorded 2026-12-14.
 
 Source: `docs/dev/project-management/audit-results/agoge-2026-12-14.md` (report A) and `docs/dev/project-management/audit-results/agoge-2026-12-14-2.md` (report B). The disposition of each finding is in `docs/dev/project-management/reviews/agoge-2026-12-14-triage.md`. Each report gives the evidence and the options for its findings.
 

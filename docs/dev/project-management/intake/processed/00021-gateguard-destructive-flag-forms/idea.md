@@ -1,8 +1,8 @@
 # gateguard misses the common flag forms of destructive commands
 
-Status: new. Recorded 2026-12-14.
+Status: processed, specced as PRD 00026. Recorded 2026-12-14.
 
-Discovery (2026-12-24): part of `docs/dev/project-management/intake/new/00023-qa-round-2026-12-14/discovery.md`, PRD P4.
+Discovery (2026-12-24): part of `docs/dev/project-management/intake/processed/00023-qa-round-2026-12-14/discovery.md`, PRD P4.
 
 Source: the review of the hand triage of batch 202612131348 (`docs/dev/project-management/reviews/202612131348-triage.md`, section "Review of the triage change"). The gaps are older than the batch. PRD 00004 did not list them, and its scope rule stops an open bypass hunt, so the triage did not fix them.
 

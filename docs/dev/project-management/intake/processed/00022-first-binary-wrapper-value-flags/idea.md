@@ -1,8 +1,8 @@
 # A wrapper flag with a separate value hides the command from prefer_tools
 
-Status: new. Recorded 2026-12-14.
+Status: processed, specced as PRD 00028. Recorded 2026-12-14.
 
-Discovery (2026-12-24): part of `docs/dev/project-management/intake/new/00023-qa-round-2026-12-14/discovery.md`, PRD P6.
+Discovery (2026-12-24): part of `docs/dev/project-management/intake/processed/00023-qa-round-2026-12-14/discovery.md`, PRD P6.
 
 Source: PRD 00011 (extract shared shell parser), deferred items of batch 202612141530 (`docs/dev/project-management/autopilot/deferred/202612141530-deferred.json`, type `scope-deferred`) and review 2, finding R3 (`docs/dev/project-management/reviews/00011-extract-shared-shell-parser-v1-review-2.md`). The triage (`docs/dev/project-management/reviews/202612141530-triage.md`) did not fix it: PRD 00011 names only `timeout DURATION` and `nice -n N`, and a table of value flags changes the contract of `hooks/shell_parse.py`.
 
