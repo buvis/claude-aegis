@@ -6,7 +6,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Ran 2026-12-13 13:47 to 23:54 (batch 202612131348). Report: `autopilot/reports/202612131348-report.md`.
    Result: 00001, 00004, 00005, 00009 and 00015 are done. 00003 and 00006 stalled at the rework cap with their code on master. 00008, 00010, 00011, 00012 and 00013 stalled at the plan gate and were not built.
    Triage on 2026-12-14, by hand: `reviews/202612131348-triage.md`. 00003 and 00006 are in `prds/done/`. The five PRDs that were not built are back in `prds/backlog/` with a repo-relative tree.
-2. Do the checks after the batch
+2. Do the checks after the batch DONE 2026-12-24.
    Master was pushed on 2026-12-16 22:45 (not by the session that wrote this plan), before the three decisions of step 4. Origin had `b860d27` then.
    - [x] PRD 00005: push master with `.github/workflows/test.yml`. Done on 2026-12-16.
    - [x] PRD 00005: a `test` run is green in all four matrix cells: run 49998268154 (`7b44150`, 2026-12-17), with the coverage threshold. The first run 49912585784 (`b860d27`) had three green cells; `macos-latest, 3.13` was cancelled after 15 minutes with no step, so it had no runner.
@@ -14,8 +14,8 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] Coverage, measured 2026-12-17 on Python 3.13: the total in the log is 94%, so `--cov-fail-under=80` is in the workflow. The total includes the test files. The hook code alone is at 77%: `gateguard_fact_force.py` 61%, `nag_sweep_fix.py` 68%, `block_working_document_redirects.py` 75%, `protect_config.py` 78%. Part of the gap is code that only a subprocess test runs, which the measure does not see.
    - [x] README badge: it is there and it shows the `test` workflow.
    - [x] PRD 00006: GitHub issue #1 is closed (2026-12-17) with a link to `80603bf`.
-   - [ ] The person: a new session, then one live `fix:` commit to see the nag line (PRD 00015). If each call is blocked in the new session, disable the plugin with `/plugin`.
-     Expected result of the commit: a line that tells the agent to look for the same bug elsewhere. This is the last open check of step 2 (state on 2026-12-24). Step 8a waits for it; step 7 does not.
+   - [x] The person: a new session, then one live `fix:` commit to see the nag line (PRD 00015). If each call is blocked in the new session, disable the plugin with `/plugin`.
+     Seen on 2026-12-24 at 12:05 UTC in a live session with 0.5.0, in another repo: after a `fix:` commit the agent got "Commit <sha> looks like a fix. Consider running /sweep-fix <sha>." The calls of that session were not blocked.
      0.5.0 is installed at user scope since 2026-12-22 21:50 CET (`installed_plugins.json`). A session that started before the update still runs 0.4.1.
      `installed_plugins.json` also holds project-scope records for `~/git/src/github.com/buvis/home`: aegis 0.4.1 and strunk 0.2.0 (user scope: 0.5.0 and 0.3.0; read 2026-12-22 22:27 CET). Not checked: which version a session in that project loads. To update a record, run `claude plugin update aegis@buvis-plugins --scope project` in that folder, and the same for `strunk@buvis-plugins`.
    - [x] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Done on 2026-12-23.
@@ -47,18 +47,23 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 6. Triage the deferred findings of the second batch DONE 2026-12-14.
    Done by hand on 2026-12-14: `reviews/202612141530-triage.md`. 00011 is in `prds/done/`. `prds/hold/` is empty. An independent reviewer read the fixes; its nine findings are in the record.
    Master is 283 commits ahead of origin (measured 2026-12-14 17:39 CET). Nothing is pushed.
->>> 7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
-   Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
+7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022 DONE 2026-12-24.
+   Build order: the table in `intake/processed/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
    - [x] Discovery document for the three intake items: `intake/new/00023-qa-round-2026-12-14/discovery.md` (2026-12-24). It plans eight PRDs, P1 to P8, because candidate 7 is split in two.
    - [x] The person: review it with `/review-discovery-doc 00023`. Done on 2026-12-24: 13 findings, 5 of them blocking, all resolved in the document (log entry Q8).
-   - [ ] Write the eight PRDs with `/create-prd 00023`. The first PRD takes the number 00023, the others take new numbers. Then move the three intake items to `intake/processed/`.
-8b. Build the eight PRDs of step 7 as a batch, in number order (waiting for step 7)
-8a. Release aegis with the B29 change (waiting for step 8b and the live check of 0.5.0)
+   - [x] Write the eight PRDs with `/create-prd 00023`. The first PRD takes the number 00023, the others take new numbers. Then move the three intake items to `intake/processed/`.
+     Done on 2026-12-24 (`62348db`): PRDs 00023 to 00030 are P1 to P8 in this order. The three intake items are in `intake/processed/`. The grounding gate passes on all eight. The choices made while writing are in log entry Q9 of the discovery document.
+>>> 8b. Run PRDs 00023 to 00030 as one batch
+   Why: they close the open findings of the QA round of 2026-12-14. No PRD needs a person.
+   Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
+   Check: the eight PRDs are in `prds/done/`. After the push, the four `test` cells and the job `python-3-9` of PRD 00024 are green.
+   Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
+8a. Release aegis with the B29 change (waiting for step 8b)
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
-   The release is public. Do it only after 0.5.0 worked in a live session (step 2).
-8. Run /run-agoge on aegis after the PRDs of step 7 are built (waiting for step 7)
-   The release script recommends this run after each release. A run before step 7 would report the open findings of intake 00023 again.
+   The release is public. 0.5.0 worked in a live session on 2026-12-24 (step 2).
+8. Run /run-agoge on aegis (waiting for step 8b)
+   The release script recommends this run after each release. A run before step 8b would report the open findings of intake 00023 again.
 9. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
    Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
