@@ -6,7 +6,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Ran 2026-12-13 13:47 to 23:54 (batch 202612131348). Report: `autopilot/reports/202612131348-report.md`.
    Result: 00001, 00004, 00005, 00009 and 00015 are done. 00003 and 00006 stalled at the rework cap with their code on master. 00008, 00010, 00011, 00012 and 00013 stalled at the plan gate and were not built.
    Triage on 2026-12-14, by hand: `reviews/202612131348-triage.md`. 00003 and 00006 are in `prds/done/`. The five PRDs that were not built are back in `prds/backlog/` with a repo-relative tree.
->>> 2. Do the checks after the batch
+2. Do the checks after the batch
    Master was pushed on 2026-12-16 22:45 (not by the session that wrote this plan), before the three decisions of step 4. Origin had `b860d27` then.
    - [x] PRD 00005: push master with `.github/workflows/test.yml`. Done on 2026-12-16.
    - [x] PRD 00005: a `test` run is green in all four matrix cells: run 49998268154 (`7b44150`, 2026-12-17), with the coverage threshold. The first run 49912585784 (`b860d27`) had three green cells; `macos-latest, 3.13` was cancelled after 15 minutes with no step, so it had no runner.
@@ -47,9 +47,13 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 6. Triage the deferred findings of the second batch DONE 2026-12-14.
    Done by hand on 2026-12-14: `reviews/202612141530-triage.md`. 00011 is in `prds/done/`. `prds/hold/` is empty. An independent reviewer read the fixes; its nine findings are in the record.
    Master is 283 commits ahead of origin (measured 2026-12-14 17:39 CET). Nothing is pushed.
-7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
+>>> 7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
    Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
-8a. Release aegis with the B29 change (waiting for step 7 and the live check of 0.5.0)
+   - [x] Discovery document for the three intake items: `intake/new/00023-qa-round-2026-12-14/discovery.md` (2026-12-24). It plans eight PRDs, P1 to P8, because candidate 7 is split in two.
+   - [ ] The person: review it with `/review-discovery-doc 00023`.
+   - [ ] Write the eight PRDs with `/create-prd 00023`. The first PRD takes the number 00023, the others take new numbers. Then move the three intake items to `intake/processed/`.
+8b. Build the eight PRDs of step 7 as a batch, in number order (waiting for step 7)
+8a. Release aegis with the B29 change (waiting for step 8b and the live check of 0.5.0)
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
    The release is public. Do it only after 0.5.0 worked in a live session (step 2).
