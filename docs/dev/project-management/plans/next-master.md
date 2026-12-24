@@ -50,7 +50,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 >>> 7. Make PRDs from intake 00023 (eight groups of QA findings), with intake 00021 and 00022
    Build order: the table in `intake/new/00023-qa-round-2026-12-14/idea.md`. Candidate 3 is closed by decision A2, so seven candidates stay.
    - [x] Discovery document for the three intake items: `intake/new/00023-qa-round-2026-12-14/discovery.md` (2026-12-24). It plans eight PRDs, P1 to P8, because candidate 7 is split in two.
-   - [ ] The person: review it with `/review-discovery-doc 00023`.
+   - [x] The person: review it with `/review-discovery-doc 00023`. Done on 2026-12-24: 13 findings, 5 of them blocking, all resolved in the document (log entry Q8).
    - [ ] Write the eight PRDs with `/create-prd 00023`. The first PRD takes the number 00023, the others take new numbers. Then move the three intake items to `intake/processed/`.
 8b. Build the eight PRDs of step 7 as a batch, in number order (waiting for step 7)
 8a. Release aegis with the B29 change (waiting for step 8b and the live check of 0.5.0)
