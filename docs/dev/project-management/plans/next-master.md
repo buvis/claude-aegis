@@ -55,6 +55,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
      Done on 2026-12-24 (`62348db`): PRDs 00023 to 00030 are P1 to P8 in this order. The three intake items are in `intake/processed/`. The grounding gate passes on all eight. The choices made while writing are in log entry Q9 of the discovery document.
 >>> 8b. Run PRDs 00023 to 00030 as one batch
    Why: they close the open findings of the QA round of 2026-12-14. No PRD needs a person.
+   The backlog review of 2026-12-25 gives GO: `audit-results/backlog-review-2026-12-25.md`.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the eight PRDs are in `prds/done/`. After the push, the four `test` cells and the job `python-3-9` of PRD 00024 are green.
    Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
