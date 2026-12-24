@@ -15,6 +15,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] README badge: it is there and it shows the `test` workflow.
    - [x] PRD 00006: GitHub issue #1 is closed (2026-12-17) with a link to `80603bf`.
    - [ ] The person: a new session, then one live `fix:` commit to see the nag line (PRD 00015). If each call is blocked in the new session, disable the plugin with `/plugin`.
+     Expected result of the commit: a line that tells the agent to look for the same bug elsewhere. This is the last open check of step 2 (state on 2026-12-24). Step 8a waits for it; step 7 does not.
      0.5.0 is installed at user scope since 2026-12-22 21:50 CET (`installed_plugins.json`). A session that started before the update still runs 0.4.1.
      `installed_plugins.json` also holds project-scope records for `~/git/src/github.com/buvis/home`: aegis 0.4.1 and strunk 0.2.0 (user scope: 0.5.0 and 0.3.0; read 2026-12-22 22:27 CET). Not checked: which version a session in that project loads. To update a record, run `claude plugin update aegis@buvis-plugins --scope project` in that folder, and the same for `strunk@buvis-plugins`.
    - [x] PRD 00006: align `~/.claude/rules/tools.md` with the stream rule. Done on 2026-12-23.
@@ -26,6 +27,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
      The owner started run 51280356802 (`562029e`) again on 2026-12-23 12:21 CET. GitHub cancelled its `macos-latest, 3.10` job after 15 minutes again, with the same annotation.
      GitHub tracks the problem in issue 15291 of `actions/runner-images` (open since 2026-11-10, read 2026-12-24). The maintainer says there: an arm64 macOS machine is assigned but does not come online, a rerun does not reliably help, and there is no date for a fix.
      Change of 2026-12-24 (`04b50b1`, chosen by a Claude session; the owner can reverse it): the macOS cells run on `macos-26-intel`. That is the macOS version of `macos-latest`, on Intel hardware.
+     Options compared: (1) the Intel runner; (2) a second workflow that starts a cancelled job again, up to a limit; (3) more reruns by hand. Option 1 was chosen: it got a runner at once. Option 2 adds a workflow with write access to Actions, and the maintainer says that a rerun does not reliably help. Option 3 keeps the badge red.
      Run 51560281936 on that commit is green in all four cells, in 6 minutes. It holds the gateguard fix `e7a39e6`. The plan commits after it have `[skip ci]` in their message, so that run stays the newest.
      Cost: CI no longer tests on arm64 macOS, which is the hardware of the owner. The release checks run there before each release. Go back to `macos-latest` when issue 15291 is closed; a comment in `.github/workflows/test.yml` says so.
 3. Release aegis DONE 2026-12-22.
@@ -53,3 +55,8 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    The release is public. Do it only after 0.5.0 worked in a live session (step 2).
 8. Run /run-agoge on aegis after the PRDs of step 7 are built (waiting for step 7)
    The release script recommends this run after each release. A run before step 7 would report the open findings of intake 00023 again.
+9. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
+   Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
+   Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
+   When the issue is closed: in `.github/workflows/test.yml`, change `macos-26-intel` to `macos-latest` and delete the comment above that line. Commit type: `ops(ci)`.
+   Then one `test` run must be green in all four cells. If a macOS cell gets no runner again, revert that commit.
