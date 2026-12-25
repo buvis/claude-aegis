@@ -18,7 +18,7 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Nine small
 | `block_invisible_unicode.py` | Edit, Write, MultiEdit | invisible and format Unicode in written content - Tag block, bidi controls, zero-width and filler code points |
 | `validate_commit_msg.py` | Bash | non-conventional commit messages, trailing periods, generated-by trailers |
 | `block_poll_loops.py` | Bash, Monitor | hand-rolled task-completion poll loops — points to the `TaskOutput` tool |
-| `block_force_push.py` | Bash | `git push --force` / `-f` / `--force-with-lease` / `+refspec` — force pushes never run automatically |
+| `block_force_push.py` | Bash | `git push --force` / `-f` / `--force-with-lease` / `--mirror` / `+refspec`, also in shortened forms (`--force-w`, `--m`) and in nested commands (`bash -c`, `eval`, `ssh`, substitutions, pipes into a shell) — force pushes never run automatically |
 | `gateguard_fact_force.py` | Edit, Write, MultiEdit, Bash | first edit/write/destructive-bash per target — returns a fact list to gather before retry |
 
 Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and exits 0. These nine run as PreToolUse hooks.
