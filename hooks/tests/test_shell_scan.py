@@ -186,6 +186,22 @@ class TestScanWords(_ScanTestCase):
                     (_command("echo", body, quoted=(False, True)),),
                 )
 
+    def test_double_dollar_does_not_start_an_ansi_c_quote(self):
+        self.assert_scans(
+            [
+                (
+                    "echo $$'a\\' ; b #'",
+                    _command("echo", "$$a\\", quoted=(False, True)),
+                    _command("b", operator=";"),
+                )
+            ]
+        )
+
+    def test_ansi_c_quote_ends_at_a_decoded_nul(self):
+        self.assert_scans(
+            [("$'a\\0x' $'b\\x00y'z", _command("a", "bz", quoted=(True, True)))]
+        )
+
     def test_ansi_c_quote_has_no_meaning_inside_double_quotes(self):
         self.assert_scans(
             [("echo \"$'a\\nb'\"", _command("echo", "$'a\\nb'", quoted=(False, True)))]

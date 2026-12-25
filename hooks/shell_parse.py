@@ -517,6 +517,11 @@ class _Scanner:
         raise _Unparsed
 
     def _read_dollar(self, frame: _Frame, *, quoted: bool) -> None:
+        # `$$` is one parameter: its second `$` starts no expansion or quote.
+        if self.text.startswith("$$", self.pos):
+            self.pos += 2
+            self._add_part(frame, "$$", quoted=quoted)
+            return
         if _EXPANSION_RE.match(self.text, self.pos):
             raise _Unparsed
         if quoted or not self.text.startswith(("'", '"'), self.pos + 1):
@@ -528,7 +533,8 @@ class _Scanner:
             raise _Unparsed
         self.pos = ansi_c.end()
         decoded = _ANSI_C_ESCAPE_RE.sub(_decode_ansi_c_escape, ansi_c.group(1))
-        self._add_part(frame, decoded, quoted=True)
+        # Bash ends the string at a decoded NUL.
+        self._add_part(frame, decoded.partition("\0")[0], quoted=True)
 
     def _read_arithmetic(self, frame: _Frame) -> None:
         """Read `((...))` as one word. Quotes hide parentheses from the count."""
