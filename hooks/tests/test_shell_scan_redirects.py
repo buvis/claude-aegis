@@ -63,6 +63,24 @@ class TestScanRedirects(_ScanTestCase):
             ]
         )
 
+    def test_digits_that_touch_an_ampersand_operator_stay_an_argument(self):
+        for operator in ("&>", "&>>"):
+            self.assert_scans(
+                [
+                    (f"rm 2{operator}f", _redirected("rm", "2", to=[(operator, "f")])),
+                    (f"rm 10{operator} f b", _redirected("rm", "10", "b", to=[(operator, "f")])),
+                ]
+            )
+
+    def test_digit_target_that_touches_the_next_operator_stays(self):
+        self.assert_scans(
+            [
+                ("a >&2>f", _redirected("a", to=[(">&", "2"), (">", "f")])),
+                ("a <&3>>f b", _redirected("a", "b", to=[("<&", "3"), (">>", "f")])),
+                ("a 2>&1<f", _redirected("a", to=[(">&", "1"), ("<", "f")])),
+            ]
+        )
+
     def test_target_is_the_next_word_without_quotes(self):
         self.assert_scans(
             [
@@ -131,6 +149,27 @@ class TestScanRedirects(_ScanTestCase):
             ]
         )
 
+    def test_test_and_case_after_a_redirect_are_ordinary_words(self):
+        self.assert_scans(
+            [
+                (
+                    ">f [[ a && rm b ]]",
+                    _redirected("[[", "a", to=[(">", "f")]),
+                    _command("rm", "b", "]]", operator="&&"),
+                ),
+                (
+                    ">f case x\nrm b",
+                    _redirected("case", "x", to=[(">", "f")]),
+                    _command("rm", "b", operator="\n"),
+                ),
+                (
+                    ">f case x in a | rm b",
+                    _redirected("case", "x", "in", "a", to=[(">", "f")]),
+                    _command("rm", "b", operator="|", previous=0),
+                ),
+            ]
+        )
+
     def test_redirect_after_a_compound_command_has_its_own_command(self):
         self.assert_scans(
             [
@@ -182,6 +221,22 @@ class TestScanRedirects(_ScanTestCase):
                 ("a << -E\n\tb\nE\n-E", _redirected("a", to=[("<<", "\tb\nE\n")])),
             ]
         )
+
+    def test_only_a_newline_ends_a_body_line(self):
+        for character in ("\r", "\v", "\f", "\x1c", "\x85", "\u2028"):
+            body = f"x{character}E\n: '\n"
+            self.assert_scans(
+                [
+                    (
+                        f"a <<{delimiter}\n{body}E\nrm x #'",
+                        _redirected("a", to=[("<<", body)]),
+                        _command("rm", "x", operator="\n"),
+                    )
+                    for delimiter in ("'E'", "E")
+                ]
+            )
+        # A carriage return before the newline is part of the line.
+        self.assert_scans([("a <<E\nE\r\nb\nE", _redirected("a", to=[("<<", "E\r\nb\n")]))])
 
     def test_missing_end_line_takes_the_rest_as_written(self):
         self.assert_scans(
@@ -294,6 +349,19 @@ class TestScanRedirects(_ScanTestCase):
             ]
         )
 
+    def test_line_continuation_in_a_delimiter_does_not_quote_it(self):
+        self.assert_scans(
+            [
+                (
+                    f"a {operator}{delimiter}\n$(rm x)\nEF",
+                    _redirected("a", to=[(operator, "$(rm x)\n")]),
+                    _command("rm", "x", operator="$(", parent=0),
+                )
+                for operator in ("<<", "<<-")
+                for delimiter in ("E\\\nF", "\\\nEF", "EF\\\n")
+            ]
+        )
+
     def test_quotes_comments_and_redirects_are_plain_text_in_a_body(self):
         body = "don't '$(b)' # \"$(c) <(d) >(e) >f; g <<h\n"
         escaped = "\\$(b) \\`c\\` \\${ d \\\\$(e)\n"
@@ -374,6 +442,22 @@ class TestScanRedirects(_ScanTestCase):
             ]
         )
 
+    def test_joined_line_can_end_a_dash_body(self):
+        self.assert_scans(
+            [
+                (
+                    f"a <<-EF\n{written}\nrm x",
+                    _redirected("a", to=[("<<-", "b\n")]),
+                    _command("rm", "x", operator="\n"),
+                )
+                for written in ("b\nE\\\nF", "\tb\n\t\tE\\\nF")
+            ]
+        )
+        # A quoted delimiter joins nothing.
+        self.assert_scans(
+            [("a <<-'EF'\nb\nE\\\nF\nrm x", _redirected("a", to=[("<<-", "b\nE\\\nF\nrm x")]))]
+        )
+
     def test_missing_or_empty_delimiter_is_not_parsed(self):
         for operator in ("<<", "<<-"):
             for rest in ("", "\nb\n", "; b", " | b", "''\nb\n\n", '""\nb\n\n'):
@@ -450,6 +534,12 @@ class TestScanRedirects(_ScanTestCase):
         self.assert_parsed(
             ["a $(b <<E\nxE)\nE\n)", "a $(b <<E\n E)\nE\n)", "a $(b <<E\nEE)\nE\n)"], True
         )
+        # A subshell inside a substitution is still in that substitution level.
+        for opener, closer in (("$(", ")"), ("<(", ")"), (">(", ")"), ("`", "`")):
+            for operator in ("<<", "<<-"):
+                start = f"a {opener} (b {operator}E\n"
+                self.assert_parsed([f"{start}E)\nrm x\nE\n) {closer}"], False)
+                self.assert_parsed([f"{start}xE)\nrm x\nE\n) {closer}"], True)
         # The top level and a subshell in it are not a substitution level.
         self.assert_scans(
             [
@@ -466,11 +556,14 @@ class TestScanRedirects(_ScanTestCase):
             self.assert_parsed([f"a {opener}b <<E\nE\n{closer}", f"a {opener}b <E{closer}"], True)
 
     def test_operator_touching_a_word_with_an_open_bracket_is_not_parsed(self):
-        self.assert_parsed(["a[1<<2]=3", "a b[<<E\nE", "a b[c]<<E\nE", "[<<E\nE"], False)
-        self.assert_parsed(
-            ["a b[ <<E\nE", "a b<<E\nE", "a ]<<E\nE", "a '['<<E\nE", "a \\[<<E\nE", "((a[1<<2]))"],
-            True,
-        )
+        self.assert_parsed(["a[1<<2]=3", "a[1<<-2]=3\nrm x"], False)
+        for operator in ("<<", "<<-"):
+            end = f"{operator}E\nE"
+            self.assert_parsed([f"a b[{end}", f"a b[c]{end}", f"[{end}"], False)
+            self.assert_parsed(
+                [f"a b[ {end}", f"a b{end}", f"a ]{end}", f"a '['{end}", f"a \\[{end}"], True
+            )
+        self.assert_parsed(["((a[1<<2]))", "((a[1<<-2]))"], True)
 
     def test_here_document_body_counts_toward_the_depth_limit(self):
         for levels, parsed in ((62, True), (63, False), (5000, False)):
