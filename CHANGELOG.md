@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: gateguard now prunes an old `state-*.json` file only if it holds gateguard state; before, it deleted any old file with such a name. It also removes the old temporary files that interrupted writes left in the state directory.
 - **aegis**: parallel tool calls of one session no longer lose marks, so gateguard does not ask again for facts that the agent already gave.
 - **aegis**: gateguard now treats a state file with a timestamp that is not a finite number as expired; before, its marks never expired or the check failed.
+- **shell-parse**: hooks no longer slow down badly on a very long command that contains many `&` characters.
 
 ## [0.5.0] - 2026-12-22
 

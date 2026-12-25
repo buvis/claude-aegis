@@ -117,7 +117,7 @@ def split_segments(command: str) -> list[tuple[str, str]]:
         operator = m.group(1)
         if operator is None:
             continue
-        if operator == "&" and command[: m.start()].endswith((">", "<")):
+        if operator == "&" and command.endswith((">", "<"), 0, m.start()):
             # An `&` directly after a redirect operator is that redirect's
             # fd-duplication (`2>&1`, `>&2`, `<&3`), not a background
             # separator. The reverse order (`&>`) stays a separator by the
