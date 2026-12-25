@@ -227,7 +227,7 @@ class TestGluedAndNestedPushes(VerdictCase):
     def test_denies_push_glued_after_a_semicolon(self) -> None:
         self.assert_denied("echo a;git push -f")
 
-    def test_denies_push_glued_after_a_forced_add(self) -> None:
+    def test_denies_push_glued_after_an_add_all(self) -> None:
         self.assert_denied("git add -A;git push -f")
 
     def test_denies_push_behind_an_open_quote(self) -> None:
