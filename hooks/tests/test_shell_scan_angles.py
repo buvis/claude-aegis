@@ -100,6 +100,65 @@ class TestEscapedAngleInCoarseText(_ScanTestCase):
             ]
         )
 
+    def test_escaped_separator_still_splits_the_coarse_text(self):
+        """Only an escaped angle is blanked, not an escaped separator."""
+        self.assert_scans(
+            [
+                (r'a \; rm y "', _coarse("a"), _coarse("rm", "y", operator=";")),
+                (r'a \& rm y "', _coarse("a"), _coarse("rm", "y", operator="&")),
+                (r'a \| rm y "', _coarse("a"), _coarse("rm", "y", operator="|", previous=0)),
+            ]
+        )
+
+    def test_escaped_angle_is_blanked_whatever_makes_the_text_coarse(self):
+        self.assert_scans(
+            [
+                (
+                    r"a $(b \>&rm y",
+                    _coarse("a"),
+                    _coarse("b", operator="$("),
+                    _coarse("rm", "y", operator="&"),
+                ),
+                (r"a 'b\>&rm y", _coarse("a", "b"), _coarse("rm", "y", operator="&")),
+            ]
+        )
+
+    def test_every_escaped_angle_is_blanked(self):
+        self.assert_scans(
+            [
+                (r'a \>\>&rm y "', _coarse("a"), _coarse("rm", "y", operator="&")),
+                (r'a \<\>|rm y "', _coarse("a"), _coarse("rm", "y", operator="|", previous=0)),
+                (
+                    r'a \>b \>c \>&rm y "',
+                    _coarse("a", "b", "c"),
+                    _coarse("rm", "y", operator="&"),
+                ),
+            ]
+        )
+
+    def test_angle_after_five_backslashes_is_escaped(self):
+        self.assert_scans(
+            [(r'a \\\\\>&rm y "', _coarse("a"), _coarse("rm", "y", operator="&"))]
+        )
+
+    def test_quoted_hash_before_a_backslash_does_not_change_the_escape(self):
+        self.assert_scans(
+            [
+                (
+                    r'a "x #" \>&rm y "',
+                    _coarse("a", "x", "#"),
+                    _coarse("rm", "y", operator="&"),
+                ),
+                # A line that may end in a comment is not joined to the next one.
+                # The backslash escapes the newline, so the redirect is real.
+                (
+                    'a "x #" \\\n>f b "',
+                    _coarse("a", "x", "#"),
+                    _coarse("b", operator="\n", to=[(">", "f")]),
+                ),
+            ]
+        )
+
     def test_closed_text_with_an_escaped_angle_is_read_exactly(self):
         self.assert_scans(
             [
