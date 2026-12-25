@@ -1,0 +1,14 @@
+{
+  "batch_id": "202612251012",
+  "items": [
+    {
+      "type": "review-deferral",
+      "cycle": 1,
+      "severity": "low",
+      "file": "hooks/gateguard_fact_force.py:431",
+      "issue": "File is over the 800-line limit: 915 lines, 833 before this diff, so the breach is older but this change adds 82 lines. The state I/O, lock and pruner section is a natural module to split out later (the design chose no new module). hooks/tests/test_dispatch.py is also over the limit from before (1149 lines)",
+      "reason": "older breach; a module split is outside PRD 00023",
+      "prd": "00023-harden-gateguard-state-v1.md"
+    }
+  ]
+}

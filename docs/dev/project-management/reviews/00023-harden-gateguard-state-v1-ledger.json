@@ -1,0 +1,146 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`prune_stale_state_files` nests five blocks deep (try, for, try, with, if), above the limit of 4. Move the per-entry body into `_prune_entry(path, cutoff)` with early returns, and call it from the loop inside the existing per-entry `try/except OSError: continue`. Behavior stays the same",
+    "file": "hooks/gateguard_fact_force.py:562",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replacement callback runs before every lock acquisition. Directory order can cause it to replace the candidate before its first check or recreate it after deletion. Use one candidate and assert exactly one callback.",
+    "file": "hooks/tests/test_gateguard_state_lock.py:402",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new test module imports gateguard before clearing inherited `GATEGUARD_*` variables. Import it under a scrubbed environment so collection cannot bind the operator's state directory.",
+    "file": "hooks/tests/test_gateguard_state.py:25",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Every nonfinite JSON constant fixture places the constant in `last_active`. Removing `parse_constant` would still pass because `math.isfinite` rejects those timestamps. Add an otherwise valid object containing `NaN` in another field.",
+    "file": "hooks/tests/test_gateguard_state.py:175",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The parallel test checks stored marks but discards every verdict and never retries the edits. Assert initial denials and successful retries as required by the PRD test strategy.",
+    "file": "hooks/tests/test_gateguard_state_lock.py:141",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both real dispatcher tests repeat the same environment filtering. Extract their shared environment construction into a method on `TestRealCheckOverlapSubprocess` and retain each test's loop setting.",
+    "file": "hooks/tests/test_dispatch.py:1094",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay reports 30 state tests passing against the base, including calls to the newly introduced `resolve_state_dir`. Check `gateguard_fact_force.__file__`, `HOOK`, and the imported module revision during replay. Repeat the empty-directory regression against `5dc08a5e2c71`.",
+    "file": "hooks/tests/test_gateguard_state.py:40",
+    "reason": "refuted: under unittest these tests fail against 5dc08a5e; the replay ran pytest, which counts a test with failing subtests as passed"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay reports 15 lock tests passing against the base, including tests calling the newly introduced `state_lock`. Verify the imported module revision and rerun `TestParallelMarks.test_parallel_hooks_of_one_session_keep_every_mark` against the original unlocked implementation. Record a failing round.",
+    "file": "hooks/tests/test_gateguard_state_lock.py:141",
+    "reason": "refuted: under unittest the parallel test fails in 10 of 10 rounds against 5dc08a5e, and each state_lock test fails"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Three changed dispatcher tests pass against the base under the replay environment. Run all four isolation modules individually with `GATEGUARD_BASH_EXTRA_DESTRUCTIVE='('`, with `GATEGUARD_EXEMPT_GLOBS='*'`, and with both unset. Compare the invalid-pattern results with the original tests.",
+    "file": "hooks/tests/test_dispatch.py:1091",
+    "reason": "already done: the build transcript of task 1 shows all four modules failing before and passing after, with the variable set, unset, and with GATEGUARD_EXEMPT_GLOBS='*'"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The changelog promises that parallel calls never lose marks. Qualify this guarantee with working file locks because the documented fallback runs unlocked.",
+    "file": "CHANGELOG.md:18",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A transient state read error still becomes empty state, which a subsequent save can use to overwrite existing marks. The design explicitly retains this pre-existing recovery behavior.",
+    "file": "hooks/gateguard_fact_force.py:460",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "⚪",
+    "issue": "File is over the 800-line limit: 915 lines, 833 before this diff, so the breach is older but this change adds 82 lines. The state I/O, lock and pruner section is a natural module to split out later (the design chose no new module). `hooks/tests/test_dispatch.py` is also over the limit from before (1149 lines)",
+    "file": "hooks/gateguard_fact_force.py:431",
+    "reason": "older breach; a split of the module is outside this PRD, whose design chose no new module"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The module docstring says the file tests how `GATEGUARD_STATE_DIR` resolves and which directory a run prunes. It also holds the `is_gateguard_state`, pruner content and unwritable-directory tests. Widen the docstring",
+    "file": "hooks/tests/test_gateguard_state.py:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The pruner also takes the directory lock, which the spec requires only for `mark_checked` and the heartbeat. A foreign old `state-*.json` is never deleted, so every later gateguard run, including a non-destructive Bash call, creates `gateguard.lock`, waits for the exclusive lock and reads that file again",
+    "file": "hooks/gateguard_fact_force.py:575",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Two places that start the dispatcher in a test (`run_driver` and the `Popen` in the orphan test) inherit the outer `GATEGUARD_*` variables, although the spec says each test that starts a hook removes them. Both use stub routes, so no result changes today",
+    "file": "hooks/tests/test_dispatch.py:658",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`TestParallelMarks` and the no-`fcntl` test are in a new module, `test_gateguard_state_lock.py`, which the spec's repository structure does not list; it places the new tests in `test_gateguard_state.py`",
+    "file": "hooks/tests/test_gateguard_state_lock.py:110",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The design limits unlocked losses to one mark, although multiple writers can overwrite each other. State that multiple marks can be lost.",
+    "file": "docs/dev/project-management/designs/00023-harden-gateguard-state-v1-design.md:67",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The project capsule still lists tasks 5 and 6 as open although both changes are present. Update the progress entry.",
+    "file": "docs/dev/project-management/meta/project-capsule.md:7",
+    "reason": "single-voice"
+  }
+]
