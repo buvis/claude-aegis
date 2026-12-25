@@ -127,8 +127,9 @@ SHELL_NAMES = frozenset(
 # `-`.
 _SHELL_OPERAND_FLAGS = frozenset({"--rcfile", "--init-file"})
 
-# Commands that may run what a substitution gives them.
-_OUTPUT_RUNNERS = SHELL_NAMES | {"eval", "source", ".", "ssh", "su", "$shell"}
+# Commands that may run what a substitution gives them, also behind a wrapper.
+# `eval`, `source` and `.` count only as the command word.
+_OUTPUT_RUNNERS = SHELL_NAMES | {"ssh", "su", "$shell"}
 
 # ssh options that always take the next word.
 _SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
@@ -561,16 +562,23 @@ def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
                 yield args[i + 1 : i + 2]
 
 
-def _passes_to_runner(command: Command, commands: Sequence[Command]) -> bool:
-    """Whether `command` passes its here-document through a substitution that
-    runs, as in `bash <(cat <<E)`. `git commit -m "$(cat <<E)"` does not."""
-    if command.parent is None or _command_word(command)[0] not in _PASSERS:
+def _substitutes_heredoc(command: Command) -> bool:
+    """Whether a substitution may hand on the here-document of `command`."""
+    if not any(_here_payloads(command)):
         return False
-    parent = commands[command.parent]
-    index, _ = peel_words(parent.words)
-    if index < len(parent.words) and parent.words[index].startswith(("$(", "`")):
+    name = _command_word(command)[0]
+    return name in _PLAIN_READERS and name != "git"
+
+
+def _runs_output(command: Command) -> bool:
+    """Whether `command` runs what a substitution in it writes, as `bash <(…)`
+    does. `git commit -m "$(…)"` does not."""
+    index, _ = peel_words(command.words)
+    if index < len(command.words) and command.words[index].startswith(("$(", "`")):
         return True
-    return bool(invocations((parent,), *_OUTPUT_RUNNERS))
+    if _command_word(command)[0] in ("eval", "source", "."):
+        return True
+    return bool(invocations((command,), *_OUTPUT_RUNNERS))
 
 
 def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]:
@@ -582,6 +590,8 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
     # What feeds each `(`, kept for the next shell: the records do not show
     # where a subshell ends, so any later shell may be inside it.
     fed: list[int] = []
+    # Decided once for each parent: a long one may hold thousands of substitutions.
+    runs_output: dict[int, bool] = {}
     for number, command in enumerate(commands):
         if number and command.operator == "(" and piped_subshell:
             fed.append(number - 1)
@@ -592,7 +602,13 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
         for call in remotes:
             yield _ssh_words(call.args)
         runs_stdin = _runs_stdin(command)
-        if shells or remotes or runs_stdin or _passes_to_runner(command, commands):
+        passed_on = False
+        parent = command.parent
+        if parent is not None and _substitutes_heredoc(command):
+            if parent not in runs_output:
+                runs_output[parent] = _runs_output(commands[parent])
+            passed_on = runs_output[parent]
+        if shells or remotes or runs_stdin or passed_on:
             yield from _here_payloads(command)
         if runs_stdin:
             for start in (command.previous, *fed):

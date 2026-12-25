@@ -361,6 +361,8 @@ class _Scanner:
         elif frame.parts is not None:
             self.pos += 1
             self._add_part(frame, "#", quoted=False)
+        elif frame.state == _IN_TEST:
+            raise _Unparsed  # as in `=~ (#)`, where bash reads no comment
         else:
             newline = self.text.find("\n", self.pos)
             self.pos = len(self.text) if newline < 0 else newline

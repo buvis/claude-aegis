@@ -43,6 +43,12 @@ BLOCK_MSG = (
 )
 
 
+# A separator or a newline. `>&` and `&>` are redirects, so their `&` is not one.
+_BREAK_RE = re.compile(r"(?<![<>])&(?!>)|[;|()\n]")
+# A line continuation: an odd number of backslashes before the newline.
+_CONTINUATION_RE = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
+
+
 def is_git_token(token: str) -> bool:
     """True for `git` invoked bare or by path (`/usr/bin/git`, `./git`)."""
     return token == "git" or token.endswith("/git")
@@ -95,10 +101,25 @@ def is_force_push(command: str) -> bool:
     written = [*unread_here_texts(reading.commands)]
     if feeds_unknown_reader(reading.texts, reading.commands):
         written.extend(text for _, text in written_texts(reading.commands))
-    # Line by line: a `-f` on a later line belongs to another command.
     for text in written:
-        texts.extend(text.replace("\\\n", "").split("\n"))
+        texts.extend(_lines_to_check(text))
     return any(map(_is_forced_by_tokens, texts))
+
+
+def _lines_to_check(text: str) -> list[str]:
+    """The lines of a written text: a `-f` on a later line belongs to another
+    command. A quote that spans lines needs the whole text as well."""
+    if not _mentions_push(text):
+        return []
+    lines = _CONTINUATION_RE.sub(r"\1", text).split("\n")
+    if any(tokenize(line, comments=True) is None for line in lines):
+        return [*lines, text]
+    return lines
+
+
+def _mentions_push(text: str) -> bool:
+    """Whether `push` is in the text; quotes and backslashes can split the word."""
+    return "push" in re.sub(r"""\\\n|["'\\]""", "", text)
 
 
 def _substitutes_force_argument(commands: Sequence[Command]) -> bool:
@@ -140,9 +161,16 @@ def _read_from_quoted_git(command: Command) -> list[Command] | None:
 
 
 def _is_forced_by_tokens(text: str) -> bool:
-    """True when any token segment of the text is a forced `git push`."""
-    if "push" not in re.sub(r"""\\\n|["'\\]""", "", text):
+    """True when any token segment of the text is a forced `git push`, as
+    written or with the separators that touch a word set apart."""
+    if not _mentions_push(text):
         return False
+    # The newline stays, since it ends a comment.
+    apart = _BREAK_RE.sub(lambda m: " ;\n" if m[0] == "\n" else " ; ", text)
+    return _has_forced_segment(text) or _has_forced_segment(apart)
+
+
+def _has_forced_segment(text: str) -> bool:
     tokens = tokenize(text, comments=True)
     if tokens is None:
         # Unparseable command. A force push is unlikely to be unparseable, and
@@ -160,9 +188,8 @@ def _is_forced_by_tokens(text: str) -> bool:
 def main() -> None:
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
-    # Quotes, backslashes and line continuations can split the word.
-    # `$'...'` can also spell it with escapes.
-    if "$'" not in command and "push" not in re.sub(r"""\\\n|["'\\]""", "", command):
+    # `$'...'` can spell the word with escapes.
+    if "$'" not in command and not _mentions_push(command):
         allow()
     if is_force_push(command):
         block(BLOCK_MSG)

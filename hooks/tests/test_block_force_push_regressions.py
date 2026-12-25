@@ -1,5 +1,6 @@
 """Forced pushes that the word-based reader let through (PRD 00025 review)."""
 
+import time
 import unittest
 
 from test_block_force_push import run_hook
@@ -58,6 +59,34 @@ DENIED.update(
 )
 DENIED["eval_of_heredoc"] = 'eval "$(cat <<EOF\ngit push -f\nEOF\n)"'
 DENIED["sudo_shell_reads_exactly"] = "sudo -s <<EOF\ngit push --force;echo done\nEOF"
+DENIED.update(
+    {
+        "glued_flag_in_coarse_text": (
+            'git push origin "${B:-$(git branch --show-current)}" --force; echo done'
+        ),
+        "glued_flag_in_function": (
+            'f() { git push origin "$(git branch --show-current)" --force; }; f'
+        ),
+        "glued_flag_after_array": (
+            'files=(a b);git push origin "$(git branch --show-current)" -f'
+        ),
+        "glued_flag_in_substitution": (
+            'x=$(git push origin "${B:-$(git branch --show-current)}" -f)'
+        ),
+        "glued_flag_in_unread_heredoc": "su <<EOF\ntrue;git push -f\nEOF",
+        "glued_git_in_unread_heredoc": "at now <<EOF\n(git push --force)\nEOF",
+        "substituted_heredoc_through_grep": (
+            "bash <(grep . <<EOF\ngit push -f\nEOF\n)"
+        ),
+        "quoted_argument_over_two_lines": (
+            "cat <<'EOF' | su\ngit push -o \"x=a\nb\" --force\nEOF"
+        ),
+        "continued_line": "su <<'EOF'\ngit push origin \\\n--force\nEOF",
+        "comment_sign_in_test_expression": (
+            "[[ x =~ (#) ]] ; git push -f\n[[ -n x ]]"
+        ),
+    }
+)
 
 ALLOWED = {
     "search_for_the_text": "echo git push -f | rg push",
@@ -80,6 +109,15 @@ ALLOWED = {
         "gh pr create --body-file - <<'EOF'\ngit push origin master\nrm -f x\nEOF"
     ),
     "grouped_test_expression": "[[ (-n a) ]] && git push origin master; rm -f x",
+    "dot_argument_of_git": (
+        "git -C . commit -m \"$(cat <<'EOF'\nnever git push -f\nEOF\n)\""
+    ),
+    "dot_argument_of_request": (
+        "gh pr create --body \"$(cat <<'EOF'\nnever git push -f\nEOF\n)\" -- ."
+    ),
+    "escaped_backslash_ends_a_line": (
+        "gh pr create -F - <<'EOF'\ngit push origin a\\\\\nrm -f x\nEOF"
+    ),
 }
 
 
@@ -93,6 +131,12 @@ class TestForcePushRegressions(unittest.TestCase):
         for name, command in ALLOWED.items():
             with self.subTest(name):
                 self.assertEqual(run_hook(command).returncode, 0)
+
+    def test_many_substitutions_stay_within_the_hook_timeout(self) -> None:
+        command = "git push origin master; x " + "$(cat) " * 5000
+        start = time.monotonic()
+        self.assertEqual(run_hook(command).returncode, 0)
+        self.assertLess(time.monotonic() - start, 2.0)
 
 
 if __name__ == "__main__":

@@ -164,6 +164,8 @@ PARSED_ROWS = (
 
 # The scanner may refuse these texts. The coarse reading must keep every call.
 REFUSED_ROWS = (
+    # A `#` here is part of the test, not a comment that drops the rest of the line.
+    Row(WORDS, "[[ x =~ (#) ]]; a y\n[[ -n x ]]", (("a", "y"),)),
     Row(WORDS, "echo $[1<<2]\na", (A,)),
     Row(WORDS, "x[1<<2]=3\na", (A,)),
     Row(WORDS, "echo ${ a; }", (A,), (5, 3)),
