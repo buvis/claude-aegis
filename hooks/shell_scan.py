@@ -70,6 +70,9 @@ _QUOTED_BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$\"])")
 # The coarse reading: quoting characters are blanks, and a `$` that opens no
 # substitution belongs to its word. `${ a; }` runs a command, `${ a}` does not.
 _QUOTING_TO_BLANKS = str.maketrans("'\"\\", "   ")
+# An escaped angle is no redirect. An escaped backslash is taken as a pair, so
+# the angle after it keeps its meaning.
+_ESCAPED_ANGLE_RE = re.compile(r"\\[\\<>]")
 _COARSE_OPENER = r"\(|\{(?=[ \t])(?![ \t]*[^ \t\n;&|()<>`]*\})"
 _COARSE_TOKEN_RE = re.compile(
     rf"(?P<redirect>{_REDIRECT_RE.pattern})"
@@ -668,7 +671,8 @@ def _coarse_commands(text: str) -> tuple[Command, ...]:
     """A best-effort reading of a text that `_Scanner` refuses. It splits at
     every separator, also inside quotes, and never raises."""
     # The added newline ends the last command.
-    text = _join_lines(text).translate(_QUOTING_TO_BLANKS) + "\n"
+    text = _ESCAPED_ANGLE_RE.sub("  ", _join_lines(text))
+    text = text.translate(_QUOTING_TO_BLANKS) + "\n"
     commands: list[Command] = []
     draft = _Draft("", None, None)
     needs_target = False  # the last redirect has no target yet
