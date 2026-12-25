@@ -597,6 +597,11 @@ class TestQuotedGitBehindAnotherCommand(VerdictCase):
             with self.subTest(cmd=cmd):
                 self.assert_allowed(cmd)
 
+    def test_denies_more_quoted_git_words_than_are_judged(self) -> None:
+        flags = '-u "git" ' * 64
+        self.assert_denied(f'env {flags}"git" push -f')
+        self.assert_allowed(f"env {flags}git push origin master")
+
 
 class TestSplitPushWord(VerdictCase):
     """Quotes, backslashes and line continuations do not hide the word push."""

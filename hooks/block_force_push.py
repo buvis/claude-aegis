@@ -71,34 +71,40 @@ def is_force_push(command: str) -> bool:
     reading = read_commands(command)
     commands = [*reading.commands]
     for parsed in reading.commands:
-        commands.extend(_read_from_quoted_git(parsed))
+        reread = _read_from_quoted_git(parsed)
+        if reread is None:
+            return True
+        commands.extend(reread)
     if any(is_forced_push(call) for call in git_calls(commands)):
         return True
     return any(map(_is_forced_by_tokens, reading.coarse_texts))
 
 
-def _read_from_quoted_git(command: Command) -> list[Command]:
+def _read_from_quoted_git(command: Command) -> list[Command] | None:
     """Re-read the command from each quoted or escaped `git` among its words.
 
     `exec "git" push -f` or `docker exec c \\git push -f` may run that word.
     A text command (`echo`, `rg`) only takes it as data. At most 64 are read,
-    so a very long command stays cheap.
+    so a very long command stays cheap; None means there are more, to be denied.
     """
     index, _ = peel_words(command.words)
     if index < len(command.words):
         if command.words[index].rsplit("/", 1)[-1] in TEXT_COMMANDS:
             return []
-    starts = (
+    found = (
         i
         for i, (word, quoted) in enumerate(zip(command.words, command.quoted))
         if quoted and is_git_token(word)
     )
+    starts = list(islice(found, 65))
+    if len(starts) > 64:
+        return None
     return [
         command._replace(
             words=command.words[i:],
             quoted=(False, *command.quoted[i + 1 :]),
         )
-        for i in islice(starts, 64)
+        for i in starts
     ]
 
 
