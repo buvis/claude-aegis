@@ -10,6 +10,7 @@ from test_shell_scan import _command, _is_parsed, _ScanTestCase
 from test_shell_scan_substitutions import _nest
 
 _BODY_KEYWORDS = ("then", "do", "else", "elif", "fi", "done")
+_OTHER_KEYWORDS = ("if", "while", "until", "!", "{")
 
 
 def _coarse(*words, to=(), **fields):
@@ -541,6 +542,22 @@ class TestNotParsed(_ScanTestCase):
             )
         self.assert_scans([('a ]] while c "', _coarse("a", "]]", "while", "c"))])
 
+    def test_a_second_keyword_after_the_body_keyword_is_a_keyword_too(self):
+        for second, operator in (("!", ";"), ("if", ";"), ("{", "{")):
+            self.assert_scans(
+                [
+                    (
+                        f'a ]] then {second} b y "',
+                        _coarse("a", "]]"),
+                        _coarse("b", "y", operator=operator, keywords=("then", second)),
+                    )
+                ]
+            )
+
+    def test_a_keyword_that_starts_no_body_stays_a_word_after_a_closed_test(self):
+        for keyword in _OTHER_KEYWORDS:
+            self.assert_scans([(f'a ]] {keyword} c "', _coarse("a", "]]", keyword, "c"))])
+
     def test_no_input_raises_and_a_reading_is_coarse_as_a_whole(self):
         fragments = (
             "a", "2", " ", "\n", "\\", "'", '"', "$", "`", "(", ")", "$((", "{", "}", "${", "[",
@@ -574,6 +591,10 @@ class TestBodyAfterATestInExactText(_ScanTestCase):
         ("[[ -n 1 && -n 2 ]]", _command("[[", "-n", "1", "&&", "-n", "2", "]]")),
         ("[[ -z 1 || -n 2 ]]", _command("[[", "-z", "1", "||", "-n", "2", "]]")),
         ("time [[ -n 1 ]]", _command("time", "[[", "-n", "1", "]]")),
+        (
+            "time [[ -n 1 && -n 2 ]]",
+            _command("time", "[[", "-n", "1", "&&", "-n", "2", "]]"),
+        ),
         *(
             (
                 f'[[ -n "a{character}b" ]]',
@@ -668,6 +689,95 @@ class TestBodyAfterATestInExactText(_ScanTestCase):
                 ]
             )
         self.assert_parsed(["echo ]] then", "echo ]] do a"], True)
+
+    def test_a_substitution_in_the_test_does_not_hold_the_body(self):
+        inner = _command("a", "x", operator="$(", parent=0)
+        body = _command("b", "y", operator=";", keywords=("then",))
+        end = _command(operator=";", keywords=("fi",))
+        for test, words in (
+            ("[[ -z $(a x) ]]", ("[[", "-z", "$(a x)", "]]")),
+            ("(( $(a x)1 ))", ("(( $(a x)1 ))",)),
+        ):
+            head = _command(*words, keywords=("if",))
+            self.assert_scans([(f"if {test} then b y; fi", head, inner, body, end)])
+
+    def test_a_second_keyword_after_the_body_keyword_is_a_keyword_too(self):
+        for test, head in self.TESTS:
+            for second, operator, ends in (
+                ("!", ";", ("fi",)),
+                ("if", ";", ("fi", "fi")),
+                ("{", "{", ("}", "fi")),
+            ):
+                self.assert_scans(
+                    [
+                        (
+                            f"if {test} then {second} b y; {'; '.join(ends)}",
+                            head._replace(keywords=("if",)),
+                            _command("b", "y", operator=operator, keywords=("then", second)),
+                            *(_command(operator=";", keywords=(end,)) for end in ends),
+                        )
+                    ]
+                )
+
+    def test_double_brackets_that_open_no_test_do_not_end_before_a_body_keyword(self):
+        for keyword in _BODY_KEYWORDS:
+            quoted = (True, False, False, False, False)
+            self.assert_scans(
+                [
+                    (f"a [[ 1 ]] {keyword} b", _command("a", "[[", "1", "]]", keyword, "b")),
+                    (
+                        f"'[[' a ]] {keyword} b",
+                        _command("[[", "a", "]]", keyword, "b", quoted=quoted),
+                    ),
+                ]
+            )
+
+    def test_the_body_inside_a_substitution_keeps_the_holder_as_parent(self):
+        for test, words in (("[[ -n 1 ]]", ("[[", "-n", "1", "]]")), ("(( 1 ))", ("(( 1 ))",))):
+            for opener, closer in (("$(", ")"), ("`", "`")):
+                word = f"{opener}if {test} then b y; fi{closer}"
+                self.assert_scans(
+                    [
+                        (
+                            f"x; : {word}",
+                            _command("x"),
+                            _command(":", word, operator=";"),
+                            _command(*words, operator=opener, keywords=("if",), parent=1),
+                            _command("b", "y", operator=";", keywords=("then",), parent=1),
+                            _command(operator=";", keywords=("fi",), parent=1),
+                        )
+                    ]
+                )
+
+    def test_the_body_after_a_piped_test_has_no_previous_command(self):
+        for test, head in self.TESTS:
+            self.assert_scans(
+                [
+                    (
+                        f"a x | if {test} then b y; fi",
+                        _command("a", "x"),
+                        head._replace(operator="|", keywords=("if",), previous=0),
+                        _command("b", "y", operator=";", keywords=("then",)),
+                        _command(operator=";", keywords=("fi",)),
+                    )
+                ]
+            )
+
+    def test_a_keyword_that_starts_no_body_stays_a_word_after_a_test(self):
+        for keyword in _OTHER_KEYWORDS:
+            self.assert_scans(
+                [
+                    (f"(( 1 )) {keyword} b", _command("(( 1 ))", keyword, "b")),
+                    (f"[[ 1 ]] {keyword} b", _command("[[", "1", "]]", keyword, "b")),
+                ]
+            )
+
+    def test_a_body_keyword_after_the_redirect_of_a_test_stays_a_word(self):
+        to = (shell_parse.Redirect(">", "f"),)
+        for keyword in _BODY_KEYWORDS:
+            for test, words in (("[[ 1 ]]", ("[[", "1", "]]")), ("(( 1 ))", ("(( 1 ))",))):
+                command = _command(*words, keyword, "b")._replace(redirects=to)
+                self.assert_scans([(f"{test} >f {keyword} b", command)])
 
 
 if __name__ == "__main__":

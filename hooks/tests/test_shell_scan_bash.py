@@ -101,6 +101,16 @@ PARSED_ROWS = (
     Row(WORDS, "while (( 1 )) do a x; break; done", (("a", "x"),), (5, 0)),
     Row(WORDS, "until [[ -z 1 && -n 2 ]] do b y; break; done", (("b", "y"),), (5, 0)),
     Row(WORDS, "for i in 1; do a x; [[ -n 1 ]] done; b y", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, "if [[ -z $(a x) ]] then b y; fi", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, "if (( $(a x)1 )) then b y; fi", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, "if time [[ -n 1 && -n 2 ]] then b y; fi", (("b", "y"),), (5, 0)),
+    Row(WORDS, "a x | if (( 1 )) then b y; fi", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, ": $(if [[ -n 1 ]] then b y; fi)", (("b", "y"),), (5, 0)),
+    Row(WORDS, ": `if [[ -n 1 ]] then b y; fi`", (("b", "y"),), (5, 0)),
+    # A second keyword right after the body keyword
+    Row(WORDS, "if [[ -n 1 ]] then ! b y; fi", (("b", "y"),), (5, 0)),
+    Row(WORDS, "if [[ -n 1 ]] then if a x; then b y; fi; fi", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, "if [[ -n 1 ]] then { b y; }; fi", (("b", "y"),), (5, 0)),
     # case
     Row(WORDS, "case x in y) : ;; (z|x) a x;; esac; b", (("a", "x"), B)),
     Row(WORDS, "case x\nin\n# b\nx) a\nb y\nesac\nc", (A, ("b", "y"), C)),
