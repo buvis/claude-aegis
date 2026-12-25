@@ -587,3 +587,7 @@
 {"id":"a5639d80","kind":"pat","task":"4","queued_at":1798192107,"prompt_bytes":34093}
 {"id":"a5639d80","ended_at":1798192147,"elapsed_s":40,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798192163,"phase":"build","prd":"00023-harden-gateguard-state-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798192169,"phase":"build","prd":"00023-harden-gateguard-state-v1.md"}
+{"id":"95896227","kind":"ivan","task":"5","queued_at":1798192240,"prompt_bytes":14022}
+{"id":"95896227","ended_at":1798192307,"elapsed_s":67,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798192396,"phase":"review","prd":"00023-harden-gateguard-state-v1.md"}

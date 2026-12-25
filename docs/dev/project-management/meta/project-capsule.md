@@ -4,6 +4,7 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 ## Current state (2026-12-25, supersedes older lines below)
 
+- 00023 progress (dbec33b): tasks 1-4 done (lock, content-checked pruning, empty state dir); 5 (unwritable state dir test) and 6 (CHANGELOG) open.
 - Batch 202612251012: PRD 00023 (harden gateguard state) in wip/; 00024-00030 in backlog/ (shell scanner, force-push and destructive guards by words, scan time bound, bash/edit guard coverage, messages and docs).
 - PreToolUse checks run through `hooks/dispatch.py`; an internal hook error (also an `OSError` from state IO) blocks the call and names the check (since 0.5.0), it does not fail open.
 - 00023 replaces the "unlocked state write" accepted limitation with an flock.

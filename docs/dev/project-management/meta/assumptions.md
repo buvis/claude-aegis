@@ -526,3 +526,10 @@ Tess's assumptions, and how each was adjudicated in the main session:
   keeps old state files and the pruner returns None.
 - Ivan: the pruner checks only the age before the lock; the content check runs
   under it.
+
+### 5: pin the message for an unwritable state directory
+
+- Ivan: the hook skips files below the temp directory (inferred from test runs),
+  so the test payload targets `/no-such-dir/a.py`.
+- Ivan: a `Write` payload is enough, the `Bash` route is not covered;
+  "read-only" means mode 0500 on the state directory.
