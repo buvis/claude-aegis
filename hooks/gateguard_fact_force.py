@@ -13,19 +13,19 @@ A verdict is exit code 0; deny is communicated via the JSON envelope on stdout
 (hookSpecificOutput.permissionDecision = "deny"). An internal error is not a
 verdict: it propagates, and the dispatcher blocks the call and names this check.
 
-Concurrency (accepted limitation): mark_checked does an unlocked
-read-modify-write (load_state -> mutate -> atomic os.replace). Concurrent
-same-session gate hits can clobber each other's in-flight "checked" marks. We
-accept this rather than add a lock: the atomic os.replace makes each write
-all-or-nothing, so a state file can never be corrupted; the only possible loss
-is a single in-flight mark, which self-heals on the next gate hit for that
-target (it gates once more, then allows). PreToolUse hooks for one session
-rarely truly race, so an fcntl/lockfile mitigation is not worth its added
-complexity and cleanup burden.
+Concurrency: parallel tool calls of one session run this hook in parallel. Each
+read-modify-write of a state file, and each delete of one, holds an exclusive
+flock on STATE_DIR/gateguard.lock, so no run overwrites the marks of another.
+All sessions share that one lock file, and nothing deletes it: a run that waits
+on a deleted file would not exclude a run that made a new one. Plain lookups
+take no lock, because os.replace makes each write all-or-nothing. Without fcntl
+(Windows), or where flock fails, the hook runs unlocked: a parallel run can
+then lose a mark, and the gate asks for the facts of that target once more.
 """
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import hashlib
 import json
@@ -37,7 +37,13 @@ import stat
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows: no lock
+    fcntl = None
 
 from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
 from _common import capture_main, read_input
@@ -61,6 +67,7 @@ MAX_CHECKED_ENTRIES = 500
 MAX_SESSION_KEYS = 50
 
 MAX_STATE_BYTES = 1024 * 1024
+LOCK_FILE_NAME = "gateguard.lock"
 # The name that `save_state` gets from mkstemp for its temporary file.
 TMP_STATE_NAME = re.compile(r"state-[A-Za-z0-9_-]{1,64}\.json\.tmp\.[a-z0-9_]{8}")
 
@@ -427,12 +434,30 @@ def _state_file(session_key: str) -> Path:
     return STATE_DIR / f"state-{session_key}.json"
 
 
+@contextlib.contextmanager
+def state_lock() -> Iterator[None]:
+    """Hold the exclusive lock on the state files. Not reentrant: never nest.
+
+    An OSError of mkdir or open propagates, as in `save_state`. A file system
+    that refuses flock leaves the block unlocked.
+    """
+    if fcntl is None:
+        yield
+        return
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    with open(STATE_DIR / LOCK_FILE_NAME, "a") as handle:
+        with contextlib.suppress(OSError):
+            fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
 def load_state(state_file: Path) -> dict:
     if not state_file.exists():
         return {"checked": [], "last_active": time.time()}
     try:
         state = json.loads(state_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError):  # ValueError: not JSON, or not UTF-8
+    # ValueError: not JSON, or not UTF-8. RecursionError: nesting too deep.
+    except (OSError, ValueError, RecursionError):
         return {"checked": [], "last_active": time.time()}
     if not isinstance(state, dict):
         return {"checked": [], "last_active": time.time()}
@@ -440,10 +465,6 @@ def load_state(state_file: Path) -> dict:
     if not isinstance(last_active, (int, float)):
         last_active = 0  # A damaged state file counts as expired.
     if time.time() - last_active > SESSION_TIMEOUT_SEC:
-        try:
-            state_file.unlink()
-        except OSError:
-            pass
         return {"checked": [], "last_active": time.time()}
     if not isinstance(state.get("checked"), list):
         state["checked"] = []
@@ -484,17 +505,22 @@ def save_state(state_file: Path, state: dict) -> None:
 
 
 def mark_checked(state_file: Path, key: str) -> None:
-    state = load_state(state_file)
-    if key not in state["checked"]:
-        state["checked"].append(key)
-        save_state(state_file, state)
+    with state_lock():
+        state = load_state(state_file)
+        if key not in state["checked"]:
+            state["checked"].append(key)
+            save_state(state_file, state)
 
 
 def is_checked(state_file: Path, key: str) -> bool:
     state = load_state(state_file)
     found = key in state["checked"]
     if found and time.time() - state.get("last_active", 0) > READ_HEARTBEAT_SEC:
-        save_state(state_file, state)
+        with state_lock():
+            # Load again: a parallel run can have saved marks since the lookup.
+            state = load_state(state_file)
+            if key in state["checked"]:
+                save_state(state_file, state)
     return found
 
 
@@ -542,8 +568,14 @@ def prune_stale_state_files() -> None:
                 info = f.lstat()
                 if info.st_mtime >= cutoff:
                     continue
-                if stat.S_ISREG(info.st_mode) if is_tmp else is_gateguard_state(f):
-                    f.unlink()
+                if is_tmp:
+                    if stat.S_ISREG(info.st_mode):
+                        f.unlink()
+                    continue
+                with state_lock():
+                    # Check the age again: a parallel run can have saved the file.
+                    if f.lstat().st_mtime < cutoff and is_gateguard_state(f):
+                        f.unlink()
             except OSError:
                 continue
     except OSError:
