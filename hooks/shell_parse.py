@@ -88,8 +88,9 @@ SHELL_NAMES = frozenset(
     {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "csh", "tcsh"}
 )
 
-# Shell flags whose operand is the next word, unless that word starts with `-`.
-_SHELL_OPERAND_FLAGS = frozenset({"-O", "+O", "--rcfile", "--init-file"})
+# Long shell flags whose operand is the next word, unless that word starts with
+# `-`. `_shell_argument` finds the short ones by their last letter.
+_SHELL_OPERAND_FLAGS = frozenset({"--rcfile", "--init-file"})
 
 # ssh options that always take the next word.
 _SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
@@ -317,21 +318,23 @@ class Reading(NamedTuple):
 
 
 def _shell_argument(args: Sequence[str]) -> Sequence[str]:
-    """The `-c` argument of a shell called with `args`, as zero or one word."""
+    """The `-c` argument of a shell called with `args`, as zero or one word: the
+    first word after the `-c` flag that is not a flag or the operand of one."""
+    has_c_flag = False
     i = 0
-    while i < len(args):
+    while i < len(args) and args[i].startswith(("-", "+")):
         arg = args[i]
         i += 1
-        if arg in _SHELL_OPERAND_FLAGS:
+        if arg == "--" and has_c_flag:
+            break
+        is_long = arg.startswith("--")
+        if arg.startswith("-") and not is_long and "c" in arg:
+            has_c_flag = True
+        # A group that ends in `o` or `O` (`-eo pipefail`) takes an operand.
+        if arg in _SHELL_OPERAND_FLAGS or (not is_long and arg.endswith(("o", "O"))):
             if i < len(args) and not args[i].startswith("-"):
                 i += 1
-        elif not arg.startswith("-"):
-            break
-        elif arg.endswith("c") and not arg.startswith("--"):
-            if i < len(args) and args[i] == "--":
-                i += 1
-            return args[i : i + 1]
-    return ()
+    return args[i : i + 1] if has_c_flag else ()
 
 
 def _ssh_words(args: Sequence[str]) -> Sequence[str]:
@@ -374,10 +377,12 @@ def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
         yield args[1:2] if args[:1] == ("--",) else args[:1]
     elif name == "su":
         for i, arg in enumerate(args):
-            if arg in ("-c", "--command"):
-                yield args[i + 1 : i + 2]
-            elif arg.startswith("--command="):
+            if arg.startswith("--command="):
                 yield (arg.partition("=")[2],)
+            elif arg == "--command" or (
+                arg.startswith("-") and not arg.startswith("--") and arg.endswith("c")
+            ):
+                yield args[i + 1 : i + 2]
 
 
 def _payloads(commands: Sequence[Command]) -> Iterator[Sequence[str]]:

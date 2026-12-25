@@ -14,6 +14,7 @@ import test_shell_read
 
 class TestReadCommandsPayloadPositions(unittest.TestCase):
     assert_payload = test_shell_read.TestReadCommands.assert_payload
+    assert_no_payload = test_shell_read.TestReadCommands.assert_no_payload
 
     def assert_texts(self, rows: list[tuple[str, ...]]) -> None:
         """Each row is the texts of its first text; the last one is `rm x`."""
@@ -88,8 +89,51 @@ class TestReadCommandsPayloadPositions(unittest.TestCase):
                 # A word that starts with `-` is not the operand of a flag.
                 "bash -O -c 'rm x'",
                 "bash --rcfile -c 'rm x'",
+                "bash -o pipefail -c 'rm x'",
+                "bash -eo pipefail -c 'rm x'",
+                "bash -eO extglob -c 'rm x'",
+                "bash +o posix -c 'rm x'",
+                "bash +eo posix -c 'rm x'",
+                "bash +x -c 'rm x'",
             ]
         )
+
+    def test_flags_between_the_c_flag_and_its_argument_are_skipped(self) -> None:
+        self.assert_payload(
+            [
+                "bash -cx 'rm x'",
+                "bash -c -x 'rm x'",
+                "bash -c +x 'rm x'",
+                "bash -c -x -- 'rm x'",
+                "bash -c -o pipefail 'rm x'",
+                "bash -c +O extglob 'rm x'",
+                "bash -c --rcfile f 'rm x'",
+                "bash -co pipefail 'rm x'",
+                "bash -cx 'rm x' name 'rm y'",
+            ]
+        )
+
+    def test_word_after_a_double_dash_is_the_argument_of_the_c_flag(self) -> None:
+        text = "bash -c -- '-x' 'rm x'"
+        self.assertEqual(shell_parse.read_commands(text).texts, (text, "-x"))
+
+    def test_c_flag_with_only_flags_after_it_has_no_payload(self) -> None:
+        self.assert_no_payload(["bash -c -x", "bash -c -o pipefail", "bash -c --"])
+
+    def test_c_flag_after_a_script_name_is_not_read(self) -> None:
+        self.assert_no_payload(
+            [
+                "bash script.sh -c x",
+                "bash +x script.sh -c x",
+                "bash -o pipefail script.sh -c x",
+                "bash -eo pipefail script.sh -cx x",
+                "bash -o pipefail 'rm x'",
+            ]
+        )
+
+    def test_c_flag_of_su_is_found_in_a_group(self) -> None:
+        self.assert_payload(["su -lc 'rm x' root", "su root -lc 'rm x'"])
+        self.assert_no_payload(["su -l 'rm x'", "su --lc 'rm x'", "su -lc"])
 
     def test_shell_after_an_argument_named_like_a_shell_is_read(self) -> None:
         self.assert_payload(
