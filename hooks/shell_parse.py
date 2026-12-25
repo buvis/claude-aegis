@@ -94,7 +94,21 @@ _UNTRACED_PIPE_RE = re.compile(
 
 # Commands that never run what they read.
 _PLAIN_READERS = frozenset(
-    "cat git grep head jq less pbcopy rg sed sort tail tee wc".split()
+    [
+        "cat",
+        "git",
+        "grep",
+        "head",
+        "jq",
+        "less",
+        "pbcopy",
+        "rg",
+        "sed",
+        "sort",
+        "tail",
+        "tee",
+        "wc",
+    ],
 )
 
 # Most calls `invocations` reports for one command. Each call copies the words
