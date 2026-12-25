@@ -47,11 +47,11 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 - [x] 00023-harden-gateguard-state-v1 (2 cycles)
 - [x] 00024-add-linear-shell-scanner-v1 (2 cycles; 1 high, 1 medium, 1 low deferred at the rework cap; hold stub 00031)
-- [ ] 00025-guard-force-push-by-words-v1
-- [ ] 00026-gate-destructive-commands-by-words-v1
-- [ ] 00027-bound-bash-scan-time-v1
-- [ ] 00028-widen-bash-guard-coverage-v1
-- [ ] 00029-widen-edit-guard-coverage-v1
+- [ ] 00025-guard-force-push-by-words-v1 (stalled cap_regression, hold/; code on master)
+- [ ] 00026-gate-destructive-commands-by-words-v1 (skipped: eligibility needs 00025 in done/)
+- [ ] 00027-bound-bash-scan-time-v1 (skipped: eligibility)
+- [ ] 00028-widen-bash-guard-coverage-v1 (skipped: eligibility)
+- [ ] 00029-widen-edit-guard-coverage-v1 (wip)
 - [ ] 00030-correct-messages-and-documents-v1
 
 Observations: the Python 3.10 test fixes of 00023 did not run on 3.10 locally (3.10 `Path.unlink` bypasses a patched `os.unlink`; patch `Path.unlink`), so CI is the check. `gateguard_fact_force.py` is over the 800-line limit (deferred). Carl is unavailable this batch (gemini-3.8-flash rejected). Before PRD 00025 moves a check to `scan_commands`: fix the deferred high finding (`then`/`do` right after `))` or `]]` hides the body, stub 00031) and split `hooks/shell_scan.py` (798 of 800 lines).

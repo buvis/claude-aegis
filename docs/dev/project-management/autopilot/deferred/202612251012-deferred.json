@@ -213,6 +213,13 @@
       "reason": "rework cap reached with this finding unresolved",
       "prd": "00025-guard-force-push-by-words-v1.md",
       "op_id": "6df0a50f8f45-dd10"
+    },
+    {
+      "type": "stall",
+      "site": "sub_skill_fail",
+      "detail": "design-solution failed twice (6 dispatches); one open blocker: nosec reads a function name in reason text as a test name, fix proposed but unreviewed in designs/00029-widen-edit-guard-coverage-v1-design.md Review log. Un-park reuses that doc without re-review; delete it to redesign.",
+      "op_id": "41a1c4ddffba",
+      "prd": "00029-widen-edit-guard-coverage-v1.md"
     }
   ]
 }
