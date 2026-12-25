@@ -597,3 +597,19 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - Pat LOW for review: attached `su -c'cmd'` is not read; `test_shell_payloads.py` borrows helpers from `TestReadCommands`.
 - `ssh -vp 22 host cmd` takes `22` as the host (only standalone operand letters consume a word).
 - A payload equal to the outer text is a repeat; at a limit, accepted payloads stay in `texts` unscanned; the 64-call cap applies per name group.
+
+### 7: git_calls
+
+- A word starting with a backtick is skipped like `$` (not in the contract, no test; Pat LOW for review).
+- `git -C git push` gives two `push` calls, since `invocations` treats any unquoted word as a call.
+- The 64-call cap counts git words, also those without a subcommand.
+- `TestGitCalls` lives in the new `test_shell_git.py` (the 800-line limit). Pat LOW: the two-row loop at its line 138 has a constant `expected`.
+
+### 8: the force-push guard
+
+- `--mirror=<value>` is not a force flag (the contract strips `=` only for the lease flag).
+- For the review phase (guard bypass to judge): a forced push in a payload that truncation left unscanned is allowed, as the contract says (`eval` after 300 distinct `eval` payloads).
+- For the review phase: the `"push" not in command` shortcut lets a split word (`git pu""sh -f`) pass.
+- `BLOCK_MSG` does not name `--mirror` (the contract keeps the message).
+- Ivan edited through a script, outside the Edit hooks; the diff was then read in full and holds no suppression marker.
+- Pat's 3 LOW findings stay for the review phase (duplicate shortest-prefix tests, `any(map())` shape, docstring wrap).

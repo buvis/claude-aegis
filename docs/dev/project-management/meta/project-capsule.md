@@ -11,6 +11,12 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 - GitHub: release v0.5.0 (2026-12-22), 22 unreleased commits, no open issues or PRs. CI `test` green on the latest run (2026-12-24, Intel macOS runner); CodeQL green.
 - Related context (topic "harden the gateguard state"): only self-hits and `prds/done/00010-guard-gateguard-transcript-parse-v1.md:1-2` (0.0159); portfolio gives nothing relevant. `engram status --scope portfolio` reports stale/dead rows (memory 20/1, prd 8/426, code 129/690). Three triage files fail harvest (missing frontmatter).
 
+## Catchup for PRD 00025 (2026-12-25, latest)
+
+- 00025 build: tasks 1-6 of 9 done (head 97ca1e4 plus loop-state commits); 7 (`git_calls`), 8 (guard rewrite), 9 (rule + changelog) pending. The pre-00025 blockers noted below (body after `))`/`]]`, `shell_scan.py` size) were tasks of this PRD.
+- GitHub: v0.5.0 latest, 22 commits on origin since; no open issues or PRs; CodeQL green. Older `test` runs failed on 2026-12-22/23.
+- Related context (topic "guard force push by words"): `prds/backlog/00026-...:1-7 — 0.0325` next consumer of the word parser; `prds/wip/00025-...:77-90 — 0.0164` the contract; portfolio: `claude-autopilot` hold PRD 00371 push guard — 0.0164 (unrelated mechanism). `engram status --scope portfolio`: stale/dead rows (prd 9/853, code 129/690).
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.
