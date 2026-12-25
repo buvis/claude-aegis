@@ -76,6 +76,143 @@
       "action": "deferred to batch end",
       "reason": "rework cap reached with this finding unresolved; reproduced, a regression of task 10",
       "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R1 895368f; R2 07708dc; R3 07708dc; R4 757dc72; R5 757dc72 (review cycle 2 of 2; R5 is a measured rework regression, 44 MB to 1347 MB; R1 to R3 are lost against the PRD base, not the rework; the code stays on master)",
+      "op_id": "6df0a50f8f45",
+      "prd": "00025-guard-force-push-by-words-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The cap of 64 calls for each command drops later calls without a signal, so 64 words `git` before `-exec git push --force` hide the push. The base denied it",
+      "severity": "\ud83d\udfe0",
+      "file": "hooks/shell_parse.py:316",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd0"
+    },
+    {
+      "cycle": 1,
+      "issue": "Grouped parentheses inside `[[ ... ]]` give a coarse reading, although the design of prerequisite B asks for the exact reading also when the test holds parentheses. Handle grouping in the test scanner and move the grouped row from the refused rows to the parsed rows",
+      "severity": "\ud83d\udfe0",
+      "file": "hooks/tests/test_shell_scan_bash.py:155",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd1"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "R1 of cycle 1 is only partly fixed: a brace group or compound command that receives a pipe is not read. With PIPE for the pipe sign, `echo git push -f PIPE { bash; }`, `PIPE { cat; } PIPE bash`, `PIPE if true; then bash; fi` and `PIPE while true; do bash; break; done` are allowed, and the pre-PRD guard denied each one. The scanner gives the inner shell `previous=None`, and only the `(` form has a text fallback. Fix: record the pipe into a compound command in the scanner, or apply the `fed` fallback to it, and add one hook test for each form (hooks/shell_parse.py:497)",
+      "severity": "high",
+      "consensus": "2/3",
+      "file": "hooks/shell_parse.py:497",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd2"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "R1 of cycle 1 is only partly fixed: `_runs_stdin` misses common readers of piped text. With PIPE for the pipe sign, `echo git push -f PIPE su`, `PIPE sudo su`, `PIPE sudo -u bob -s`, `PIPE at now`, `PIPE source /dev/stdin`, `PIPE . /dev/stdin`, `PIPE tee >(bash)` and `echo git push -f > >(bash)` are allowed, and the pre-PRD guard denied them. `git push origin $(echo -f)` is lost too. Fix: treat `su`, `at` and `source` or `.` of `/dev/stdin` as stdin readers, find `-s` and `-i` behind `sudo -u NAME`, read the text of a writer for a `>(shell)`, and add test rows (hooks/shell_parse.py:404)",
+      "severity": "high",
+      "consensus": "3/3",
+      "file": "hooks/shell_parse.py:404",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd3"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "A `( )` group feeds only its last command into the pipe walk. With PIPE for the pipe sign, `(echo git push -f; true) PIPE bash` and `(echo git push -f; echo ls) PIPE sh` are allowed, although the pre-PRD guard denied both. Fix: walk the whole subshell group, as for `{ }` (hooks/shell_parse.py:446)",
+      "severity": "high",
+      "consensus": "1/3",
+      "file": "hooks/shell_parse.py:446",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd4"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "The `push` shortcut of `main` still disagrees with the scanner for ANSI-C quoting: `git pu$'sh' -f`, `git p$'u'sh --force` and `git $'\\x70ush' -f` exit 0 from the hook, while `is_force_push` returns True. The earlier versions allow them too. Fix: remove the shortcut, or send any text with `$'` to the reader, and add hook tests (hooks/block_force_push.py:133)",
+      "severity": "high",
+      "consensus": "3/3",
+      "file": "hooks/block_force_push.py:133",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd5"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "The re-read from quoted `git` words multiplies the cap on calls: up to 64 re-reads each give up to 64 calls, and each call copies the rest of the line. 64 words `\"git\"` after `env`, then 20,000 words `git` and `push` (80 KB) take 1347 MB of memory at HEAD and 44 MB before the rework. A hook killed for memory does not deny. Fix: in each re-read mark all words after the first as quoted, so that it gives one call, and add a mixed quoted and unquoted performance test (hooks/block_force_push.py:104)",
+      "severity": "high",
+      "consensus": "2/3",
+      "file": "hooks/block_force_push.py:104",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd6"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "A quoted `git` that is only data is denied: a command with more than 64 quoted `git` words is denied with no check of the subcommand or the force arguments, and `find . -name \"git\" -o -name push -newerf x` is denied. Keep the force-argument check for the 65th word and add a plain 65th-word case (hooks/block_force_push.py:102)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "hooks/block_force_push.py:102",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd7"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "Every `echo` or `printf` in a substitution is read as a command, also when nothing runs its output. `git commit -m \"$(echo 'docs: never git push -f')\"` is denied now, and neither earlier version denied it (hooks/shell_parse.py:513)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "hooks/shell_parse.py:513",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd8"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "`_payloads` computes the shell and ssh calls, then `_runs_stdin` computes both again, and the substitution branch calls `_command_word(command)` twice. Pass the results on and bind the pair once (hooks/shell_parse.py:507)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "hooks/shell_parse.py:507",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd9"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "`_read_from_quoted_git` compares names with their case, unlike `invocations` and `_command_word`: `exec \"GIT\" push -f` is allowed and `ECHO \"git\" push -f` is denied. Use `basename(...).lower()` for both (hooks/block_force_push.py:94)",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "hooks/block_force_push.py:94",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00025-guard-force-push-by-words-v1.md",
+      "op_id": "6df0a50f8f45-dd10"
     }
   ]
 }
