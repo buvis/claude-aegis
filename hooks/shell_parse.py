@@ -13,9 +13,11 @@ command."""
 # stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
 from __future__ import annotations
 
+import functools
 import re
 import shlex
 from os.path import basename
+from typing import NamedTuple
 
 # Matches a single- or double-quoted span. Byte-identical to the regex that
 # today exists separately in prefer_tools.py (QUOTED_RE) and
@@ -219,3 +221,399 @@ def first_binary(segment: str) -> str:
     has no command word left after peeling."""
     i, tokens, _ = peel_command(segment)
     return basename(tokens[i]) if i < len(tokens) else ""
+
+
+# --- Linear scanner: `scan_commands` ---
+
+# Read as keywords, not words, while the command has no word yet.
+_KEYWORDS = frozenset(
+    "if then elif else fi do done while until esac ! { }".split()
+)
+_UNSUPPORTED_COMMANDS = ("coproc", "function")
+# Each of these is a word of its own inside `[[ ... ]]`.
+_TEST_OPERATORS = ("<", ">", "&&", "||")
+
+# What the scanner reads next at one level (`_Frame.state`).
+_IN_COMMAND = "command"
+_IN_TEST = "test"  # between `[[` and `]]`
+_AT_CASE_ITEM = "case item"  # before a pattern list or `esac`
+_IN_CASE_PATTERN = "case pattern"  # inside a pattern list, before its `)`
+
+# An unquoted character of this set ends a word.
+_METACHARACTERS = " \t\n;&|()<>"
+_BLANK_RE = re.compile(r"[ \t]+")
+_PLAIN_RE = re.compile(r"[^ \t\n;&|()<>\\'\"$`#]+")
+_DOUBLE_QUOTED_RE = re.compile(r"[^\"\\$`]+")
+# Longest first. `&>`, `<(`, `>(`, `;&` and `;;&` are matched whole so that they
+# are refused, not read as a separator plus a rest.
+_OPERATOR_RE = re.compile(
+    r"&>|[<>]\(|;;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]"
+)
+# `$(`, `${` and `$[`; bash drops a line continuation after the `$`.
+_EXPANSION_RE = re.compile(r"\$(?:\\\n)*[({\[]")
+_ARITHMETIC_RE = re.compile(r"\$'|\$(?:\\\n)*[({\[]|[()'\"\\`]")
+
+_ANSI_C_RE = re.compile(r"\$'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
+_ANSI_C_ESCAPE_RE = re.compile(
+    r"\\(?:([abefnrtv\\'\"])|([0-7]{1,3})"
+    r"|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))"
+)
+_ANSI_C_ESCAPES = {
+    "a": "\a",
+    "b": "\b",
+    "e": "\x1b",
+    "f": "\f",
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "v": "\v",
+    "\\": "\\",
+    "'": "'",
+    '"': '"',
+}
+
+
+class Redirect(NamedTuple):
+    """One redirect of a command, its target with the quotes removed."""
+
+    operator: str
+    target: str
+
+
+class Command(NamedTuple):
+    """One simple command. `operator` introduced it, `quoted[i]` tells whether
+    any part of `words[i]` was quoted, `previous` is the index of the command
+    that pipes into it, `parent` the index of the command that holds its
+    substitution. `coarse` marks a best-effort reading."""
+
+    operator: str
+    keywords: tuple[str, ...]
+    words: tuple[str, ...]
+    quoted: tuple[bool, ...]
+    redirects: tuple[Redirect, ...]
+    parent: int | None
+    previous: int | None
+    coarse: bool
+
+
+class _Unparsed(Exception):
+    """The text is malformed, or uses syntax the scanner does not read."""
+
+
+class _Draft:
+    """A `Command` under construction."""
+
+    def __init__(self, operator: str, parent: int | None, previous: int | None):
+        self.operator = operator
+        self.parent = parent
+        self.previous = previous
+        self.keywords: list[str] = []
+        self.words: list[str] = []
+        self.quoted: list[bool] = []
+
+    def is_case_head(self, size: int) -> bool:
+        """True for the first `size` words of `case X in`."""
+        return len(self.words) == size and self.words[0] == "case" and not self.quoted[0]
+
+    def build(self) -> Command:
+        return Command(
+            operator=self.operator,
+            keywords=tuple(self.keywords),
+            words=tuple(self.words),
+            quoted=tuple(self.quoted),
+            redirects=(),
+            parent=self.parent,
+            previous=self.previous,
+            coarse=False,
+        )
+
+
+class _Frame:
+    """The scanner state of one substitution level."""
+
+    def __init__(self, parent: int | None = None):
+        self.parent = parent
+        self.state = _IN_COMMAND
+        self.operator = ""  # the separator before the next command
+        self.command: int | None = None  # index of the command in progress
+        self.last: int | None = None  # index of the last finished command
+        self.parts: list[str] | None = None  # the word in progress
+        self.quoted = False
+        self.subshells = 0
+        self.cases = 0
+
+
+def _decode_ansi_c_escape(match: re.Match[str]) -> str:
+    name, octal, *_ = match.groups()
+    if name:
+        return _ANSI_C_ESCAPES[name]
+    if octal:
+        return chr(int(octal, 8) & 0xFF)  # bash keeps one byte
+    code = int(match.group(match.lastindex or 0), 16)
+    return chr(code) if code <= 0x10FFFF else match.group()
+
+
+class _Scanner:
+    """Reads a command text once, left to right. `pos` only moves forward, and
+    every pattern is matched at `pos`, so the run time is linear."""
+
+    def __init__(self, text: str):
+        self.text = text
+        self.pos = 0
+        self.commands: list[_Draft] = []
+
+    def scan(self) -> tuple[Command, ...]:
+        self._scan_level(_Frame())
+        return tuple(draft.build() for draft in self.commands)
+
+    def _scan_level(self, frame: _Frame) -> None:
+        while self.pos < len(self.text):
+            if self.text[self.pos] not in _METACHARACTERS:
+                self._read_word_part(frame)
+            elif frame.parts is not None:
+                # Ending a word can change the state, so look at it again.
+                self._end_word(frame)
+            elif blank := _BLANK_RE.match(self.text, self.pos):
+                self.pos = blank.end()
+            elif frame.state == _IN_COMMAND:
+                self._read_operator(frame)
+            elif frame.state == _IN_TEST:
+                self._read_test_operator(frame)
+            else:
+                self._read_case_operator(frame)
+        if frame.parts is not None:
+            self._end_word(frame)
+        if frame.cases or frame.state == _IN_TEST:
+            raise _Unparsed
+
+    # Commands
+
+    def _open_command(self, frame: _Frame) -> None:
+        previous = frame.last if frame.operator == "|" else None
+        frame.command = len(self.commands)
+        self.commands.append(_Draft(frame.operator, frame.parent, previous))
+        frame.operator = ""
+
+    def _end_command(self, frame: _Frame) -> None:
+        if frame.command is not None:
+            frame.last = frame.command
+            frame.command = None
+
+    def _separate(self, frame: _Frame, operator: str) -> None:
+        self._end_command(frame)
+        # A newline never replaces another separator.
+        if operator != "\n" or not frame.operator:
+            frame.operator = operator
+
+    # Words
+
+    def _add_part(self, frame: _Frame, part: str, *, quoted: bool) -> None:
+        """Append to the word in progress; the first part starts the word, and
+        the command when none is open. Case patterns belong to no command."""
+        if frame.parts is None:
+            frame.parts = []
+            if frame.command is None and frame.state == _IN_COMMAND:
+                self._open_command(frame)
+        frame.parts.append(part)
+        frame.quoted = frame.quoted or quoted
+
+    def _end_word(self, frame: _Frame) -> None:
+        word, quoted = "".join(frame.parts or ()), frame.quoted
+        frame.parts, frame.quoted = None, False
+        if frame.state == _AT_CASE_ITEM and word == "esac" and not quoted:
+            self._open_command(frame)
+            self._add_keyword(frame, word)
+        elif frame.state in (_AT_CASE_ITEM, _IN_CASE_PATTERN):
+            frame.state = _IN_CASE_PATTERN
+        elif not quoted and word in _KEYWORDS and not self._has_words(frame):
+            self._add_keyword(frame, word)
+        else:
+            self._add_word(frame, word, quoted)
+
+    def _has_words(self, frame: _Frame) -> bool:
+        return frame.command is not None and bool(self.commands[frame.command].words)
+
+    def _add_keyword(self, frame: _Frame, keyword: str) -> None:
+        command = self.commands[frame.command]
+        command.keywords.append(keyword)
+        if keyword == "{":
+            command.operator, command.previous = "{", None
+        elif keyword == "esac" and frame.cases:
+            frame.cases -= 1
+            frame.state = _IN_COMMAND
+
+    def _add_word(self, frame: _Frame, word: str, quoted: bool) -> None:
+        command = self.commands[frame.command]
+        if not quoted and not command.words:
+            if word in _UNSUPPORTED_COMMANDS:
+                raise _Unparsed
+            if word == "[[":
+                frame.state = _IN_TEST
+        elif not quoted and word == "]]":
+            frame.state = _IN_COMMAND
+        command.words.append(word)
+        command.quoted.append(quoted)
+        if word == "in" and not quoted and command.is_case_head(3):
+            self._end_command(frame)
+            frame.cases += 1
+            frame.state = _AT_CASE_ITEM
+
+    def _read_word_part(self, frame: _Frame) -> None:
+        char = self.text[self.pos]
+        if run := _PLAIN_RE.match(self.text, self.pos):
+            self.pos = run.end()
+            self._add_part(frame, run.group(), quoted=False)
+        elif char == "\\":
+            self._read_escape(frame)
+        elif char == "'":
+            self._read_single_quoted(frame)
+        elif char == '"':
+            self._read_double_quoted(frame)
+        elif char == "$":
+            self._read_dollar(frame, quoted=False)
+        elif char == "`":
+            raise _Unparsed
+        elif frame.parts is not None:
+            self.pos += 1
+            self._add_part(frame, "#", quoted=False)
+        else:
+            newline = self.text.find("\n", self.pos)
+            self.pos = len(self.text) if newline < 0 else newline
+
+    def _read_escape(self, frame: _Frame) -> None:
+        escaped = self.text[self.pos + 1 : self.pos + 2]
+        self.pos += 2
+        if escaped != "\n":
+            self._add_part(frame, escaped or "\\", quoted=bool(escaped))
+
+    def _read_single_quoted(self, frame: _Frame) -> None:
+        end = self.text.find("'", self.pos + 1)
+        if end < 0:
+            raise _Unparsed
+        self._add_part(frame, self.text[self.pos + 1 : end], quoted=True)
+        self.pos = end + 1
+
+    def _read_double_quoted(self, frame: _Frame) -> None:
+        self._add_part(frame, "", quoted=True)
+        self.pos += 1
+        while self.pos < len(self.text):
+            char = self.text[self.pos]
+            if char == '"':
+                self.pos += 1
+                return
+            if run := _DOUBLE_QUOTED_RE.match(self.text, self.pos):
+                self.pos = run.end()
+                self._add_part(frame, run.group(), quoted=True)
+            elif char == "\\":
+                escaped = self.text[self.pos + 1 : self.pos + 2]
+                self.pos += 2
+                if escaped != "\n":
+                    part = escaped if escaped in '$`"\\' else "\\" + escaped
+                    self._add_part(frame, part, quoted=True)
+            elif char == "$":
+                self._read_dollar(frame, quoted=True)
+            else:
+                raise _Unparsed
+        raise _Unparsed
+
+    def _read_dollar(self, frame: _Frame, *, quoted: bool) -> None:
+        if _EXPANSION_RE.match(self.text, self.pos):
+            raise _Unparsed
+        if quoted or not self.text.startswith(("'", '"'), self.pos + 1):
+            self.pos += 1
+            self._add_part(frame, "$", quoted=quoted)
+            return
+        ansi_c = _ANSI_C_RE.match(self.text, self.pos)
+        if ansi_c is None:  # an open `$'`, or `$"`
+            raise _Unparsed
+        self.pos = ansi_c.end()
+        decoded = _ANSI_C_ESCAPE_RE.sub(_decode_ansi_c_escape, ansi_c.group(1))
+        self._add_part(frame, decoded, quoted=True)
+
+    def _read_arithmetic(self, frame: _Frame) -> None:
+        """Read `((...))` as one word. Quotes hide parentheses from the count."""
+        start = self.pos
+        self.pos += 2
+        depth = 0
+        quote = ""
+        while found := _ARITHMETIC_RE.search(self.text, self.pos):
+            token = found.group()
+            self.pos = found.end()
+            if token[0] in "$`":
+                raise _Unparsed
+            if token == "\\":
+                self.pos += quote != "'"
+            elif token in "'\"":
+                if quote in ("", token):
+                    quote = "" if quote else token
+            elif quote:
+                continue
+            elif token == "(":
+                depth += 1
+            elif depth:
+                depth -= 1
+            elif self.text.startswith(")", self.pos):
+                self.pos += 1
+                self._add_part(frame, self.text[start : self.pos], quoted=False)
+                self._end_word(frame)
+                return
+            else:
+                raise _Unparsed
+        raise _Unparsed
+
+    # Operators: no word is in progress here
+
+    def _next_operator(self) -> str:
+        return _OPERATOR_RE.match(self.text, self.pos).group()
+
+    def _read_operator(self, frame: _Frame) -> None:
+        operator = self._next_operator()
+        if operator == "((" and not self._has_words(frame):
+            self._read_arithmetic(frame)
+            return
+        self.pos += len(operator)
+        if operator == "\n":
+            # `in` may stand on a later line than `case X`.
+            if frame.command is None or not self.commands[frame.command].is_case_head(2):
+                self._separate(frame, operator)
+        elif operator == "(" and not self._has_words(frame):
+            frame.subshells += 1
+            self._separate(frame, operator)
+        elif operator == ")" and frame.subshells:
+            frame.subshells -= 1
+            self._separate(frame, operator)
+        elif operator == ";;":
+            self._separate(frame, operator)
+            if frame.cases:
+                frame.state = _AT_CASE_ITEM
+        elif operator in SEPARATORS or operator == _PIPE_STDERR:
+            self._separate(frame, "|" if operator == _PIPE_STDERR else operator)
+        else:
+            raise _Unparsed
+
+    def _read_test_operator(self, frame: _Frame) -> None:
+        operator = self._next_operator()
+        self.pos += len(operator)
+        if operator in _TEST_OPERATORS:
+            self._add_word(frame, operator, quoted=False)
+        elif operator != "\n":
+            raise _Unparsed
+
+    def _read_case_operator(self, frame: _Frame) -> None:
+        char = self.text[self.pos]
+        self.pos += 1
+        if char == "(" and frame.state == _AT_CASE_ITEM:
+            frame.state = _IN_CASE_PATTERN
+        elif char == ")" and frame.state == _IN_CASE_PATTERN:
+            frame.state = _IN_COMMAND
+            self._separate(frame, char)
+        elif char != "\n" and (char != "|" or frame.state == _AT_CASE_ITEM):
+            raise _Unparsed
+
+
+@functools.lru_cache(maxsize=128)
+def scan_commands(command: str) -> tuple[Command, ...]:
+    """Read `command` into its simple commands, in the order they start.
+    Raises `_Unparsed` for malformed text and for syntax the scanner does not
+    read: substitutions, `${...}`, redirects and here-documents."""
+    return _Scanner(command).scan()
