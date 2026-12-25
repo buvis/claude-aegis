@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 import shlex
+from collections.abc import Sequence
 from os.path import basename
 
 # `X as X` marks a re-export.
@@ -209,6 +210,34 @@ def peel_command(segment: str) -> tuple[int, list[str], list[str]]:
             continue
         break
     return i, tokens, wrappers
+
+
+def peel_words(words: Sequence[str]) -> tuple[int, list[str]]:
+    """Peel already-split words (a `Command`'s) down to the command word.
+
+    Returns `(index, wrappers)`; `index == len(words)` means no command word.
+    Same rules as `peel_command`, except that a wrapper is matched by basename
+    (`/usr/bin/sudo` is reported as `sudo`), and a quoted word after a wrapper
+    flag is not skipped: quote characters here are part of the word.
+    """
+    wrappers: list[str] = []
+    i = 0
+    while i < len(words):
+        if _ENV_ASSIGN_RE.match(words[i]):
+            i += 1
+            continue
+        name = basename(words[i])
+        if name in WRAPPERS:
+            wrappers.append(name)
+        elif name not in OPERAND_WRAPPERS and name not in BARE_POSITIONAL_WRAPPERS:
+            break
+        value_flags = OPERAND_WRAPPERS.get(name, frozenset())
+        i += 1
+        while i < len(words) and words[i].startswith("-"):
+            i += 2 if words[i] in value_flags else 1
+        if name in BARE_POSITIONAL_WRAPPERS:
+            i += 1  # the wrapper's own bare positional operand (DURATION)
+    return min(i, len(words)), wrappers
 
 
 def first_binary(segment: str) -> str:
