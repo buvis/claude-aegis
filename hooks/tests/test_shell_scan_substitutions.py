@@ -394,6 +394,7 @@ class TestScanSubstitutions(_ScanTestCase):
                 "a ${b:-'c'}", 'a ${b:-"c"}', "a ${b:-`c`}", "a ${b:-$(c)}",
                 "a ${b:-<(c)}", "a ${b:->(c)}", 'a "${b:-$(c)}"', "a ${b:-${c:-$(d)}}",
                 "a ${ b}", "a ${\tb}", "a ${\nb}", "a ${|b}", 'a "${ b}"',
+                "a ${\\\n b;}", "a ${\\\n|b;}", 'a "${\\\n b;}"', 'a "${\\\n|b;}"',
                 "a ${b", "a ${b:-${c}", r"a ${b\}",
             ],
             False,

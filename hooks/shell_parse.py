@@ -254,6 +254,8 @@ _OPERATOR_RE = re.compile(r"&>|;;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]")
 _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
 _ARITHMETIC_RE = re.compile(rf"\$'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
 _PARAMETER_RE = re.compile(rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>]\(|['\"`}}]")
+# After `${`: `${ a; }` and `${| a; }` run commands, also past line continuations.
+_BRACED_COMMAND_RE = re.compile(r"(?:\\\n)*[ \t\n|]")
 
 _BACKTICKS_RE = re.compile(r"`([^`\\]*(?:\\[\s\S][^`\\]*)*)`")
 _BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$])")
@@ -640,9 +642,7 @@ class _Scanner:
                 depth -= 1
                 if not depth:
                     return
-            elif token[-1] != "{" or self.text.startswith(
-                (" ", "\t", "\n", "|"), self.pos
-            ):  # `${ a; }` and `${| a; }` run commands
+            elif token[-1] != "{" or _BRACED_COMMAND_RE.match(self.text, self.pos):
                 raise _Unparsed
             else:
                 depth += 1
