@@ -1,0 +1,170 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The scanner reads substitutions in a here-document delimiter word as commands. Bash only removes quotes from the delimiter and does not run them. Separate delimiter reading from ordinary target expansion.",
+    "file": "hooks/shell_scan.py:447",
+    "reason": "single-voice; reproduced, but it only finds more commands, never fewer"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_count` discards the arguments of every call in a NAMES row, also of literal calls beside expanded calls. Apply the comparison rule per call.",
+    "file": "hooks/tests/test_shell_scan_bash.py:120",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_bash_calls` discards stderr and ignores the process result. Capture diagnostics and validate the expected exit status of each row.",
+    "file": "hooks/tests/test_shell_scan_bash.py:133",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The bash recorder omits the argument count that design note C5 asks for.",
+    "file": "hooks/tests/test_shell_scan_bash.py:21",
+    "reason": "single-voice; arguments are NUL-separated, so the count follows from the record"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The timing test discards every scanner result, so an implementation that drops large inputs can meet the deadline. Assert representative results outside the timed interval.",
+    "file": "hooks/tests/test_shell_scan_linear.py:36",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The deep-input test accepts both Boolean results of `_is_parsed`. Assert successful parsing, or call the scanner directly.",
+    "file": "hooks/tests/test_shell_scan_substitutions.py:485",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_read_word_part` calls `run.group()` twice and builds a list of bracket matches. Bind the text once and iterate over `finditer`.",
+    "file": "hooks/shell_scan.py:362",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_add_word` runs `_ASSIGNMENT_RE.match` on every argument after `takes_assignment` is false. Guard the match with `command.takes_assignment`.",
+    "file": "hooks/shell_scan.py:353",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_read_dollar` matches the expansion opener, then `_skip_dollar` matches it again. Pass the match on.",
+    "file": "hooks/shell_scan.py:424",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: scanner word tests pass in the base replay despite calling the new API. Inspect the individual subtests on the base.",
+    "file": "hooks/tests/test_shell_scan.py:65",
+    "reason": "contradicted by a run: on the base parser every scanner test of these files errors (scan_commands does not exist); the replay ran pytest, which counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: all three bash comparison tests pass in the base replay.",
+    "file": "hooks/tests/test_shell_scan_bash.py:169",
+    "reason": "contradicted by a run: on the base parser every scanner test of these files errors (scan_commands does not exist); the replay ran pytest, which counts a test whose subtests fail as passed; the third test checks only the table itself"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: the 300 KB timing test passes in the base replay despite the new cache API.",
+    "file": "hooks/tests/test_shell_scan_linear.py:36",
+    "reason": "contradicted by a run: on the base parser every scanner test of these files errors (scan_commands does not exist); the replay ran pytest, which counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: both shlex comparisons pass in the base replay.",
+    "file": "hooks/tests/test_shell_scan_shlex.py:389",
+    "reason": "contradicted by a run: on the base parser every scanner test of these files errors (scan_commands does not exist); the replay ran pytest, which counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The workflow runs the timing tests with coverage. Check both one-second limits under instrumentation.",
+    "file": ".github/workflows/test.yml:27",
+    "reason": "checked in this session: with coverage all shapes of 300 KB together take 0.84 s and 1 MB of ampersands 0.09 s (local machine, Python 3.15; not run on the CI matrix)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Some behavior has no test: an unquoted here-document that ends in a backslash, `[[ 1<2 ]]` keeping the word `1`, and several subscript accept or refuse forms.",
+    "file": "hooks/tests/test_shell_scan_redirects.py",
+    "reason": "single-voice; already an open test-gap record of the batch deferred file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The coarse reading splits words only at space and tab, not at every whitespace character: `\\r`, `\\f`, `\\v` and U+00A0 stay inside words, and a test pins this.",
+    "file": "hooks/shell_scan.py:77",
+    "reason": "single-voice; bash has only space and tab as blanks, the design states it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The depth limit also counts here-document bodies and double quotes inside arithmetic, so a text with 64 or fewer nested substitutions can be coarse.",
+    "file": "hooks/shell_scan.py:602",
+    "reason": "single-voice; the design states it, it bounds the recursion"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: eight touched segment tests pass against the previous implementation. They preserve segmentation behavior by design; task 8 changes the run time only and has its own timing regression.",
+    "file": "hooks/tests/test_shell_parse.py:179",
+    "reason": "behavior-preserving change, the tests pass at the base by design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Pipelines that enter a brace group or a subshell lose the `previous` relation. Design note N5 assigns this limit to PRD 00025.",
+    "file": "hooks/shell_scan.py:333",
+    "reason": "single-voice; assigned to PRD 00025 by design note N5"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The scanner does not treat `time` as a keyword prefix. Design note N2 assigns this limit to PRD 00025.",
+    "file": "hooks/shell_scan.py:342",
+    "reason": "single-voice; assigned to PRD 00025 by design note N2"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Dispatch ID `4c634162` has two completion records with different elapsed times. The writer belongs to Autopilot, outside this PRD.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:632",
+    "reason": "single-voice; outside this repo"
+  }
+]
