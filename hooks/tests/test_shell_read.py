@@ -108,6 +108,45 @@ class TestPeelWords(unittest.TestCase):
             ]
         )
 
+    def test_every_plain_wrapper_is_peeled_and_reported(self) -> None:
+        self.assertTrue(shell_parse.WRAPPERS)
+        self.assert_peels(
+            [([w, "rm"], 1, "rm", [w]) for w in sorted(shell_parse.WRAPPERS)]
+        )
+
+    def test_nice_skips_a_value_only_after_its_n_flag(self) -> None:
+        self.assert_peels(
+            [
+                (["nice", "rm", "-rf", "/"], 1, "rm", []),
+                (["nice", "-5", "rm", "-rf"], 2, "rm", []),
+            ]
+        )
+
+    def test_timeout_skips_its_flags_and_one_duration_then_peels_on(self) -> None:
+        self.assert_peels(
+            [
+                (["timeout", "--foreground", "5", "rm"], 3, "rm", []),
+                (["timeout", "5", "sudo", "rm"], 3, "rm", ["sudo"]),
+            ]
+        )
+
+    def test_every_leading_flag_of_a_wrapper_is_skipped(self) -> None:
+        self.assert_peels([(["sudo", "-E", "-n", "rm"], 3, "rm", ["sudo"])])
+
+    def test_lowercase_and_digit_assignments_are_all_skipped(self) -> None:
+        self.assert_peels([(["foo=1", "A1=x", "rm"], 2, "rm", [])])
+
+    def test_index_stays_within_the_words_when_an_operand_is_missing(self) -> None:
+        for words, expected in (
+            (["timeout"], (1, [])),
+            (["nice", "-n"], (2, [])),
+        ):
+            with self.subTest(words=words):
+                self.assertEqual(shell_parse.peel_words(words), expected)
+
+    def test_repeated_wrapper_is_reported_each_time(self) -> None:
+        self.assert_peels([(["sudo", "sudo", "rm"], 2, "rm", ["sudo", "sudo"])])
+
     def test_reads_a_tuple_and_leaves_a_list_as_it_was(self) -> None:
         self.assertEqual(
             shell_parse.peel_words(("sudo", "env", "A=b", "rm")), (3, ["sudo", "env"])
