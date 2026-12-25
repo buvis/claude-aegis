@@ -412,7 +412,11 @@ def _runs_stdin(command: Command) -> bool:
     if index < len(words):
         return words[index] in ("$SHELL", "${SHELL}")
     if "sudo" in wrappers:
-        return "-s" in words or "-i" in words
+        return any(
+            word in ("--shell", "--login")
+            or (word[:1] == "-" and word[:2] != "--" and bool(set("si") & set(word)))
+            for word in words
+        )
     return "xargs" in wrappers and "env" in wrappers
 
 
@@ -486,7 +490,12 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
     # The records do not show a pipe into `(`, so the text has to.
     piped_subshell = _PIPED_SUBSHELL_RE.search(text) is not None
     seen: set[int] = set()
+    # What feeds each `(`, kept for the next shell: the records do not show
+    # where a subshell ends, so any later shell may be inside it.
+    fed: list[int] = []
     for number, command in enumerate(commands):
+        if number and command.operator == "(" and piped_subshell:
+            fed.append(number - 1)
         shells = invocations((command,), *SHELL_NAMES)
         for call in shells:
             yield _shell_argument(call.args)
@@ -496,11 +505,10 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
         if shells or remotes:
             yield from _here_payloads(command)
         if _runs_stdin(command):
-            previous = command.previous
-            if previous is None and command.operator == "(" and piped_subshell:
-                previous = number - 1 if number else None
-            for left in _upstream(commands, previous, seen):
-                yield from _piped_payloads(left)
+            for start in (command.previous, *fed):
+                for left in _upstream(commands, start, seen):
+                    yield from _piped_payloads(left)
+            fed.clear()  # walked once, so `seen` has them
         # A shell may run what a substitution writes.
         if command.parent is not None and _command_word(command)[0] in _WRITERS:
             yield _command_word(command)[1]

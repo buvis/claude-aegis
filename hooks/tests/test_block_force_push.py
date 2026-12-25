@@ -344,6 +344,15 @@ class TestPushTextRunByAShell(VerdictCase):
     def test_denies_echo_piped_into_bash_in_a_subshell(self) -> None:
         self.assert_only_force_denied("echo PUSH | (bash)")
 
+    def test_denies_echo_piped_into_a_later_shell_of_a_subshell(self) -> None:
+        for shape in (
+            "echo PUSH | (cd /tmp; bash)",
+            "echo PUSH | (true && bash)",
+            "echo PUSH | (true; (true); bash)",
+        ):
+            with self.subTest(shape=shape):
+                self.assert_only_force_denied(shape)
+
     def test_denies_echo_piped_through_tee_into_bash(self) -> None:
         self.assert_only_force_denied("echo PUSH | tee log | bash")
 
@@ -355,6 +364,11 @@ class TestPushTextRunByAShell(VerdictCase):
 
     def test_denies_echo_piped_into_a_sudo_shell(self) -> None:
         self.assert_only_force_denied("echo PUSH | sudo -s")
+
+    def test_denies_echo_piped_into_a_sudo_shell_in_other_spellings(self) -> None:
+        for flag in ("-Es", "-iH", "--shell", "--login"):
+            with self.subTest(flag=flag):
+                self.assert_only_force_denied(f"echo PUSH | sudo {flag}")
 
     def test_denies_echo_piped_into_the_shell_variable(self) -> None:
         self.assert_only_force_denied("echo PUSH | $SHELL")
