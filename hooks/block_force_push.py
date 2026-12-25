@@ -97,8 +97,6 @@ def _read_from_quoted_git(command: Command) -> list[Command]:
         command._replace(
             words=command.words[i:],
             quoted=(False, *command.quoted[i + 1 :]),
-            parent=None,
-            previous=None,
         )
         for i in islice(starts, 64)
     ]
