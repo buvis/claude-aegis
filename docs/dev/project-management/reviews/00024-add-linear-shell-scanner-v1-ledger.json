@@ -166,5 +166,205 @@
     "issue": "Dispatch ID `4c634162` has two completion records with different elapsed times. The writer belongs to Autopilot, outside this PRD.",
     "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:632",
     "reason": "single-voice; outside this repo"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "`if (( 1 )) then abc y; fi` and `if [[ -n 1 ]] then abc y; fi` (also `while` and `until` with `do`, and `elif`) hide the body command with `coarse` false. `then abc y` becomes words of the `((...))` or `[[` command. Bash 5.3 runs `abc y`; bash 3.2 rejects the text. This is the same class as the `for NAME do` defect of cycle 1: a keyword right after a compound head with no separator. Fix: treat an unquoted `then` or `do` after a `((...))` word or `]]` as the start of the body (or raise `_Unparsed`), and add bash table rows. The coarse reading also needs the split after `]]`, because it has no separator there either.",
+    "file": "hooks/shell_scan.py:345",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "PRD gap: the coarse reading can lose a command that bash runs, against the risk note that it only finds more commands. Blanking the backslash turns a literal `\\>` before `&` or a pipe character into a redirect operator, so the next word becomes a target and not a command: `c\\>&a` runs `a`, and `\\>` with a pipe to `c` runs `c`, but neither is returned as a command. This follows the specified algorithm and must be settled before the checks move to the scanner.",
+    "file": "hooks/shell_scan.py:80",
+    "reason": "rework cap reached with this finding unresolved; reproduced on cycle 1 and HEAD, to settle before PRD 00025"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`time [[ ... ]]` is not read as a test: `time [[ a && b ]]` splits at `&&` into two commands, and `time [[ x > f ]]` reports a redirect that bash never makes. This breaks the PRD rule that between `[[` and `]]` these characters are words.",
+    "file": "hooks/shell_scan.py:377",
+    "reason": "single-voice; `time` as a keyword prefix is assigned to PRD 00025 by design note N2, settled in cycle 1"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Keywords after `time` stay in `words`, so the command word is not found behind them: `time { a x; }` gives the words `time { a x`, and `time if a` and `time ! a` behave the same. `_TIME_WORDS` knows this form but is used only for assignment and loop-head tracking.",
+    "file": "hooks/shell_scan.py:345",
+    "reason": "single-voice; `time` as a keyword prefix is assigned to PRD 00025 by design note N2, settled in cycle 1"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_refuse_split` treats a complete operator followed by a continuation at EOF as split. The empty slice leaves the original operator in `_LONG_OPERATORS`. Require `split.end() < len(self.text)` before testing membership and add a missing-target regression.",
+    "file": "hooks/shell_scan.py:678",
+    "reason": "single-voice; the text ends after an operator, and the result is the coarse reading"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The continuation tests omit split forms of `;&` and `;;&`, although `_LONG_OPERATORS` handles both. Assert coarse records for each split position.",
+    "file": "hooks/tests/test_shell_scan_continuations.py:91",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_join_lines` appends a newline to the final physical line, then `_coarse_commands` appends another. It also removes a terminal odd backslash without a following newline. Preserve the final physical line and let the caller add the single terminating newline.",
+    "file": "hooks/shell_scan.py:738",
+    "reason": "single-voice; the extra newline and a last lone backslash change no record"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Two identical local `coarse` helpers duplicate the existing `_coarse` test helper. Import `_coarse` from `test_shell_scan_coarse` and remove both local definitions.",
+    "file": "hooks/tests/test_shell_scan_redirects.py:579",
+    "reason": "single-voice; already recorded in the batch deferred file"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both coarse command boundaries build a `Command` with `coarse=False` and rebuild it with `_replace(coarse=True)`. Let `_Draft.build` accept the coarse flag.",
+    "file": "hooks/shell_scan.py:776",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`is_time_word` can hold an empty list instead of a Boolean on the first word. Use `word in _TIME_WORDS if self.words else word == \"time\"`.",
+    "file": "hooks/shell_scan.py:165",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new 3 MB regression applies the one-second limit to 750,000 body lines, and the earlier coverage measurement predates it. Check the instrumented Python 3.10 run.",
+    "file": "hooks/tests/test_shell_scan_linear.py:51",
+    "reason": "checked in this session: 0.54 s with coverage on Python 3.10, local machine; not run on the CI matrix"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "⚪",
+    "issue": "The rework lets the coarse reading lose a command name, not only arguments. `x=(1); echo \" #\"; a\\<newline>bc y` gives the records `a` and `bc y`, while bash runs `abc y` and the cycle 1 code joined it. A quoted `#` earlier on the line stops the join. The recorded low gap and the design speak only of lost arguments, and the PRD says the coarse reading never makes a guard weaker. Fix: on such an ambiguous line, emit the joined reading as well as the split one.",
+    "file": "hooks/shell_scan.py:744",
+    "reason": "rework cap reached with this finding unresolved; reproduced, a regression of task 10"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Texts outside the listed inputs are also refused, among them valid bash such as `for x do a; done` and `b <<''`. For `b <<''` the coarse reading then returns the here-document body line as a command.",
+    "file": "hooks/shell_scan.py:615",
+    "reason": "single-voice; the design refuses both, and the coarse reading shows more commands there"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`$'\\xHH'` is decoded as a code point, not a byte: `$'\\xc3\\xa9'` gives two characters, while bash passes one. `$'\\ud800'` puts a lone surrogate into `words`, which a later consumer cannot encode as UTF-8.",
+    "file": "hooks/shell_scan.py:226",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "An expansion in a here-document delimiter is scanned as a substitution: `: <<$(x)` returns a command `x`, but bash takes the delimiter literally and does not run it.",
+    "file": "hooks/shell_scan.py:479",
+    "reason": "single-voice; settled in cycle 1, it only finds more commands"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "PRD gap: a pipe into a group loses its relation. After a pipe into `{ sh; }` the command `sh` has operator `{` and `previous` None, so a later pipe-to-shell check cannot see the pipe from this record.",
+    "file": "hooks/shell_scan.py:370",
+    "reason": "single-voice; assigned to PRD 00025 by design note N5, settled in cycle 1"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Layout differs from the PRD. The scanner is in a new `hooks/shell_scan.py` (798 lines, 2 under the 800 limit) and is re-exported by `shell_parse.py`. The tests are spread over several files, so the Phase 0 exit command runs only part of them.",
+    "file": "hooks/shell_parse.py:24",
+    "reason": "single-voice; the design documents the split and the wider test pattern (task 11)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The coarse reading differs from the specified algorithm. It deletes line continuations instead of blanking the backslash and splitting at the newline. It also splits at `${ ` and at a loop-head `do`, drops digits before a redirect, and splits words only at space, tab and newline.",
+    "file": "hooks/shell_scan.py:749",
+    "reason": "single-voice; the design states these rules"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The revised coarse-reading contract omits the normalization of the brace substitution opener to `$(` and the handling of the pipe-stderr operator as one pipe. Document both rules alongside the separator list.",
+    "file": "docs/dev/project-management/designs/00024-add-linear-shell-scanner-v1-design.md:89",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The replay reports 35 passing test methods against the incremental base. Its pytest summary cannot distinguish failed subtests from passing enclosing methods, as established in cycle 1. Correcting the replay collector belongs to Autopilot tooling.",
+    "file": "N/A",
+    "reason": "single-voice; outside this repo"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: 5 touched tests pass against the pre-change code.",
+    "file": "hooks/tests/test_shell_scan.py",
+    "reason": "contradicted by a run in this session: with cycle 1's two modules, unittest reports failing subtests in 3 of the 5; the other 2 guard forms that must stay parsed; pytest counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: 7 touched tests pass against the pre-change code.",
+    "file": "hooks/tests/test_shell_scan_coarse.py",
+    "reason": "contradicted by a run in this session: with cycle 1's two modules, unittest reports failing subtests in 6; the array test only pins present records (R11 of cycle 1); pytest counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: 19 touched tests pass against the pre-change code.",
+    "file": "hooks/tests/test_shell_scan_continuations.py",
+    "reason": "contradicted by a run in this session: with cycle 1's two modules, unittest reports failing subtests in 13 of the 19; the other 6 guard readings that must not change; pytest counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: 3 touched tests pass against the pre-change code.",
+    "file": "hooks/tests/test_shell_scan_redirects.py",
+    "reason": "contradicted by a run in this session: with cycle 1's two modules, unittest reports failing subtests in 2 of the 3; the third guards brackets that must stay parsed; pytest counts a test whose subtests fail as passed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay: 1 touched test passes against the pre-change code.",
+    "file": "hooks/tests/test_shell_scan_substitutions.py",
+    "reason": "behavior-preserving change: task 12 only changed where the test reads the depth limit"
   }
 ]
