@@ -232,6 +232,9 @@ _KEYWORDS = frozenset(
 _UNSUPPORTED_COMMANDS = ("coproc", "function")
 # Each of these is a word of its own inside `[[ ... ]]`.
 _TEST_OPERATORS = ("<", ">", "&&", "||")
+_PROCESS_OPENERS = ("<(", ">(")
+# Deepest nesting that is read. It keeps the recursion below Python's limit.
+_MAX_DEPTH = 64
 
 # What the scanner reads next at one level (`_Frame.state`).
 _IN_COMMAND = "command"
@@ -244,14 +247,17 @@ _METACHARACTERS = " \t\n;&|()<>"
 _BLANK_RE = re.compile(r"[ \t]+")
 _PLAIN_RE = re.compile(r"[^ \t\n;&|()<>\\'\"$`#]+")
 _DOUBLE_QUOTED_RE = re.compile(r"[^\"\\$`]+")
-# Longest first. `&>`, `<(`, `>(`, `;&` and `;;&` are matched whole so that they
-# are refused, not read as a separator plus a rest.
-_OPERATOR_RE = re.compile(
-    r"&>|[<>]\(|;;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]"
-)
-# `$(`, `${` and `$[`; bash drops a line continuation after the `$`.
-_EXPANSION_RE = re.compile(r"\$(?:\\\n)*[({\[]")
-_ARITHMETIC_RE = re.compile(r"\$'|\$(?:\\\n)*[({\[]|[()'\"\\`]")
+# Longest first. `&>`, `;&` and `;;&` are matched whole so that they are refused,
+# not read as a separator plus a rest.
+_OPERATOR_RE = re.compile(r"&>|;;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]")
+# `$(`, `${`, `$[` and `$$`; bash drops a line continuation after the `$`.
+_EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
+_ARITHMETIC_RE = re.compile(rf"\$'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
+_PARAMETER_RE = re.compile(rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>]\(|['\"`}}]")
+
+_BACKTICKS_RE = re.compile(r"`([^`\\]*(?:\\[\s\S][^`\\]*)*)`")
+_BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$])")
+_QUOTED_BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$\"])")
 
 _ANSI_C_RE = re.compile(r"\$'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
 _ANSI_C_ESCAPE_RE = re.compile(
@@ -331,10 +337,11 @@ class _Draft:
 class _Frame:
     """The scanner state of one substitution level."""
 
-    def __init__(self, parent: int | None = None):
+    def __init__(self, opener: str = "", parent: int | None = None):
+        self.in_parentheses = opener.endswith("(")
         self.parent = parent
         self.state = _IN_COMMAND
-        self.operator = ""  # the separator before the next command
+        self.operator = opener  # the separator before the next command
         self.command: int | None = None  # index of the command in progress
         self.last: int | None = None  # index of the last finished command
         self.parts: list[str] | None = None  # the word in progress
@@ -355,26 +362,33 @@ def _decode_ansi_c_escape(match: re.Match[str]) -> str:
 
 class _Scanner:
     """Reads a command text once, left to right. `pos` only moves forward, and
-    every pattern is matched at `pos`, so the run time is linear."""
+    every pattern is matched at `pos`, so the run time is linear. The body of a
+    backtick substitution gets its own scanner, which adds to `commands`."""
 
-    def __init__(self, text: str):
+    def __init__(self, text: str, commands: list[_Draft], depth: int = 0):
         self.text = text
         self.pos = 0
-        self.commands: list[_Draft] = []
+        self.commands = commands
+        self.depth = depth
 
     def scan(self) -> tuple[Command, ...]:
         self._scan_level(_Frame())
         return tuple(draft.build() for draft in self.commands)
 
     def _scan_level(self, frame: _Frame) -> None:
+        """Read up to the end of the text or the `)` that closes this level."""
         while self.pos < len(self.text):
             if self.text[self.pos] not in _METACHARACTERS:
                 self._read_word_part(frame)
+            elif self.text.startswith(_PROCESS_OPENERS, self.pos):
+                self._read_expansion(frame, quoted=False)
             elif frame.parts is not None:
                 # Ending a word can change the state, so look at it again.
                 self._end_word(frame)
             elif blank := _BLANK_RE.match(self.text, self.pos):
                 self.pos = blank.end()
+            elif self._at_closer(frame):
+                break
             elif frame.state == _IN_COMMAND:
                 self._read_operator(frame)
             elif frame.state == _IN_TEST:
@@ -385,6 +399,19 @@ class _Scanner:
             self._end_word(frame)
         if frame.cases or frame.state == _IN_TEST:
             raise _Unparsed
+
+    def _at_closer(self, frame: _Frame) -> bool:
+        return (
+            frame.in_parentheses
+            and frame.state == _IN_COMMAND
+            and not frame.subshells
+            and self.text[self.pos] == ")"
+        )
+
+    def _enter(self) -> None:
+        if self.depth == _MAX_DEPTH:
+            raise _Unparsed
+        self.depth += 1
 
     # Commands
 
@@ -472,7 +499,7 @@ class _Scanner:
         elif char == "$":
             self._read_dollar(frame, quoted=False)
         elif char == "`":
-            raise _Unparsed
+            self._read_expansion(frame, quoted=False)
         elif frame.parts is not None:
             self.pos += 1
             self._add_part(frame, "#", quoted=False)
@@ -513,17 +540,18 @@ class _Scanner:
             elif char == "$":
                 self._read_dollar(frame, quoted=True)
             else:
-                raise _Unparsed
+                self._read_expansion(frame, quoted=True)
         raise _Unparsed
 
     def _read_dollar(self, frame: _Frame, *, quoted: bool) -> None:
-        # `$$` is one parameter: its second `$` starts no expansion or quote.
-        if self.text.startswith("$$", self.pos):
-            self.pos += 2
+        if expansion := _EXPANSION_RE.match(self.text, self.pos):
+            if expansion.group()[-1] != "$":
+                self._read_expansion(frame, quoted=quoted)
+                return
+            # `$$` is one parameter: its second `$` starts no expansion or quote.
+            self.pos = expansion.end()
             self._add_part(frame, "$$", quoted=quoted)
             return
-        if _EXPANSION_RE.match(self.text, self.pos):
-            raise _Unparsed
         if quoted or not self.text.startswith(("'", '"'), self.pos + 1):
             self.pos += 1
             self._add_part(frame, "$", quoted=quoted)
@@ -536,23 +564,118 @@ class _Scanner:
         # Bash ends the string at a decoded NUL.
         self._add_part(frame, decoded.partition("\0")[0], quoted=True)
 
-    def _read_arithmetic(self, frame: _Frame) -> None:
-        """Read `((...))` as one word. Quotes hide parentheses from the count."""
+    # Expansions: their text stays in the word as written
+
+    def _read_expansion(self, frame: _Frame, *, quoted: bool) -> None:
+        # The word starts first, so its command gets the lower index.
+        self._add_part(frame, "", quoted=quoted)
         start = self.pos
-        self.pos += 2
+        if self.text[start] == "$":
+            self._skip_dollar(frame, quoted=quoted)
+        elif self.text[start] == "`":
+            self._skip_backticks(frame, quoted=quoted)
+        else:
+            self._skip_substitution(frame, self.text[start : start + 2], start + 2)
+        self._add_part(frame, self.text[start : self.pos], quoted=quoted)
+
+    def _read_arithmetic(self, frame: _Frame) -> None:
+        """Read the command `((...))` as one word."""
+        self._add_part(frame, "", quoted=False)
+        start = self.pos
+        self._skip_arithmetic(frame, start + 2)
+        self._add_part(frame, self.text[start : self.pos], quoted=False)
+        self._end_word(frame)
+
+    def _skip_dollar(self, frame: _Frame, *, quoted: bool) -> None:
+        """Move past `$(...)`, `$((...))` or `${...}`."""
+        opener = _EXPANSION_RE.match(self.text, self.pos)
+        kind = opener.group()[-1]
+        if kind == "{":
+            self._skip_parameter()
+        elif kind == "[":
+            raise _Unparsed
+        elif not self.text.startswith("(", opener.end()):
+            self._skip_substitution(frame, "$(", opener.end())
+        elif quoted:
+            self._enter()
+            self._skip_arithmetic(frame, opener.end() + 1)
+            self.depth -= 1
+        else:
+            self._skip_arithmetic(frame, opener.end() + 1)
+
+    def _skip_substitution(self, frame: _Frame, opener: str, start: int) -> None:
+        self._enter()
+        self.pos = start
+        self._scan_level(_Frame(opener, self._holder(frame)))
+        if self.pos >= len(self.text):  # no closing `)`
+            raise _Unparsed
+        self.pos += 1
+        self.depth -= 1
+
+    def _skip_backticks(self, frame: _Frame, *, quoted: bool) -> None:
+        found = _BACKTICKS_RE.match(self.text, self.pos)
+        if found is None:
+            raise _Unparsed
+        escape_re = _QUOTED_BACKTICK_ESCAPE_RE if quoted else _BACKTICK_ESCAPE_RE
+        body = escape_re.sub(r"\1", found.group(1))
+        self._enter()
+        inner = _Scanner(body, self.commands, self.depth)
+        inner._scan_level(_Frame("`", self._holder(frame)))
+        self.depth -= 1
+        self.pos = found.end()
+
+    def _holder(self, frame: _Frame) -> int | None:
+        """The parent of a substitution. A case pattern belongs to no command."""
+        return frame.parent if frame.command is None else frame.command
+
+    def _skip_parameter(self) -> None:
+        """Move past `${...}`, which may hold only text and other `${...}`."""
+        depth = 0
+        while found := _PARAMETER_RE.search(self.text, self.pos):
+            token = found.group()
+            self.pos = found.end()
+            if token[0] == "\\" or token[-1] == "$":
+                continue
+            if token == "}":
+                depth -= 1
+                if not depth:
+                    return
+            elif token[-1] != "{" or self.text.startswith(
+                (" ", "\t", "\n", "|"), self.pos
+            ):  # `${ a; }` and `${| a; }` run commands
+                raise _Unparsed
+            else:
+                depth += 1
+        raise _Unparsed
+
+    def _skip_arithmetic(self, frame: _Frame, start: int) -> None:
+        """Move past the `))` of an arithmetic text that starts at `start`.
+        Quotes only hide parentheses: substitutions run inside both kinds."""
+        self.pos = start
         depth = 0
         quote = ""
         while found := _ARITHMETIC_RE.search(self.text, self.pos):
             token = found.group()
+            self.pos = found.start()
+            if token == "`":
+                self._skip_backticks(frame, quoted=quote == '"')
+                continue
+            if token[0] == "$" and token[-1] in "({[":
+                self._skip_dollar(frame, quoted=True)
+                continue
             self.pos = found.end()
-            if token[0] in "$`":
+            if token == "$'":
                 raise _Unparsed
             if token == "\\":
                 self.pos += quote != "'"
             elif token in "'\"":
                 if quote in ("", token):
                     quote = "" if quote else token
-            elif quote:
+                    if token == '"' and quote:
+                        self._enter()
+                    elif token == '"':
+                        self.depth -= 1
+            elif quote or token[0] == "$":
                 continue
             elif token == "(":
                 depth += 1
@@ -560,8 +683,6 @@ class _Scanner:
                 depth -= 1
             elif self.text.startswith(")", self.pos):
                 self.pos += 1
-                self._add_part(frame, self.text[start : self.pos], quoted=False)
-                self._end_word(frame)
                 return
             else:
                 raise _Unparsed
@@ -621,5 +742,5 @@ class _Scanner:
 def scan_commands(command: str) -> tuple[Command, ...]:
     """Read `command` into its simple commands, in the order they start.
     Raises `_Unparsed` for malformed text and for syntax the scanner does not
-    read: substitutions, `${...}`, redirects and here-documents."""
-    return _Scanner(command).scan()
+    read, such as redirects and here-documents."""
+    return _Scanner(command, []).scan()
