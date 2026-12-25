@@ -10,12 +10,17 @@ push always takes a deliberate human action and never runs silently.
 Policy: aegis/rules/development-workflow.md (Force Push section).
 """
 
+import re
 import sys
+from itertools import islice
 
 from _common import allow, block, capture_main, read_input
 from shell_parse import (
+    TEXT_COMMANDS,
+    Command,
     GitCall,
     git_calls,
+    peel_words,
     read_commands,
     split_token_segments,
     tokenize,
@@ -64,9 +69,39 @@ def is_force_push(command: str) -> bool:
     Only the texts that were read coarsely get the token check as well.
     """
     reading = read_commands(command)
-    if any(is_forced_push(call) for call in git_calls(reading.commands)):
+    commands = [*reading.commands]
+    for parsed in reading.commands:
+        commands.extend(_read_from_quoted_git(parsed))
+    if any(is_forced_push(call) for call in git_calls(commands)):
         return True
     return any(map(_is_forced_by_tokens, reading.coarse_texts))
+
+
+def _read_from_quoted_git(command: Command) -> list[Command]:
+    """Re-read the command from each quoted or escaped `git` among its words.
+
+    `exec "git" push -f` or `docker exec c \\git push -f` may run that word.
+    A text command (`echo`, `rg`) only takes it as data. At most 64 are read,
+    so a very long command stays cheap.
+    """
+    index, _ = peel_words(command.words)
+    if index < len(command.words):
+        if command.words[index].rsplit("/", 1)[-1] in TEXT_COMMANDS:
+            return []
+    starts = (
+        i
+        for i, (word, quoted) in enumerate(zip(command.words, command.quoted))
+        if quoted and is_git_token(word)
+    )
+    return [
+        command._replace(
+            words=command.words[i:],
+            quoted=(False, *command.quoted[i + 1 :]),
+            parent=None,
+            previous=None,
+        )
+        for i in islice(starts, 64)
+    ]
 
 
 def _is_forced_by_tokens(text: str) -> bool:
@@ -88,7 +123,8 @@ def _is_forced_by_tokens(text: str) -> bool:
 def main() -> None:
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
-    if "push" not in command:
+    # Quotes, backslashes and line continuations can split the word.
+    if "push" not in re.sub(r"""\\\n|["'\\]""", "", command):
         allow()
     if is_force_push(command):
         block(BLOCK_MSG)
