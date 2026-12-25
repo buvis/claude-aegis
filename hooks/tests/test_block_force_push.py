@@ -10,7 +10,7 @@ HOOK = Path(__file__).resolve().parents[1] / "block_force_push.py"
 sys.path.insert(0, str(HOOK.parent))
 
 import block_force_push
-from shell_parse import GitCall, git_calls, read_commands
+from shell_parse import GitCall, git_calls, read_commands, tokenize
 
 
 def run_hook(cmd: str) -> subprocess.CompletedProcess[str]:
@@ -270,6 +270,9 @@ class TestGluedAndNestedPushes(VerdictCase):
         self.assert_denied("git push -f; git push origin master")
         self.assert_denied("git push origin master; git push -f")
 
+    def test_denies_forced_push_between_two_plain_pushes(self) -> None:
+        self.assert_denied("git push origin a; git push -f; git push origin b")
+
 
 class TestHarmlessCommandsNearAPush(VerdictCase):
     def test_allows_rm_force_on_the_line_after_a_push(self) -> None:
@@ -277,6 +280,9 @@ class TestHarmlessCommandsNearAPush(VerdictCase):
 
     def test_allows_rm_force_after_a_push_and_a_semicolon(self) -> None:
         self.assert_allowed("git push origin master; rm -f build.log")
+
+    def test_allows_forced_add_before_a_plain_push(self) -> None:
+        self.assert_allowed("git add -f x; git push origin master")
 
     def test_allows_echo_of_a_force_push(self) -> None:
         self.assert_allowed("echo git push -f")
@@ -308,7 +314,41 @@ class TestHarmlessCommandsNearAPush(VerdictCase):
         self.assert_allowed(cmd)
 
 
+class TestForcedRefspecsAndBundledFlags(VerdictCase):
+    def test_denies_plus_refspec_with_an_end_of_options_marker(self) -> None:
+        for cmd in ("git push origin -- +master", "git push -- origin +master"):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_plus_refspec_with_slashes_dashes_or_a_full_ref(self) -> None:
+        for cmd in (
+            "git push origin +feature/x-1",
+            "git push origin +refs/heads/a:refs/heads/b",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_f_in_the_middle_of_a_short_flag_group(self) -> None:
+        self.assert_denied("git push -qfu origin master")
+
+
 class TestShortenedFlags(VerdictCase):
+    def assert_every_prefix_denied(self, shortest: str, flag: str, tail: str) -> None:
+        self.assertTrue(flag.startswith(shortest))
+        for size in range(len(shortest), len(flag) + 1):
+            cmd = f"git push {flag[:size]}{tail} origin"
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_every_mirror_prefix(self) -> None:
+        self.assert_every_prefix_denied("--m", "--mirror", "")
+
+    def test_denies_every_force_with_lease_prefix(self) -> None:
+        self.assert_every_prefix_denied("--force-w", "--force-with-lease", "")
+
+    def test_denies_every_force_with_lease_prefix_with_a_value(self) -> None:
+        self.assert_every_prefix_denied("--force-w", "--force-with-lease", "=a")
+
     def test_denies_shortest_mirror_prefix(self) -> None:
         self.assert_denied("git push --m origin")
 
@@ -344,18 +384,23 @@ class TestIsForcedPush(unittest.TestCase):
             ("git push origin master -f", True),
             ("git push -uf origin", True),
             ("git push origin master +dev", True),
+            ("git push -u origin master dev --force", True),
+            ("git push origin a b c +d", True),
             ("git push", False),
             ("git push -u origin master", False),
             ("git fetch -f", False),
             ("git fetch origin +master", False),
             ("git stash push -f", False),
+            ("git add -f x", False),
+            ("git branch -f dev", False),
+            ("git checkout -f push", False),
         ):
             with self.subTest(command=command):
                 call = self.only_call(command)
                 self.assertIs(block_force_push.is_forced_push(call), forced)
 
 
-class TestCoarseAndTruncatedReadings(unittest.TestCase):
+class TestCoarseAndTruncatedReadings(VerdictCase):
     def crowd_out(self, first: str, last: str) -> str:
         """Put so many payloads between two commands that the last is unscanned."""
         fillers = "".join(f'eval "echo {i}"; ' for i in range(300))
@@ -381,9 +426,22 @@ class TestCoarseAndTruncatedReadings(unittest.TestCase):
                 self.assertCountEqual(read_commands(cmd).coarse_texts, payloads)
                 self.assertIs(block_force_push.is_force_push(cmd), True)
 
+    def test_coarse_text_that_shlex_cannot_parse_is_judged_by_its_words(self) -> None:
+        cmd = "git push -f; cat <<EOF\ndon't ${X:-$(echo a)}\nEOF"
+        # Premise: the text is coarse, and the token check cannot read it.
+        self.assertEqual(read_commands(cmd).coarse_texts, (cmd,))
+        self.assertIsNone(tokenize(cmd, comments=True))
+        self.assert_denied(cmd)
+
     def test_token_check_keeps_its_present_verdicts(self) -> None:
         for text, forced in (
             ("git push -f", True),
+            ("git push --force", True),
+            ("git push --force-with-lease=a", True),
+            ("git push -fu", True),
+            ("/usr/bin/git push -f", True),
+            ("echo hi && git push -f", True),
+            ("git push 'x", False),
             ("git push origin +master", True),
             ("git push origin master; rm -f x", True),
             ("git push origin master", False),
