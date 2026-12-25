@@ -1,0 +1,159 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612251012",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00023-harden-gateguard-state-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 6,
+        "escalated_decisions": 0,
+        "tasks_completed": 9,
+        "tasks_total": 9,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      },
+      {
+        "filename": "00024-add-linear-shell-scanner-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 19,
+        "escalated_decisions": 0,
+        "tasks_completed": 13,
+        "tasks_total": 13,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_completed_at": "2026-12-25T09:52:00Z",
+    "catchup_head_sha": "4a20308af8babe455ef27f78407fc412290e3d4f",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00031-triage-if-1-then-abc-y-fi-and-if-n-1-then-abc-y-v1.md",
+      "00032-triage-r1-895368f-r2-07708dc-r3-07708dc-r4-757d-v1.md",
+      "00033-triage-the-cap-of-64-calls-for-each-command-dro-v1.md",
+      "00034-triage-grouped-parentheses-inside-give-a-coarse-v1.md",
+      "00035-triage-r1-of-cycle-1-is-only-partly-fixed-a-bra-v1.md",
+      "00036-triage-r1-of-cycle-1-is-only-partly-fixed-runs-v1.md",
+      "00037-triage-a-group-feeds-only-its-last-command-into-v1.md",
+      "00038-triage-the-push-shortcut-of-main-still-disagree-v1.md",
+      "00039-triage-the-re-read-from-quoted-git-words-multip-v1.md"
+    ],
+    "skips": [
+      {
+        "prd": "00026-gate-destructive-commands-by-words-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00025-guard-force-push-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:00:59Z"
+      },
+      {
+        "prd": "00027-bound-bash-scan-time-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00026-gate-destructive-commands-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:00:59Z"
+      },
+      {
+        "prd": "00028-widen-bash-guard-coverage-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00027-bound-bash-scan-time-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:00:59Z"
+      },
+      {
+        "prd": "00026-gate-destructive-commands-by-words-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00025-guard-force-push-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:41Z"
+      },
+      {
+        "prd": "00027-bound-bash-scan-time-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00026-gate-destructive-commands-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:41Z"
+      },
+      {
+        "prd": "00028-widen-bash-guard-coverage-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00027-bound-bash-scan-time-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:41Z"
+      },
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:41Z"
+      },
+      {
+        "prd": "00026-gate-destructive-commands-by-words-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00025-guard-force-push-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:46Z"
+      },
+      {
+        "prd": "00027-bound-bash-scan-time-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00026-gate-destructive-commands-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:46Z"
+      },
+      {
+        "prd": "00028-widen-bash-guard-coverage-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00027-bound-bash-scan-time-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:46Z"
+      },
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-25T15:24:46Z"
+      }
+    ]
+  },
+  "prd": "00029-widen-edit-guard-coverage-v1.md",
+  "catchup_mode": "force",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612251012",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-25T09:12:56Z"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "cycle": 1,
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00023-harden-gateguard-state-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00023-harden-gateguard-state-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00024-add-linear-shell-scanner-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00025-guard-force-push-by-words-v1-review-1.md::decision-gate"
+  ],
+  "phases_completed": [],
+  "replan_count": 0,
+  "contract_card": "step: PRD 00029 stalled (sub_skill_fail: design review, one open blocker), now in prds/hold/; no code changed for it\ninvariants: do not re-select 00029, 00025 or the triage stubs in hold/; codex cannot read files here (inline them in the prompt); sonnet-run.sh fails here (Keychain), use native autopilot workers; Carl's gemini model is unavailable; no Co-Authored-By trailer\nnext: build gate Phase 0, select the next eligible backlog PRD (00030)"
+}

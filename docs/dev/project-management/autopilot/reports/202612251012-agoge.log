@@ -1,0 +1,32 @@
+All five lanes (walter, heidi, wendy, peggy, trudy) are running in the background. When they return, I'll compare the target snapshot, check their evidence, dedup, and write the report.
+
+Walter is back: one minor finding (`git push -ofoo` is denied as a force push, not new in this batch) and one confirmed known regression in which quoted text inside `$(echo ...)` is denied. Heidi, wendy, peggy and trudy are still running.
+
+Wendy is back with a notable one: when a call is blocked and gateguard also asks for facts, the real host showed only the gateguard text. Its force-push claim checks were stopped by the session guard, so they stay unverified unless another lane covers them. Heidi, peggy and trudy are still running.
+
+Trudy is back with one high finding: a force push passes silently after 64 harmless substitutions, including a form that v0.5.0 blocks. It is `mocked`, because the hook ran but the Claude Code host was simulated. Heidi and peggy are still running.
+
+Heidi is back with 5 findings, none above medium. The medium one: a heredoc passed through `tee` into a shell force-pushes unchallenged, and v0.5.0 blocked it. Only peggy is still running.
+
+Done. The agoge run on claude-aegis (`master`) is complete, and I advise you not to release the unreleased work as it is.
+
+The new force-push reader lets through forced pushes that v0.5.0 denied:
+- **After 64 harmless substitutions**, a force push passes with no message.
+- **Seven piped forms**, such as `echo git push -f | su`, pass. `CHANGELOG.md` says this kind of push is denied.
+- **A heredoc through `tee` into a shell** passes.
+
+A third high finding is not new: a `push` word split with `$'...'` passes, although the changelog says split words are denied.
+
+The run found 15 problems: 3 high, 4 medium, 8 low. Of these, 12 are verified, 2 mocked and 1 unverified. All five armed lanes ran, and the UX lane was skipped because there is no browser surface. Trudy was authorized by `autoclaude-drain`. The target was unchanged by the run. No Claude Code host ran the HEAD code.
+
+The report is in `docs/dev/project-management/audit-results/agoge-2026-12-25.md`. I committed it with its `.json` sidecar and the refreshed profile (`aba06f6`, not pushed). I wrote no tests, because the tree already had uncommitted files.
+
+**Call to action**
+
+- `Required`: none now. The findings wait for your decisions.
+- `Follow-up`:
+  - Walk the findings: run `/run-agoge --resume docs/dev/project-management/audit-results/agoge-2026-12-25.md`.
+  - Hold the release until findings 1 to 4 are fixed or the changelog claims are narrowed.
+  - Check that the known false denial of quoted text in `$(echo ...)` is tracked. It has no hold stub.
+  - Some probes did not run because the installed guard denied them. The report lists them.
+  - Scratch directories remain under `$TMPDIR/agoge-*`, because the command guard refused their removal. Delete them when convenient.
