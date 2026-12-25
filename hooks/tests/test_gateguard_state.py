@@ -504,5 +504,39 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
         self.assertEqual(set(os.listdir(self.state_dir)) - {LOCK_NAME}, keep)
 
 
+@unittest.skipIf(os.geteuid() == 0, "root can write to a read-only directory")
+class TestUnwritableStateDirectory(StateFilesCase):
+    def assertBlocksAndNamesTheDirectory(self):
+        self.addCleanup(self.state_dir.chmod, 0o700)
+        self.state_dir.chmod(0o500)
+        env = scrubbed_env(self.outside, self.state_dir)
+        env.pop("BUVIS_DISABLED_HOOKS", None)
+        # The hook passes a file below the temp directory without a state write.
+        payload = {
+            "session_id": "s1",
+            "tool_name": "Write",
+            "tool_input": {"file_path": "/no-such-dir/a.py", "content": "x = 1\n"},
+        }
+        r = subprocess.run(
+            [sys.executable, str(HOOKS_DIR / "dispatch.py")],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            cwd=self.outside,
+            env=env,
+        )
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn(str(self.state_dir), r.stderr)
+        self.assertIn("`gateguard_fact_force`", r.stderr)
+
+    def test_blocks_and_names_the_directory_without_a_lock_file(self):
+        self.assertBlocksAndNamesTheDirectory()
+
+    def test_blocks_and_names_the_directory_with_a_writable_lock_file(self):
+        self.put(LOCK_NAME, b"")
+        self.assertBlocksAndNamesTheDirectory()
+
+
 if __name__ == "__main__":
     unittest.main()
