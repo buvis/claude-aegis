@@ -32,7 +32,10 @@ Force-pushing rewrites history on the remote and can drop other commits. It must
 A `git push` is treated as a force push when its arguments include:
 
 - `--force` or `-f` (including bundled short flags such as `-fu`)
-- `--force-with-lease`, with or without an `=<arg>` value
+- `--force-with-lease`, with or without an `=<arg>` value, and its shortened forms down to `--force-w`
+- `--mirror` and its shortened forms down to `--m`
 - a `+`-prefixed refspec (`+master`, `+HEAD:master`), which forces that single ref
 
-When the hook sees one, it blocks the command (exit 2). This does not make force pushing impossible: the block message points at the `!` prefix, which runs a command outside the agent tool layer and so bypasses the hook. A genuine force push therefore always takes a deliberate human action. Plain pushes, `--set-upstream`, and `git fetch --force` are unaffected. A `--force` appearing inside a quoted commit message does not trigger the hook.
+The same forms count when the push is in a nested command: a subshell, a command substitution, a `bash -c`, `eval` or `ssh` payload, or a here-document that feeds a shell.
+
+When the hook sees one, it blocks the command (exit 2). This does not make force pushing impossible: the block message points at the `!` prefix, which runs a command outside the agent tool layer and so bypasses the hook. A genuine force push therefore always takes a deliberate human action. Plain pushes, `--set-upstream`, and `git fetch --force` are unaffected. A `--force` appearing inside a quoted commit message does not trigger the hook. The exception is text that the hook cannot read exactly: it then uses a coarser check, which can also deny a quoted mention of a forced push.
