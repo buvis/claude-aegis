@@ -43,6 +43,39 @@
       "file": "hooks/shell_scan.py",
       "issue": "task 10 review LOW, by trace only, older than task 10: the coarse reading of a quoted here-document delimiter that ends in a backslash joins the body line and hides the command after it. Also LOW: the _join_lines docstring should say that a quoted blank plus hash stops a real join, so coarse records can lose arguments; duplicate local helper coarse in hooks/tests/test_shell_scan_redirects.py lines 579 and 619. shell_scan.py is at 798 of 800 lines, so PRD 00025 needs a module split first",
       "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "`if (( 1 )) then abc y; fi` and `if [[ -n 1 ]] then abc y; fi` (also `while` and `until` with `do`, and `elif`) hide the body command with `coarse` false. `then abc y` becomes words of the `((...))` or `[[` command. Bash 5.3 runs `abc y`; bash 3.2 rejects the text. This is the same class as the `for NAME do` defect of cycle 1: a keyword right after a compound head with no separator. Fix: treat an unquoted `then` or `do` after a `((...))` word or `]]` as the start of the body (or raise `_Unparsed`), and add bash table rows. The coarse reading also needs the split after `]]`, because it has no separator there either. (hooks/shell_scan.py:345)",
+      "severity": "high",
+      "consensus": "1/3",
+      "file": "hooks/shell_scan.py:345",
+      "action": "deferred to batch end",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "PRD gap: the coarse reading can lose a command that bash runs, against the risk note that it only finds more commands. Blanking the backslash turns a literal `\\>` before `&` or a pipe character into a redirect operator, so the next word becomes a target and not a command: `c\\>&a` runs `a`, and `\\>` with a pipe to `c` runs `c`, but neither is returned as a command. This follows the specified algorithm and must be settled before the checks move to the scanner. (hooks/shell_scan.py:80)",
+      "severity": "medium",
+      "consensus": "1/3",
+      "file": "hooks/shell_scan.py:80",
+      "action": "deferred to batch end",
+      "reason": "rework cap reached with this finding unresolved; reproduced on cycle 1 and HEAD, to settle before PRD 00025",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "The rework lets the coarse reading lose a command name, not only arguments. `x=(1); echo \" #\"; a\\<newline>bc y` gives the records `a` and `bc y`, while bash runs `abc y` and the cycle 1 code joined it. A quoted `#` earlier on the line stops the join. The recorded low gap and the design speak only of lost arguments, and the PRD says the coarse reading never makes a guard weaker. Fix: on such an ambiguous line, emit the joined reading as well as the split one. (hooks/shell_scan.py:744)",
+      "severity": "low",
+      "consensus": "1/3",
+      "file": "hooks/shell_scan.py:744",
+      "action": "deferred to batch end",
+      "reason": "rework cap reached with this finding unresolved; reproduced, a regression of task 10",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
     }
   ]
 }
