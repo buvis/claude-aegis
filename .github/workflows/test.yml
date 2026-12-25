@@ -25,3 +25,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install pytest pytest-cov
       - run: python -m pytest hooks/tests/ -q --cov=hooks --cov-report=term --cov-fail-under=80
+
+  python-3-9:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - run: python -c "import sys, importlib; sys.path.insert(0, 'hooks'); import dispatch, nag_sweep_fix; [importlib.import_module(n) for names in dispatch.ROUTES.values() for n in names]"
+      - run: python -m unittest discover -s hooks/tests -p "test_dispatch.py"
