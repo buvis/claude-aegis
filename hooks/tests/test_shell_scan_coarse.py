@@ -101,6 +101,23 @@ class TestNotParsed(_ScanTestCase):
         )
         self.assert_parsed(["(a)", "a '(b)'", "(( i < 3 ))", "(( i ))", "a $((1))"], True)
 
+    def test_array_assignments_and_extended_patterns(self):
+        array = (_coarse("x="), _coarse("1", operator="("))
+        push = _coarse("git", "push", "--force", operator=";", to=[(">&", "1")])
+        self.assert_scans(
+            [
+                (
+                    "x=(a b); rm y",
+                    _coarse("x="),
+                    _coarse("a", "b", operator="("),
+                    _coarse("rm", "y", operator=";"),
+                ),
+                ("x=(1); git push 2>&1 --force", *array, push),
+                ("x=(1); git push 2>&1 \\\n--force", *array, push),
+                ("ls @(a)", _coarse("ls", "@"), _coarse("a", operator="(")),
+            ]
+        )
+
     def test_unsupported_compound_commands(self):
         case = _coarse("case", "x", "in", "a")
         for terminator in (";&", ";;&"):
