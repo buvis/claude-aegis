@@ -499,3 +499,30 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - Empty and non-JSON raw stdin is not expressible through a `dict`-typed
   subprocess helper, so tasks 10 and 12 cover malformed shapes only; task 11
   covers raw junk through its wider helper signature.
+
+## PRD 00023-harden-gateguard-state-v1
+
+### 1: keep outer GATEGUARD_* settings out of the hook tests
+
+- `TestDeadline` driver tests and the in-process stub tests in `test_dispatch.py`
+  still inherit the outer environment; they route to stubs and never load gateguard.
+- `TestRunParity` clears only the names in `_RUN_ENV_KEYS`, so a new
+  `GATEGUARD_*` variable must be added to that list.
+
+### 2: resolve the state directory
+
+- Tess: POSIX only (`pwd`); no user named `no-such-user-gateguard` exists.
+- Ivan: unittest stands in for pytest, which is not installed.
+
+### 3: prune only files that hold gateguard state
+
+- Tess: an old file that cannot be read stays.
+- Ivan: an int `last_active` of any size is valid; the race between `lstat` and
+  open is not guarded.
+
+### 4: lock the read, change and write of the marks
+
+- Tess: one lock request per save and per old state file; an unopenable lock file
+  keeps old state files and the pruner returns None.
+- Ivan: the pruner checks only the age before the lock; the content check runs
+  under it.

@@ -1,6 +1,15 @@
 # Project Capsule: claude-aegis
 
-Generated: 2026-06-09 (refreshed 2026-12-14 for batch 202612141530, PRD 00013 catchup)
+Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 catchup)
+
+## Current state (2026-12-25, supersedes older lines below)
+
+- Batch 202612251012: PRD 00023 (harden gateguard state) in wip/; 00024-00030 in backlog/ (shell scanner, force-push and destructive guards by words, scan time bound, bash/edit guard coverage, messages and docs).
+- PreToolUse checks run through `hooks/dispatch.py`; an internal hook error (also an `OSError` from state IO) blocks the call and names the check (since 0.5.0), it does not fail open.
+- 00023 replaces the "unlocked state write" accepted limitation with an flock.
+- Gates: `dev/bin/release-checks`; tests are `python3 -m unittest discover -s hooks/tests`.
+- GitHub: release v0.5.0 (2026-12-22), 22 unreleased commits, no open issues or PRs. CI `test` green on the latest run (2026-12-24, Intel macOS runner); CodeQL green.
+- Related context (topic "harden the gateguard state"): only self-hits and `prds/done/00010-guard-gateguard-transcript-parse-v1.md:1-2` (0.0159); portfolio gives nothing relevant. `engram status --scope portfolio` reports stale/dead rows (memory 20/1, prd 8/426, code 129/690). Three triage files fail harvest (missing frontmatter).
 
 ## Key Invariants
 
