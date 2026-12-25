@@ -55,14 +55,14 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] The person: review it with `/review-discovery-doc 00023`. Done on 2026-12-24: 13 findings, 5 of them blocking, all resolved in the document (log entry Q8).
    - [x] Write the eight PRDs with `/create-prd 00023`. The first PRD takes the number 00023, the others take new numbers. Then move the three intake items to `intake/processed/`.
      Done on 2026-12-24 (`62348db`): PRDs 00023 to 00030 are P1 to P8 in this order. The three intake items are in `intake/processed/`. The grounding gate passes on all eight. The choices made while writing are in log entry Q9 of the discovery document.
->>> 8b. Run PRDs 00023 to 00030 as one batch
+8b. Run PRDs 00023 to 00030 as one batch DONE 2026-12-25.
    Why: they close the open findings of the QA round of 2026-12-14. No PRD needs a person.
    The backlog review of 2026-12-25 gives GO: `audit-results/backlog-review-2026-12-25.md`.
    An agent made some choices in these PRDs, not the owner: log entries Q2 to Q7 and Q9 in `intake/processed/00023-qa-round-2026-12-14/discovery.md`. To reverse one, change its PRD before the start.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and `prds/backlog/` is empty or the report names why a PRD stayed. Step 8c handles a stalled PRD, step 8d checks CI.
    Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
-8c. Triage the batch of step 8b and its QA report (waiting for step 8b)
+>>> 8c. Triage the batch of step 8b and its QA report (waiting for step 8b)
    Why: the two earlier batches each needed this by hand (steps 1 and 6), and a stalled PRD left its code on master each time. The loop also runs agoge when the backlog is empty (`autopilot/wrapper.log`, end of the second batch).
    Do: read the batch report in `autopilot/reports/`, the new file in `autopilot/deferred/` and the new report in `audit-results/`. Give each deferred item and each finding a disposition in `reviews/<batch>-triage.md`. Fix, or write an intake item.
    Check: `prds/hold/` and `prds/wip/` are empty. The new QA report repeats no finding of intake 00023, or the triage says why.
