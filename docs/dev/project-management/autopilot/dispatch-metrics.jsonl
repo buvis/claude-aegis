@@ -678,3 +678,27 @@
 {"id":"1598fed4","ended_at":1798197463,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"id":"9014137c","ended_at":1798197463,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798197463,"phase":"build","prd":"00024-add-linear-shell-scanner-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798197470,"phase":"build","prd":"00024-add-linear-shell-scanner-v1.md"}
+{"id":"187bcb57","kind":"ivan","task":"5","queued_at":1798197509,"prompt_bytes":6752}
+{"id":"147e0008","kind":"deslop","task":"5","queued_at":1798197739,"prompt_bytes":1843}
+{"id":"df9d74e2","kind":"pat","task":"5","queued_at":1798197775,"prompt_bytes":14398}
+{"id":"854a9acc","kind":"ivan","task":"6","queued_at":1798197815,"prompt_bytes":5340}
+{"id":"72440678","kind":"ivan","task":"7","queued_at":1798197994,"prompt_bytes":5256}
+{"id":"31bc5f5a","kind":"tess","task":"8","queued_at":1798198090,"prompt_bytes":7346}
+{"id":"fe347bba","kind":"devon","task":"8","queued_at":1798198143,"prompt_bytes":1453}
+{"id":"b586cb92","kind":"ivan","task":"8","queued_at":1798198277,"prompt_bytes":4928}
+{"id":"04f95fc4","kind":"pat","task":"8","queued_at":1798198314,"prompt_bytes":9596}
+{"id":"42aa977f","kind":"ivan","task":"9","queued_at":1798198348,"prompt_bytes":4988}
+{"id":"44f5d94d","kind":"ivan","task":"2","queued_at":1798198427,"prompt_bytes":4797}
+{"id":"187bcb57","ended_at":1798198492,"elapsed_s":220,"outcome":"ok","detail":"closed-by: commit ddfd1076657293571f3413ca7c172a8723d8cc65"}
+{"id":"854a9acc","ended_at":1798198492,"elapsed_s":164,"outcome":"ok","detail":"closed-by: commit 1d583ed1638dcf35416ac17fc950ea1594d5d4e2"}
+{"id":"72440678","ended_at":1798198492,"elapsed_s":83,"outcome":"ok","detail":"closed-by: commit 0eec1c9c747559d14a85e68db3e082663d457564"}
+{"id":"31bc5f5a","ended_at":1798198492,"elapsed_s":182,"outcome":"ok","detail":"closed-by: commit 4b0b168fd4d97c7617c4922ed56c9ae1b1b336be"}
+{"id":"b586cb92","ended_at":1798198492,"elapsed_s":29,"outcome":"ok","detail":"closed-by: commit 2f6bee87e47e3219b402d9cd184590a553ea59db"}
+{"id":"42aa977f","ended_at":1798198492,"elapsed_s":34,"outcome":"ok","detail":"closed-by: commit 56d4ca560174de368f031104b2410e626acd8bf5"}
+{"id":"44f5d94d","ended_at":1798198492,"elapsed_s":24,"outcome":"ok","detail":"closed-by: commit 276e40bb0566fef5e9b145c384cd7abceb4f551a"}
+{"id":"147e0008","ended_at":1798198492,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"df9d74e2","ended_at":1798198492,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"fe347bba","ended_at":1798198492,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"id":"04f95fc4","ended_at":1798198492,"elapsed_s":null,"outcome":"lost","detail":"open at build/leave handoff"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798198492,"phase":"review","prd":"00024-add-linear-shell-scanner-v1.md"}
