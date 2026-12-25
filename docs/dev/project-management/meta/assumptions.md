@@ -557,3 +557,43 @@ Tess's assumptions, and how each was adjudicated in the main session:
 
 - Ivan did not read `hooks/shell_scan.py` or its tests; the design statements rest on the task text and this ledger.
 - The design's 800-line limit stays stated for `shell_parse.py` only, and its review log stays as historical text.
+
+## PRD 00025 (batch 202612251012)
+
+### 2: body keywords after ((...)) and ]]
+
+- Unquoted grouping parentheses in `[[ ]]` and `time ((...))` may stay coarse when the body command stays visible.
+- `then {` after a test gives operator `{`, as the brace rule does elsewhere.
+- A redirect between the test and the keyword leaves the keyword a word; real bash rejects that exact form as a syntax error.
+- The coarse rule ignores redirects (`a ]] >f then b` splits).
+- `coproc` and `function` are still refused only as the first word, not after `time`.
+- Pat ran as `autopilot:worker-opus` with model sonnet (the `sonnet-run.sh` lane fails on the Keychain login). Its 4 LOW findings stay for the review phase; one notes `test_shell_scan_coarse.py` is at 784 of 800 lines.
+
+### 3: escaped angles in the coarse reading
+
+- `\<&` and `\<|` behave as `\>&` and `\>|`; digits before an escaped angle stay an argument.
+- The tests live in the new `test_shell_scan_angles.py`, because `test_shell_scan_coarse.py` is near 800 lines.
+- Pat's 3 LOW findings stay for the review phase; its full-suite note closes at the final verification.
+
+### 4: peel_words
+
+- An assignment whose value ends in a wrapper name is an assignment, not a wrapper.
+- With no command word, `wrappers` still lists the plain wrappers that were peeled.
+- `sudo -u "a b" cat f` gives `a b` as the command word (no quoted skip, as designed).
+- Pat LOW for review: the `peel_words` docstring points at `peel_command`, which PRD 00028 deletes.
+
+### 5: invocations
+
+- `names` are passed in lower case; a name asked twice gives each call once.
+- The 64-call cap is per command, shared by the asked names; the first 64 are kept.
+- For a text command behind a wrapper (`sudo echo x`), the wrapper word is not a call.
+- With no command word (bare `sudo`), every unquoted word can still be a call.
+- For the review phase (guard bypass to judge): calls past the cap are dropped with no signal, so 64 `git` words before `-exec git push --force` hide the push.
+
+### 6: read_commands
+
+- Departure from the design's copied `-c` rules (commit 97ca1e4, Pat MEDIUM): `c` anywhere in a single-dash group, `+x` words are flags, groups ending in `o`/`O` take an operand, flags after `-c` are skipped; `su` takes a group ending in `c`.
+- OPEN for the review phase (Pat MEDIUM, guard bypass): an `o`/`O` not last in a group still hides the command (`bash -euoc pipefail 'git push -f'`, `bash -oe pipefail -c ...`). Fix: take the operand for an `o`/`O` anywhere in a short group.
+- Pat LOW for review: attached `su -c'cmd'` is not read; `test_shell_payloads.py` borrows helpers from `TestReadCommands`.
+- `ssh -vp 22 host cmd` takes `22` as the host (only standalone operand letters consume a word).
+- A payload equal to the outer text is a repeat; at a limit, accepted payloads stay in `texts` unscanned; the 64-call cap applies per name group.
