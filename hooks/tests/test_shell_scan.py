@@ -54,7 +54,9 @@ def _is_parsed(command: str) -> bool:
         if sorted(words + targets) != sorted(piece) or not (
             _is_subsequence(words, piece) and _is_subsequence(targets, piece)
         ):
-            raise AssertionError(f"coarse reading of {command!r} lost text: {commands!r}")
+            raise AssertionError(
+                f"coarse reading of {command!r} lost text: {commands!r}"
+            )
         start = end
     if start != len(text_names):
         raise AssertionError(f"coarse reading of {command!r} lost text: {commands!r}")
@@ -84,7 +86,7 @@ class TestScanWords(_ScanTestCase):
                 ("ls", _command("ls")),
                 ("  git \t push  origin ", _command("git", "push", "origin")),
                 ("a\r b", _command("a\r", "b")),
-            ]
+            ],
         )
 
     def test_hash_inside_a_word_is_not_a_comment(self):
@@ -96,7 +98,7 @@ class TestScanWords(_ScanTestCase):
                 ),
                 ('a ""#b c', _command("a", "#b", "c", quoted=(False, True, False))),
                 ("a \\#b c", _command("a", "#b", "c", quoted=(False, True, False))),
-            ]
+            ],
         )
 
     def test_comment_ends_before_the_newline(self):
@@ -104,10 +106,10 @@ class TestScanWords(_ScanTestCase):
             [
                 ("a # don't\nb", _command("a"), _command("b", operator="\n")),
                 ("a #b; c", _command("a")),
-                ("a;# \"x\nb", _command("a"), _command("b", operator=";")),
+                ('a;# "x\nb', _command("a"), _command("b", operator=";")),
                 # A backslash in a comment does not continue the line.
                 ("a # c \\\nb", _command("a"), _command("b", operator="\n")),
-            ]
+            ],
         )
 
     def test_backslash_makes_the_next_character_literal(self):
@@ -116,7 +118,12 @@ class TestScanWords(_ScanTestCase):
                 (
                     "find . -exec rm \\; -print",
                     _command(
-                        "find", ".", "-exec", "rm", ";", "-print",
+                        "find",
+                        ".",
+                        "-exec",
+                        "rm",
+                        ";",
+                        "-print",
                         quoted=(False, False, False, False, True, False),
                     ),
                 ),
@@ -126,7 +133,7 @@ class TestScanWords(_ScanTestCase):
                     _command("a", "\\", quoted=(False, True)),
                     _command("b", operator=";"),
                 ),
-            ]
+            ],
         )
 
     def test_lone_backslash_at_the_end_stays(self):
@@ -141,7 +148,7 @@ class TestScanWords(_ScanTestCase):
                 ("git push \\\n  -f", _command("git", "push", "-f")),
                 ("git pu\\\nsh", _command("git", "push")),
                 ('a "b\\\nc"', _command("a", "bc", quoted=(False, True))),
-            ]
+            ],
         )
 
     def test_empty_quotes_make_an_empty_word(self):
@@ -149,7 +156,7 @@ class TestScanWords(_ScanTestCase):
             [
                 ('a "" b', _command("a", "", "b", quoted=(False, True, False))),
                 ("a b ''", _command("a", "b", "", quoted=(False, False, True))),
-            ]
+            ],
         )
 
     def test_quotes_hide_separators_blanks_and_comments(self):
@@ -157,11 +164,16 @@ class TestScanWords(_ScanTestCase):
             [
                 (
                     "a 'b; c' \"d && e\" f",
-                    _command("a", "b; c", "d && e", "f", quoted=(False, True, True, False)),
+                    _command(
+                        "a", "b; c", "d && e", "f", quoted=(False, True, True, False)
+                    ),
                 ),
-                ("a '# b\n(c' d", _command("a", "# b\n(c", "d", quoted=(False, True, False))),
+                (
+                    "a '# b\n(c' d",
+                    _command("a", "# b\n(c", "d", quoted=(False, True, False)),
+                ),
                 ("x'y'\"z\"w v", _command("xyzw", "v", quoted=(True, False))),
-            ]
+            ],
         )
 
     def test_backslash_rules_differ_between_single_and_double_quotes(self):
@@ -170,12 +182,17 @@ class TestScanWords(_ScanTestCase):
                 (r"a 'b\$\x'", _command("a", r"b\$\x", quoted=(False, True))),
                 (r'a "\$\`\"\\"', _command("a", '$`"\\', quoted=(False, True))),
                 (r'a "\x\;"', _command("a", r"\x\;", quoted=(False, True))),
-            ]
+            ],
         )
 
     def test_variable_name_stays_as_written(self):
         self.assert_scans(
-            [('$cmd "$arg" x$y', _command("$cmd", "$arg", "x$y", quoted=(False, True, False)))]
+            [
+                (
+                    '$cmd "$arg" x$y',
+                    _command("$cmd", "$arg", "x$y", quoted=(False, True, False)),
+                )
+            ],
         )
 
     def test_ansi_c_quote_decodes_escapes(self):
@@ -213,18 +230,18 @@ class TestScanWords(_ScanTestCase):
                     "echo $$'a\\' ; b #'",
                     _command("echo", "$$a\\", quoted=(False, True)),
                     _command("b", operator=";"),
-                )
-            ]
+                ),
+            ],
         )
 
     def test_ansi_c_quote_ends_at_a_decoded_nul(self):
         self.assert_scans(
-            [("$'a\\0x' $'b\\x00y'z", _command("a", "bz", quoted=(True, True)))]
+            [("$'a\\0x' $'b\\x00y'z", _command("a", "bz", quoted=(True, True)))],
         )
 
     def test_ansi_c_quote_has_no_meaning_inside_double_quotes(self):
         self.assert_scans(
-            [("echo \"$'a\\nb'\"", _command("echo", "$'a\\nb'", quoted=(False, True)))]
+            [("echo \"$'a\\nb'\"", _command("echo", "$'a\\nb'", quoted=(False, True)))],
         )
 
     def test_open_or_unsupported_quote_is_not_parsed(self):
@@ -243,7 +260,12 @@ class TestScanWords(_ScanTestCase):
                 (
                     "[[ a ']]' && b ]]",
                     _command(
-                        "[[", "a", "]]", "&&", "b", "]]",
+                        "[[",
+                        "a",
+                        "]]",
+                        "&&",
+                        "b",
+                        "]]",
                         quoted=(False, False, True, False, False, False),
                     ),
                 ),
@@ -258,7 +280,7 @@ class TestScanWords(_ScanTestCase):
                     _command("c", operator=";", keywords=("then",)),
                     _command(operator=";", keywords=("fi",)),
                 ),
-            ]
+            ],
         )
 
     def test_brackets_that_are_not_the_test_keyword_do_not_hide_separators(self):
@@ -271,7 +293,7 @@ class TestScanWords(_ScanTestCase):
                     _command("b", "]]", operator="&&"),
                 ),
                 ("x [[ a && b", _command("x", "[[", "a"), _command("b", operator="&&")),
-            ]
+            ],
         )
 
     def test_unfinished_or_unsupported_double_bracket_is_not_parsed(self):
@@ -279,7 +301,9 @@ class TestScanWords(_ScanTestCase):
             ["[[ a", "[[ a ']]'", "[[ a; b ]]", "[[ a | b ]]", "[[ a & b ]]"],
             False,
         )
-        self.assert_parsed(["[[ a ]]", "[[ a || b ]]", "[[ a ]]; b", "[[ ( a ) ]]"], True)
+        self.assert_parsed(
+            ["[[ a ]]", "[[ a || b ]]", "[[ a ]]; b", "[[ ( a ) ]]"], True
+        )
 
     def test_arithmetic_command_is_one_word(self):
         self.assert_scans(
@@ -297,7 +321,7 @@ class TestScanWords(_ScanTestCase):
                     _command("a", operator=";", keywords=("then",)),
                     _command(operator=";", keywords=("fi",)),
                 ),
-            ]
+            ],
         )
 
     def test_arithmetic_without_its_double_close_is_not_parsed(self):
@@ -319,7 +343,7 @@ class TestScanSeparators(_ScanTestCase):
                 ("a x & b y", _command("a", "x"), _command("b", "y", operator="&")),
                 ("ls -l\npwd", _command("ls", "-l"), _command("pwd", operator="\n")),
                 ("a;", _command("a")),
-            ]
+            ],
         )
 
     def test_pipe_points_to_the_command_before_it(self):
@@ -335,7 +359,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("d", operator="|", previous=2),
                     _command("e", operator=";"),
                 ),
-            ]
+            ],
         )
 
     def test_newline_never_replaces_another_separator(self):
@@ -345,7 +369,7 @@ class TestScanSeparators(_ScanTestCase):
                 ("a &&\n\nb", _command("a"), _command("b", operator="&&")),
                 ("a\n\nb", _command("a"), _command("b", operator="\n")),
                 ("a\n(b)", _command("a"), _command("b", operator="(")),
-            ]
+            ],
         )
 
     def test_subshell_commands_are_split(self):
@@ -373,7 +397,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("b", operator=";", keywords=("then",)),
                     _command(operator=";", keywords=("fi",)),
                 ),
-            ]
+            ],
         )
 
     def test_misplaced_parenthesis_is_not_parsed(self):
@@ -396,7 +420,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("b", operator=";"),
                     _command(operator=";", keywords=("}",)),
                 ),
-            ]
+            ],
         )
 
     def test_leading_keywords_are_not_words(self):
@@ -430,7 +454,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("b", operator="\n", keywords=("do",)),
                     _command(operator="\n", keywords=("done",)),
                 ),
-            ]
+            ],
         )
 
     def test_keyword_text_elsewhere_is_an_ordinary_word(self):
@@ -447,7 +471,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("c", operator=";", keywords=("do",)),
                     _command(operator=";", keywords=("done",)),
                 ),
-            ]
+            ],
         )
 
     def test_case_patterns_give_no_commands(self):
@@ -484,7 +508,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command(operator=";;", keywords=("esac",)),
                     _command(operator=";", keywords=("fi",)),
                 ),
-            ]
+            ],
         )
 
     def test_nested_case_returns_to_the_outer_patterns(self):
@@ -498,8 +522,8 @@ class TestScanSeparators(_ScanTestCase):
                     _command(operator=";;", keywords=("esac",)),
                     _command("g", operator=")"),
                     _command(operator=";;", keywords=("esac",)),
-                )
-            ]
+                ),
+            ],
         )
 
     def test_quoted_case_is_an_ordinary_command(self):
@@ -507,7 +531,9 @@ class TestScanSeparators(_ScanTestCase):
             [
                 (
                     "'case' $x in a|b",
-                    _command("case", "$x", "in", "a", quoted=(True, False, False, False)),
+                    _command(
+                        "case", "$x", "in", "a", quoted=(True, False, False, False)
+                    ),
                     _command("b", operator="|", previous=0),
                 ),
                 (
@@ -515,7 +541,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("echo", "case", "x", "in", "a"),
                     _command("b", operator="|", previous=0),
                 ),
-            ]
+            ],
         )
 
     def test_open_case_and_unsupported_syntax_are_not_parsed(self):
@@ -542,8 +568,12 @@ class TestScanSeparators(_ScanTestCase):
                 ("\n\n# c\n\na; b", _command("a"), _command("b", operator=";")),
                 ("\nx=1 a", _command("x=1", "a")),
                 ("\na\n\nb", _command("a"), _command("b", operator="\n")),
-                ("\n# c\na | b", _command("a"), _command("b", operator="|", previous=0)),
-            ]
+                (
+                    "\n# c\na | b",
+                    _command("a"),
+                    _command("b", operator="|", previous=0),
+                ),
+            ],
         )
 
     def test_leading_newline_does_not_hide_the_operator_of_a_group(self):
@@ -560,7 +590,7 @@ class TestScanSeparators(_ScanTestCase):
                     _command("echo", "$(\na)"),
                     _command("a", operator="$(", parent=0),
                 ),
-            ]
+            ],
         )
 
     def test_parenthesis_that_touches_a_keyword_is_not_parsed(self):
@@ -650,7 +680,7 @@ class TestScanSeparators(_ScanTestCase):
                     "for x 'do' b",
                     _command("for", "x", "do", "b", quoted=(False, False, True, False)),
                 ),
-            ]
+            ],
         )
 
 

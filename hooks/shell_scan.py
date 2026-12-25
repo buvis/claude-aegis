@@ -27,7 +27,28 @@ _PROCESS_OPENERS = ("<(", ">(")
 _HERE_DOCUMENT_OPERATORS = ("<<", "<<-")
 # Each operator that a line continuation can split into a shorter one and a rest.
 _LONG_OPERATORS = frozenset(
-    "&& || ;; ;& ;;& |& (( $(( &> &>> >> >| <> >& <& << <<- <<< <( >(".split()
+    [
+        "&&",
+        "||",
+        ";;",
+        ";&",
+        ";;&",
+        "|&",
+        "((",
+        "$((",
+        "&>",
+        "&>>",
+        ">>",
+        ">|",
+        "<>",
+        ">&",
+        "<&",
+        "<<",
+        "<<-",
+        "<<<",
+        "<(",
+        ">(",
+    ],
 )
 # Deepest nesting that is read. It keeps the recursion below Python's limit.
 _MAX_DEPTH = 64
@@ -53,7 +74,9 @@ _SUBSCRIPT_RE = re.compile(r"[A-Za-z_]\w*\[")
 _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
 _DOLLAR_QUOTE_RE = re.compile(r"\$(?:\\\n)*['\"]")
 _ARITHMETIC_RE = re.compile(rf"\$(?:\\\n)*'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
-_PARAMETER_RE = re.compile(rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>](?:\\\n)*\(|['\"`}}]")
+_PARAMETER_RE = re.compile(
+    rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>](?:\\\n)*\(|['\"`}}]"
+)
 # After `${`: `${ a; }` and `${| a; }` run commands, also past line continuations.
 _BRACED_COMMAND_RE = re.compile(r"(?:\\\n)*[ \t\n|]")
 
@@ -77,7 +100,7 @@ _COARSE_OPENER = r"\(|\{(?=[ \t])(?![ \t]*[^ \t\n;&|()<>`]*\})"
 _COARSE_TOKEN_RE = re.compile(
     rf"(?P<redirect>{_REDIRECT_RE.pattern})"
     rf"|(?P<separator>&&|\|\||\|&|\$(?:{_COARSE_OPENER})|[;|&()`\n])"
-    rf"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!{_COARSE_OPENER}))+)"
+    rf"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!{_COARSE_OPENER}))+)",
 )
 _COARSE_OPERATORS = {_PIPE_STDERR: "|", "${": "$("}
 # A `#` that can begin a comment; the coarse reading does not track quotes.
@@ -86,7 +109,7 @@ _COMMENT_START_RE = re.compile(r"(?:^|[ \t;&|()<>`])#")
 _ANSI_C_RE = re.compile(r"\$(?:\\\n)*'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
 _ANSI_C_ESCAPE_RE = re.compile(
     r"\\(?:([abefnrtv\\'\"])|([0-7]{1,3})"
-    r"|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))"
+    r"|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))",
 )
 _ANSI_C_ESCAPES = {
     "a": "\a",
@@ -290,7 +313,11 @@ class _Scanner:
 
     def _add_word(self, frame: _Frame, word: str, quoted: bool) -> None:
         command = self.commands[frame.command]
-        if not quoted and not self._has_content(frame) and word in _UNSUPPORTED_COMMANDS:
+        if (
+            not quoted
+            and not self._has_content(frame)
+            and word in _UNSUPPORTED_COMMANDS
+        ):
             raise _Unparsed
         if not quoted and word == "[[":
             if len(command.words) == command.time_words and not command.redirects:
@@ -536,7 +563,7 @@ class _Scanner:
             if not word:
                 raise _Unparsed
             frame.here_documents.append(
-                _HereDocument(frame.command, len(redirects), operator, word, quoted)
+                _HereDocument(frame.command, len(redirects), operator, word, quoted),
             )
             word = ""
         redirects.append(Redirect(operator, word))
@@ -596,7 +623,10 @@ class _Scanner:
     def _refuse_split(self, operator: str) -> None:
         """Raise when continuations at `pos` split an operator after `operator`."""
         split = _CONTINUATIONS_RE.match(self.text, self.pos)
-        if split and operator + self.text[split.end() : split.end() + 1] in _LONG_OPERATORS:
+        if (
+            split
+            and operator + self.text[split.end() : split.end() + 1] in _LONG_OPERATORS
+        ):
             raise _Unparsed
 
     def _skip_operator(self, frame: _Frame, operator: str) -> None:
@@ -619,7 +649,9 @@ class _Scanner:
         self._skip_operator(frame, operator)
         if operator == "\n":
             # `in` may stand on a later line than `case X`.
-            if frame.command is None or not self.commands[frame.command].is_case_head(2):
+            if frame.command is None or not self.commands[frame.command].is_case_head(
+                2
+            ):
                 self._separate(frame, operator)
         elif operator == "(" and not self._has_content(frame):
             frame.subshells += 1

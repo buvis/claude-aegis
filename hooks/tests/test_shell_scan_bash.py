@@ -59,7 +59,7 @@ PARSED_ROWS = (
     Row(WORDS, "a x \\\n  y\nb", (("a", "x", "y"), B)),
     # Quotes
     Row(WORDS, "a '; b' \"c && n\" d\\ e ''", (("a", "; b", "c && n", "d e", ""),)),
-    Row(WORDS, "'a' \"x\\\"y\\z\"; \\b \"it's\"", (("a", 'x"y\\z'), ("b", "it's"))),
+    Row(WORDS, '\'a\' "x\\"y\\z"; \\b "it\'s"', (("a", 'x"y\\z'), ("b", "it's"))),
     Row(NAMES, "a $'it\\'s; b' ; c $'\\x41\\n'", (A, C)),
     Row(NAMES, "a $$'; b'; c", (A, C)),
     # Redirects
@@ -84,25 +84,44 @@ PARSED_ROWS = (
     Row(WORDS, "if n; then :; elif a x; then b; else :; fi", (N, ("a", "x"), B)),
     Row(WORDS, "while n x; do :; done; until a; do :; done", (("n", "x"), A)),
     Row(NAMES, 'for i in 1; do a "$i"; done; b', (A, B)),
-    Row(WORDS, "{ a if; b then }; }; ! c fi", (("a", "if"), ("b", "then", "}"), ("c", "fi"))),
+    Row(
+        WORDS,
+        "{ a if; b then }; }; ! c fi",
+        (("a", "if"), ("b", "then", "}"), ("c", "fi")),
+    ),
     Row(WORDS, "[[ x == y || x > z ]] || a x", (("a", "x"),)),
     Row(WORDS, "if [[ ( -n 1 || -n 2 ) && -n 3 ]] then a x; fi", (("a", "x"),), (5, 0)),
     Row(WORDS, "[[ ((-n 1)) && (-z '') ]] && a x", (("a", "x"),)),
     # A keyword right after (( )) or ]], without a separator
     Row(WORDS, "if (( 1 )) then a x; fi", (("a", "x"),), (5, 0)),
-    Row(WORDS, "if (( 0 )) then :; elif (( (1 + 1) > 1 )) then b y; fi", (("b", "y"),), (5, 0)),
+    Row(
+        WORDS,
+        "if (( 0 )) then :; elif (( (1 + 1) > 1 )) then b y; fi",
+        (("b", "y"),),
+        (5, 0),
+    ),
     Row(WORDS, "if [[ -n 1 ]] then a x; fi", (("a", "x"),), (5, 0)),
     Row(WORDS, "if [[ -n 1 && -n 2 ]] then b y; fi", (("b", "y"),), (5, 0)),
     Row(WORDS, "if [[ -z 1 || -n 2 ]] then a x; fi", (("a", "x"),), (5, 0)),
     Row(WORDS, 'if [[ -n "a;b" ]] then a x; fi', (("a", "x"),), (5, 0)),
     Row(WORDS, 'if [[ -n "a>b" ]] then b y; else :; fi', (("b", "y"),), (5, 0)),
     Row(WORDS, "if time [[ -n 1 ]] then a x; fi", (("a", "x"),), (5, 0)),
-    Row(WORDS, "if n; then (( 1 )) elif a x; then b y; fi", (N, ("a", "x"), ("b", "y")), (5, 0)),
+    Row(
+        WORDS,
+        "if n; then (( 1 )) elif a x; then b y; fi",
+        (N, ("a", "x"), ("b", "y")),
+        (5, 0),
+    ),
     Row(WORDS, "if n; then [[ -n 1 ]] else a x; fi", (N, ("a", "x")), (5, 0)),
     Row(WORDS, "if [[ -n 1 ]] then (( 1 )) fi; c z", (("c", "z"),), (5, 0)),
     Row(WORDS, "while (( 1 )) do a x; break; done", (("a", "x"),), (5, 0)),
     Row(WORDS, "until [[ -z 1 && -n 2 ]] do b y; break; done", (("b", "y"),), (5, 0)),
-    Row(WORDS, "for i in 1; do a x; [[ -n 1 ]] done; b y", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(
+        WORDS,
+        "for i in 1; do a x; [[ -n 1 ]] done; b y",
+        (("a", "x"), ("b", "y")),
+        (5, 0),
+    ),
     Row(WORDS, "if [[ -z $(a x) ]] then b y; fi", (("a", "x"), ("b", "y")), (5, 0)),
     Row(WORDS, "if (( $(a x)1 )) then b y; fi", (("a", "x"), ("b", "y")), (5, 0)),
     Row(WORDS, "if time [[ -n 1 && -n 2 ]] then b y; fi", (("b", "y"),), (5, 0)),
@@ -111,7 +130,12 @@ PARSED_ROWS = (
     Row(WORDS, ": `if [[ -n 1 ]] then b y; fi`", (("b", "y"),), (5, 0)),
     # A second keyword right after the body keyword
     Row(WORDS, "if [[ -n 1 ]] then ! b y; fi", (("b", "y"),), (5, 0)),
-    Row(WORDS, "if [[ -n 1 ]] then if a x; then b y; fi; fi", (("a", "x"), ("b", "y")), (5, 0)),
+    Row(
+        WORDS,
+        "if [[ -n 1 ]] then if a x; then b y; fi; fi",
+        (("a", "x"), ("b", "y")),
+        (5, 0),
+    ),
     Row(WORDS, "if [[ -n 1 ]] then { b y; }; fi", (("b", "y"),), (5, 0)),
     # case
     Row(WORDS, "case x in y) : ;; (z|x) a x;; esac; b", (("a", "x"), B)),
@@ -205,7 +229,9 @@ class TestScanAgreesWithBash(unittest.TestCase):
     def _assert_bash_makes_the_calls(self, row):
         if self.bash_version < row.bash:
             self.skipTest(f"needs bash {row.bash}: {row.text!r}")
-        self.assertEqual(_count(row.rule, _bash_calls(row.text)), _count(row.rule, row.calls))
+        self.assertEqual(
+            _count(row.rule, _bash_calls(row.text)), _count(row.rule, row.calls)
+        )
 
     def test_parsed_text_has_exactly_the_calls_of_bash(self):
         for row in PARSED_ROWS:
