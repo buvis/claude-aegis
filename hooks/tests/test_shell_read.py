@@ -226,6 +226,36 @@ class TestInvocations(unittest.TestCase):
             )
         self.assert_calls(("rm",), [("rg rm src", [])])
 
+    def test_command_word_is_found_behind_assignments_and_operands(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ("A=b echo rm x", []),
+                ("xargs grep rm x", []),
+                ("timeout 5 grep rm x", []),
+                ('env A=b "rm" x', [("rm", ("x",), 0)]),
+            ],
+        )
+
+    def test_reads_substitutions_and_skips_keywords_and_redirects(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ("echo $(rm x)", [("rm", ("x",), 1)]),
+                ("if rm x; then ls; fi", [("rm", ("x",), 0)]),
+                ("rm x > f", [("rm", ("x",), 0)]),
+            ],
+        )
+
+    def test_asked_wrapper_and_its_command_are_both_calls(self) -> None:
+        self.assert_calls(
+            ("sudo", "rm"),
+            [("sudo rm x", [("sudo", ("rm", "x"), 0), ("rm", ("x",), 0)])],
+        )
+
+    def test_name_asked_twice_gives_each_call_once(self) -> None:
+        self.assert_calls(("rm", "rm"), [("rm x", [("rm", ("x",), 0)])])
+
     def test_text_command_itself_is_a_call(self) -> None:
         self.assert_calls(
             ("rg", "grep"),
@@ -254,6 +284,8 @@ class TestInvocations(unittest.TestCase):
                 ("/bin/farm x", []),
                 ("git-rm rm.sh -rm", []),
                 ("/opt/rm/run x", []),
+                # As in os.path.basename, a trailing slash leaves no name.
+                ("ls /opt/rm/ x", []),
             ],
         )
 
@@ -330,7 +362,7 @@ class TestInvocations(unittest.TestCase):
         self.assert_calls(("rm",), [("a " * 200 + "rm x", [("rm", ("x",), 0)])])
 
     def test_long_command_is_read_in_less_than_a_second(self) -> None:
-        for name in ("git", "find"):
+        for name in ("git", "find", "sudo"):
             word = f"{name} "
             commands = shell_parse.scan_commands(word * (300_000 // len(word)))
             for names, expected in (((name,), 64), (("rm",), 0)):
