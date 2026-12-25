@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: parallel tool calls of one session no longer lose marks, so gateguard does not ask again for facts that the agent already gave.
 - **aegis**: gateguard now treats a state file with a timestamp that is not a finite number as expired; before, its marks never expired or the check failed.
 - **shell-parse**: hooks no longer slow down badly on a very long command that contains many `&` characters.
+- **block-force-push**: a forced push is now denied when it is glued to another command, grouped, inside a substitution or a nested shell command, after a `#` inside a word, or written as `--mirror` or a shortened flag.
+- **block-force-push**: a plain push followed by `rm -f`, `echo git push -f` and `git stash push -f` are no longer denied.
 
 ## [0.5.0] - 2026-12-22
 
