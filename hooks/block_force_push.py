@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Sequence
 from itertools import islice
 
 from _common import allow, block, capture_main, read_input
@@ -21,11 +22,14 @@ from shell_parse import (
     TEXT_COMMANDS,
     Command,
     GitCall,
+    cuts_off_calls,
+    feeds_unknown_reader,
     git_calls,
     peel_words,
     read_commands,
     split_token_segments,
     tokenize,
+    written_texts,
 )
 
 BLOCK_MSG = (
@@ -68,7 +72,9 @@ def is_forced_push(call: GitCall) -> bool:
 def is_force_push(command: str) -> bool:
     """True when the command runs a forced `git push`, nested commands included.
 
-    Only the texts that were read coarsely get the token check as well.
+    Only the texts that were read coarsely, or written into a pipe that may
+    run them, get the token check as well. So does the whole text when a limit
+    cut the reading short, since the unread part may hold the push.
     """
     reading = read_commands(command)
     commands = [*reading.commands]
@@ -79,7 +85,24 @@ def is_force_push(command: str) -> bool:
         commands.extend(reread)
     if any(is_forced_push(call) for call in git_calls(commands)):
         return True
-    return any(map(_is_forced_by_tokens, reading.coarse_texts))
+    # The token checks come last: they are the slow ones on a very long word.
+    texts = [*reading.coarse_texts]
+    if reading.truncated or cuts_off_calls(reading.commands, "git"):
+        texts.append(command)
+    if _substitutes_force_argument(reading.commands):
+        return True
+    if feeds_unknown_reader(command, reading.commands):
+        texts.extend(text for _, text in written_texts(reading.commands))
+    return any(map(_is_forced_by_tokens, texts))
+
+
+def _substitutes_force_argument(commands: Sequence[Command]) -> bool:
+    """True for `git push $(echo -f)`: a substitution writes the force flag."""
+    pushes = {c.command for c in git_calls(commands) if c.subcommand == "push"}
+    return any(
+        command.parent in pushes and any(map(_is_force_argument, text.split()))
+        for command, text in written_texts(commands)
+    )
 
 
 def _read_from_quoted_git(command: Command) -> list[Command] | None:
@@ -91,20 +114,21 @@ def _read_from_quoted_git(command: Command) -> list[Command] | None:
     """
     index, _ = peel_words(command.words)
     if index < len(command.words):
-        if command.words[index].rsplit("/", 1)[-1] in TEXT_COMMANDS:
+        if command.words[index].rsplit("/", 1)[-1].lower() in TEXT_COMMANDS:
             return []
     found = (
         i
         for i, (word, quoted) in enumerate(zip(command.words, command.quoted))
-        if quoted and is_git_token(word)
+        if quoted and is_git_token(word.lower())
     )
     starts = list(islice(found, 65))
     if len(starts) > 64:
         return None
+    # Later words count as quoted, so each re-read gives one call and stays cheap.
     return [
         command._replace(
             words=command.words[i:],
-            quoted=(False, *command.quoted[i + 1 :]),
+            quoted=(False, *(True,) * (len(command.words) - i - 1)),
         )
         for i in starts
     ]
@@ -112,6 +136,8 @@ def _read_from_quoted_git(command: Command) -> list[Command] | None:
 
 def _is_forced_by_tokens(text: str) -> bool:
     """True when any token segment of the text is a forced `git push`."""
+    if "push" not in re.sub(r"""\\\n|["'\\]""", "", text):
+        return False
     tokens = tokenize(text, comments=True)
     if tokens is None:
         # Unparseable command. A force push is unlikely to be unparseable, and
@@ -130,7 +156,8 @@ def main() -> None:
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
     # Quotes, backslashes and line continuations can split the word.
-    if "push" not in re.sub(r"""\\\n|["'\\]""", "", command):
+    # `$'...'` can also spell it with escapes.
+    if "$'" not in command and "push" not in re.sub(r"""\\\n|["'\\]""", "", command):
         allow()
     if is_force_push(command):
         block(BLOCK_MSG)

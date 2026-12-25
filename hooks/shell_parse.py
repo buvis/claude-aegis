@@ -19,6 +19,7 @@ from __future__ import annotations
 import functools
 import re
 import shlex
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from os.path import basename
 from typing import NamedTuple
@@ -46,7 +47,7 @@ _SEPARATOR_ALT = "|".join(
 )
 _SUBSHELL_ALT = "|".join(re.escape(s) for s in _SUBSHELL_OPENERS)
 _SEGMENT_RE = re.compile(
-    f"{re.escape(_PIPE_STDERR)}|{_SEPARATOR_ALT}|{_SUBSHELL_ALT}"
+    f"{re.escape(_PIPE_STDERR)}|{_SEPARATOR_ALT}|{_SUBSHELL_ALT}",
 )
 # Walk a command: a quoted span is skipped (consumed, not captured), a
 # separator or subshell opener (group 1) marks a split point.
@@ -57,7 +58,7 @@ _WALK_RE = re.compile(f"{_QUOTED_RE.pattern}|({_SEGMENT_RE.pattern})")
 # `timeout` in BARE_POSITIONAL_WRAPPERS instead, because each takes an operand
 # that plain flag-peeling cannot express.)
 WRAPPERS = frozenset(
-    {"xargs", "time", "sudo", "command", "env", "nohup", "stdbuf", "doas"}
+    {"xargs", "time", "sudo", "command", "env", "nohup", "stdbuf", "doas"},
 )
 
 # Wrappers whose own command-selecting form takes a value in a SEPARATE token
@@ -85,13 +86,24 @@ _WRITERS = frozenset({"echo", "printf"})
 # A pipe (`|` or `|&`, not `||`) into a subshell.
 _PIPED_SUBSHELL_RE = re.compile(r"(?<!\|)\|&?\s*\(")
 
+# A pipe into a compound command, or a process substitution: the records do not
+# show what reads there.
+_UNTRACED_PIPE_RE = re.compile(
+    r"(?<!\|)\|&?\s*(?:[({]|(?:if|while|until|for|case)\b)|>\(",
+)
+
+# Commands that never run what they read.
+_PLAIN_READERS = frozenset(
+    "cat git grep head jq less pbcopy rg sed sort tail tee wc".split()
+)
+
 # Most calls `invocations` reports for one command. Each call copies the words
 # after it, so without a cap a long run of one name takes quadratic time.
 _MAX_CALLS = 64
 
 # Shells: each runs its `-c` argument, or else the text on its stdin.
 SHELL_NAMES = frozenset(
-    {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "csh", "tcsh"}
+    {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "csh", "tcsh"},
 )
 
 # Long shell flags whose operand is the next word, unless that word starts with
@@ -111,7 +123,7 @@ _GIT_OPERAND_FLAGS = frozenset(
         "--namespace",
         "--config-env",
         "--attr-source",
-    }
+    },
 )
 
 # Redirects whose target is the text itself, not a file name.
@@ -438,7 +450,9 @@ def _group_start(commands: Sequence[Command], end: int, seen: set[int]) -> int:
 
 
 def _upstream(
-    commands: Sequence[Command], number: int | None, seen: set[int]
+    commands: Sequence[Command],
+    number: int | None,
+    seen: set[int],
 ) -> Iterator[Command]:
     """The commands whose output reaches a pipe that starts at `number`: that
     command, the whole of a brace group that it closes, and the stages before.
@@ -465,6 +479,40 @@ def _piped_payloads(left: Command) -> Iterator[Sequence[str]]:
         yield args
     elif name == "cat":
         yield from _here_payloads(left)
+
+
+def written_texts(commands: Sequence[Command]) -> Iterator[tuple[Command, str]]:
+    """Each text that an `echo`, `printf`, `cat` or `tee` of `commands` writes,
+    except text that a redirect sends to a file."""
+    for command in commands:
+        if any(
+            r.operator in (">", ">>") and not r.target.startswith(("/dev/", ">("))
+            for r in command.redirects
+        ):
+            continue
+        name, args = _command_word(command)
+        if name in _WRITERS:
+            yield command, " ".join(args)
+        elif name in ("cat", "tee"):
+            for parts in _here_payloads(command):
+                yield command, " ".join(parts)
+
+
+def feeds_unknown_reader(text: str, commands: Sequence[Command]) -> bool:
+    """Whether `text` may pipe into something that runs what it reads. Listing
+    the runners never ends, so every consumer outside `_PLAIN_READERS` counts."""
+    if _UNTRACED_PIPE_RE.search(_QUOTED_RE.sub("", text)):
+        return True
+    return any(
+        command.previous is not None and _command_word(command)[0] not in _PLAIN_READERS
+        for command in commands
+    )
+
+
+def cuts_off_calls(commands: Sequence[Command], name: str) -> bool:
+    """Whether a command holds so many calls of `name` that some went unread."""
+    counts = Counter(call.command for call in invocations(commands, name))
+    return _MAX_CALLS in counts.values()
 
 
 def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
