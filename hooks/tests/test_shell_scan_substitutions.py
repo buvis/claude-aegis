@@ -5,6 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 
 import shell_parse
+import shell_scan
 from test_shell_scan import _command, _is_parsed, _ScanTestCase
 
 
@@ -459,7 +460,7 @@ class TestScanSubstitutions(_ScanTestCase):
         )
 
     def test_depth_limit_counts_every_recursive_entry(self):
-        self.assertEqual(shell_parse._MAX_DEPTH, 64)
+        self.assertEqual(shell_scan._MAX_DEPTH, 64)
         # (text around the core, number of entries it adds)
         entries = [
             ("$(a {})", 1), ("<(a {})", 1), (">(a {})", 1), ("`a {}`", 1),

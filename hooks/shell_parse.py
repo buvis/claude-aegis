@@ -6,7 +6,10 @@ Two segment splitters exist on purpose. shlex keeps an unspaced separator glued
 to its neighbours at token level (`a&&b` is one token), so token-level
 `split_token_segments` cannot see that split; string-level `split_segments`
 finds it. Use the string-level one whenever a missed separator would hide a
-command."""
+command.
+
+A third reader, `scan_commands` (from `shell_scan`), returns one record per
+command and falls back to a coarse reading for text it cannot parse."""
 
 # Keeps the `X | None` annotations below out of the runtime: the stock macOS
 # `python3` is 3.9, where they raise TypeError at import. The tested floor
@@ -18,11 +21,9 @@ import shlex
 from os.path import basename
 
 # `X as X` marks a re-export.
-from shell_scan import _MAX_DEPTH as _MAX_DEPTH
 from shell_scan import _PIPE_STDERR, SEPARATORS
 from shell_scan import Command as Command
 from shell_scan import Redirect as Redirect
-from shell_scan import _Unparsed as _Unparsed
 from shell_scan import scan_commands as scan_commands
 
 # Matches a single- or double-quoted span. Byte-identical to the regex that
