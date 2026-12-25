@@ -10,6 +10,8 @@ push always takes a deliberate human action and never runs silently.
 Policy: aegis/rules/development-workflow.md (Force Push section).
 """
 
+from __future__ import annotations
+
 import re
 import sys
 from itertools import islice
