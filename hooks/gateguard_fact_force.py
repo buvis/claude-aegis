@@ -29,9 +29,11 @@ from __future__ import annotations
 import fnmatch
 import hashlib
 import json
+import math
 import os
 import re
 import shlex
+import stat
 import sys
 import tempfile
 import time
@@ -57,6 +59,10 @@ READ_HEARTBEAT_SEC = 60
 
 MAX_CHECKED_ENTRIES = 500
 MAX_SESSION_KEYS = 50
+
+MAX_STATE_BYTES = 1024 * 1024
+# The name that `save_state` gets from mkstemp for its temporary file.
+TMP_STATE_NAME = re.compile(r"state-[A-Za-z0-9_-]{1,64}\.json\.tmp\.[a-z0-9_]{8}")
 
 # `git checkout` long options that discard nothing. Every other long option
 # gates: `--ours`, `--theirs` and `--pathspec-from-file` overwrite files, and
@@ -492,17 +498,51 @@ def is_checked(state_file: Path, key: str) -> bool:
     return found
 
 
+def _reject_constant(name: str) -> None:
+    raise ValueError(f"{name} is not JSON")
+
+
+def is_gateguard_state(path: Path) -> bool:
+    """True if path is a regular file that holds gateguard state."""
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_STATE_BYTES:
+            return False
+        with path.open("rb") as f:
+            raw = f.read(MAX_STATE_BYTES + 1)
+        if len(raw) > MAX_STATE_BYTES:  # The file grew after lstat.
+            return False
+        state = json.loads(raw.decode("utf-8"), parse_constant=_reject_constant)
+    except (OSError, ValueError, RecursionError):
+        return False
+    if not isinstance(state, dict) or not isinstance(state.get("checked"), list):
+        return False
+    last_active = state.get("last_active")
+    if isinstance(last_active, float):
+        return math.isfinite(last_active)  # `1e999` parses as infinity.
+    return isinstance(last_active, int) and not isinstance(last_active, bool)
+
+
 def prune_stale_state_files() -> None:
-    """Best-effort cleanup of state files older than 1 hour."""
+    """Best-effort cleanup of state and leftover temporary files older than 1 hour.
+
+    STATE_DIR can hold files of others, so a `state-*.json` file goes only if it
+    holds gateguard state. An interrupted write can leave a temporary file with
+    any content, so there the full name decides.
+    """
     if not STATE_DIR.exists():
         return
     cutoff = time.time() - SESSION_TIMEOUT_SEC * 2
     try:
         for f in STATE_DIR.iterdir():
-            if not f.name.startswith("state-") or not f.name.endswith(".json"):
+            is_tmp = TMP_STATE_NAME.fullmatch(f.name) is not None
+            if not is_tmp and not (f.name.startswith("state-") and f.name.endswith(".json")):
                 continue
             try:
-                if f.stat().st_mtime < cutoff:
+                info = f.lstat()
+                if info.st_mtime >= cutoff:
+                    continue
+                if stat.S_ISREG(info.st_mode) if is_tmp else is_gateguard_state(f):
                     f.unlink()
             except OSError:
                 continue
