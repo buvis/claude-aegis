@@ -326,6 +326,15 @@ class TestIsGateguardState(StateFilesCase):
         self.assertEqual(path.read_bytes(), content)
 
 
+class TestLoadStateTimestamp(StateFilesCase):
+    def test_timestamp_that_is_no_finite_number_counts_as_expired(self):
+        for literal in ("NaN", "Infinity", "-Infinity", "1e999", "1" + "0" * 400):
+            with self.subTest(literal[:12]):
+                content = b'{"checked": ["/a.py"], "last_active": %s}' % literal.encode()
+                path = self.put("state-foo.json", content, age=0)
+                self.assertEqual(gateguard_fact_force.load_state(path)["checked"], [])
+
+
 class TestPruneDeletesOnlyGateguardState(StateFilesCase):
     def prune(self):
         with mock.patch.object(gateguard_fact_force, "STATE_DIR", self.state_dir):

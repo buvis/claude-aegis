@@ -462,7 +462,8 @@ def load_state(state_file: Path) -> dict:
     if not isinstance(state, dict):
         return {"checked": [], "last_active": time.time()}
     last_active = state.get("last_active", 0)
-    if not isinstance(last_active, (int, float)):
+    # The range check is False for NaN, infinity and an integer too big for a float.
+    if not (isinstance(last_active, (int, float)) and abs(last_active) <= sys.float_info.max):
         last_active = 0  # A damaged state file counts as expired.
     if time.time() - last_active > SESSION_TIMEOUT_SEC:
         return {"checked": [], "last_active": time.time()}

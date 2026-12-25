@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: an empty or blank `GATEGUARD_STATE_DIR` now counts as unset, so gateguard uses its default state directory; before, it pruned old state files in the current directory. A leading `~` in the value now expands to the home directory.
 - **aegis**: gateguard now prunes an old `state-*.json` file only if it holds gateguard state; before, it deleted any old file with such a name. It also removes the old temporary files that interrupted writes left in the state directory.
 - **aegis**: parallel tool calls of one session no longer lose marks, so gateguard does not ask again for facts that the agent already gave.
+- **aegis**: gateguard now treats a state file with a timestamp that is not a finite number as expired; before, its marks never expired or the check failed.
 
 ## [0.5.0] - 2026-12-22
 
