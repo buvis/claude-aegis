@@ -142,5 +142,53 @@
     "issue": "The project capsule still lists tasks 5 and 6 as open although both changes are present. Update the progress entry.",
     "file": "docs/dev/project-management/meta/project-capsule.md:7",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Prior R8 is partly resolved. The growth test permits an 8 MiB allocation despite the 1 MiB plus one byte read limit. Use a recording reader to assert the exact read bound and retain the preservation check. This also removes the 64 MiB fixture.",
+    "file": "hooks/tests/test_gateguard_state.py:313",
+    "reason": "single-voice; the test fails when the growth guard is removed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Every remaining `lock_at_each` caller watches one function. Replace `*names`, `of=os`, the nested wrapper factory and `mock.patch.multiple` with an explicit owner, one method name and `mock.patch.object`.",
+    "file": "hooks/tests/test_gateguard_state_lock.py:94",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The timestamp regression passes the mechanical replay despite the previous cycle reproducing the defect. Overlay the revised test on `a99f02ff` and run `python3 -m unittest discover -s hooks/tests -p test_gateguard_state.py -k TestLoadStateTimestamp` to confirm the failing subtests.",
+    "file": "hooks/tests/test_gateguard_state.py:330",
+    "reason": "refuted: under unittest the test fails against a99f02ff (3 failures, 1 OverflowError); the replay ran pytest, which counts a test with failing subtests as passed"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Behavior beyond the spec: `load_state` now expires a state whose `last_active` is not a finite number (and catches ValueError and RecursionError), with its own CHANGELOG entry at CHANGELOG.md:19 that no task asks for",
+    "file": "hooks/gateguard_fact_force.py:464",
+    "reason": "single-voice; the change fixes cycle 1 finding R4, raised by two reviewers"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Dispatch IDs `80f8719c` and `da72c4b6` each have two completion records with different durations. Correcting the metrics producer belongs to Autopilot and falls outside this state-hardening PRD.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:601",
+    "reason": "single-voice; outside this PRD, the metrics writer belongs to autopilot"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "2 touched tests pass against the pre-change code: test_file_that_vanishes_before_its_delete_does_not_stop_the_run (hooks/tests/test_gateguard_state.py) and test_state_file_is_deleted_under_the_one_lock_taken_for_it",
+    "file": "hooks/tests/test_gateguard_state_lock.py",
+    "reason": "both edits only move a mock from os to Path for Python 3.10; the pinned behavior did not change, so passing at the base is expected"
   }
 ]

@@ -609,3 +609,13 @@
 {"id":"6bc65cf3","kind":"pat","task":"9","queued_at":1798192932,"prompt_bytes":7007}
 {"id":"6bc65cf3","ended_at":1798192949,"elapsed_s":17,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798192990,"phase":"review","prd":"00023-harden-gateguard-state-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798193006,"phase":"review","prd":"00023-harden-gateguard-state-v1.md"}
+{"id":"ac8b3378","kind":"bob","task":"review-00023-c2","queued_at":1798193062,"prompt_bytes":30786}
+{"id":"0da7704f","kind":"carl","task":"review-00023-c2","queued_at":1798193062,"prompt_bytes":24161}
+{"id":"0da7704f","ended_at":1798193106,"elapsed_s":44,"outcome":"error","detail":"exit 1"}
+{"id":"80b7f748","kind":"carl","task":"review-00023-c2","queued_at":1798193107,"detail":"retry of 0da7704f"}
+{"id":"80b7f748","ended_at":1798193127,"elapsed_s":20,"outcome":"error","detail":"retry: exit 1"}
+{"id":"ac8b3378","ended_at":1798193129,"elapsed_s":67,"outcome":"ok","detail":null}
+{"id":"ac8b3378","ended_at":1798193274,"elapsed_s":212,"outcome":"ok","detail":null}
+{"id":"80b7f748","ended_at":1798193274,"elapsed_s":167,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798193286,"phase":"done","prd":"00023-harden-gateguard-state-v1.md"}
