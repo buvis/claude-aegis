@@ -41,7 +41,17 @@ from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
 from _common import capture_main, read_input
 from shell_parse import strip_quoted, tokenize
 
-STATE_DIR = Path(os.environ.get("GATEGUARD_STATE_DIR", str(Path.home() / ".claude" / "cache" / "gateguard")))
+
+def resolve_state_dir() -> Path:
+    """Return the GATEGUARD_STATE_DIR path, or the default if unset or blank."""
+    raw = os.environ.get("GATEGUARD_STATE_DIR", "").strip()
+    if not raw:
+        return Path.home() / ".claude" / "cache" / "gateguard"
+    # Not Path.expanduser: it raises on an unknown `~user`; this keeps the text.
+    return Path(os.path.expanduser(raw))
+
+
+STATE_DIR = resolve_state_dir()
 SESSION_TIMEOUT_SEC = 30 * 60
 READ_HEARTBEAT_SEC = 60
 

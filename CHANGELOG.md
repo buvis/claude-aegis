@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **aegis**: a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid Python `re` pattern now blocks each Bash call with a message that names the variable, until the value is corrected or removed; before, gateguard ignored the value with a warning that the host does not show.
 
+### Fixed
+
+- **aegis**: an empty or blank `GATEGUARD_STATE_DIR` now counts as unset, so gateguard uses its default state directory; before, it pruned old state files in the current directory. A leading `~` in the value now expands to the home directory.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
