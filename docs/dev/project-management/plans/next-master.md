@@ -56,12 +56,14 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 >>> 8b. Run PRDs 00023 to 00030 as one batch
    Why: they close the open findings of the QA round of 2026-12-14. No PRD needs a person.
    The backlog review of 2026-12-25 gives GO: `audit-results/backlog-review-2026-12-25.md`.
+   An agent made some choices in these PRDs, not the owner: log entries Q2 to Q7 and Q9 in `intake/processed/00023-qa-round-2026-12-14/discovery.md`. To reverse one, change its PRD before the start.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the eight PRDs are in `prds/done/`. After the push, the four `test` cells and the job `python-3-9` of PRD 00024 are green.
    Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
 8a. Release aegis with the B29 change (waiting for step 8b)
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
+   The release also publishes the changes of step 8b, with the agent choices that step 8b names.
    The release is public. 0.5.0 worked in a live session on 2026-12-24 (step 2).
 8. Run /run-agoge on aegis (waiting for step 8b)
    The release script recommends this run after each release. A run before step 8b would report the open findings of intake 00023 again.
