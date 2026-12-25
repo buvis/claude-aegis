@@ -10,6 +10,7 @@ HOOK = Path(__file__).resolve().parents[1] / "block_force_push.py"
 sys.path.insert(0, str(HOOK.parent))
 
 import block_force_push
+from shell_parse import GitCall, git_calls, read_commands
 
 
 def run_hook(cmd: str) -> subprocess.CompletedProcess[str]:
@@ -206,6 +207,198 @@ class TestRunParity(unittest.TestCase):
         # Near miss: shares the "--force" token but must not be denied.
         self.assertEqual(block_force_push.run(tool_payload("git fetch --force"))[0], 0)
         self.assertEqual(block_force_push.run(tool_payload("git push --force"))[0], 2)
+
+
+class VerdictCase(unittest.TestCase):
+    """Runs the real hook and checks the exit code together with stderr."""
+
+    def assert_denied(self, cmd: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual(r.returncode, 2, cmd)
+        self.assertIn("BLOCKED", r.stderr)
+        self.assertIn("force push", r.stderr)
+
+    def assert_allowed(self, cmd: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), cmd)
+
+
+class TestGluedAndNestedPushes(VerdictCase):
+    def test_denies_push_glued_after_a_semicolon(self) -> None:
+        self.assert_denied("echo a;git push -f")
+
+    def test_denies_push_glued_before_a_semicolon(self) -> None:
+        self.assert_denied("git push --force;echo done")
+
+    def test_denies_push_in_a_subshell(self) -> None:
+        self.assert_denied("(git push -f)")
+
+    def test_denies_push_in_a_command_substitution(self) -> None:
+        self.assert_denied("$(git push -f)")
+
+    def test_denies_push_in_an_assigned_command_substitution(self) -> None:
+        self.assert_denied("x=$(git push -f)")
+
+    def test_denies_push_in_a_bash_c_payload(self) -> None:
+        self.assert_denied('bash -c "git push -f"')
+
+    def test_denies_push_in_an_eval_payload(self) -> None:
+        self.assert_denied('eval "git push -f"')
+
+    def test_denies_force_after_a_hash_inside_a_word(self) -> None:
+        self.assert_denied("git push origin fix#12 --force")
+
+    def test_denies_mirror_push(self) -> None:
+        self.assert_denied("git push --mirror origin")
+
+    def test_denies_shortened_force_with_lease(self) -> None:
+        self.assert_denied("git push --force-with")
+
+    def test_denies_push_run_through_docker_exec(self) -> None:
+        self.assert_denied("docker exec c git push -f")
+
+    def test_denies_push_run_through_sudo(self) -> None:
+        self.assert_denied("sudo -u bob git push -f")
+
+    def test_denies_push_in_a_substitution_inside_a_parameter_default(self) -> None:
+        self.assert_denied("echo ${X:-$(git push -f)}")
+
+    def test_denies_push_in_an_ssh_here_document(self) -> None:
+        self.assert_denied("ssh host <<EOF\ngit push -f\nEOF")
+
+    def test_denies_forced_push_on_either_side_of_a_plain_push(self) -> None:
+        self.assert_denied("git push -f; git push origin master")
+        self.assert_denied("git push origin master; git push -f")
+
+
+class TestHarmlessCommandsNearAPush(VerdictCase):
+    def test_allows_rm_force_on_the_line_after_a_push(self) -> None:
+        self.assert_allowed("git push origin master\nrm -f build.log")
+
+    def test_allows_rm_force_after_a_push_and_a_semicolon(self) -> None:
+        self.assert_allowed("git push origin master; rm -f build.log")
+
+    def test_allows_echo_of_a_force_push(self) -> None:
+        self.assert_allowed("echo git push -f")
+
+    def test_allows_stash_push_with_a_short_f_flag(self) -> None:
+        self.assert_allowed("git stash push -f")
+
+    def test_allows_force_if_includes_without_a_force_flag(self) -> None:
+        self.assert_allowed("git push --force-if-includes")
+
+    def test_allows_plain_pushes_in_the_nested_forms(self) -> None:
+        # Same shapes as the denied nested forms, without a force flag.
+        for cmd in (
+            "(git push origin master)",
+            "x=$(git push origin master)",
+            'bash -c "git push origin master"',
+            "echo ${X:-$(git push origin master)}",
+            "ssh host <<EOF\ngit push origin master\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_allows_plain_push_then_rm_force_beside_a_coarse_payload(self) -> None:
+        exact = "git push origin master; rm -f build.log; "
+        payload = "echo ${X:-$(echo a)}"
+        cmd = f"{exact}bash -c '{payload}'"
+        # Premise: only the payload is coarse, the outer text is read exactly.
+        self.assertEqual(read_commands(cmd).coarse_texts, (payload,))
+        self.assert_allowed(cmd)
+
+
+class TestShortenedFlags(VerdictCase):
+    def test_denies_shortest_mirror_prefix(self) -> None:
+        self.assert_denied("git push --m origin")
+
+    def test_denies_shortest_force_with_lease_prefix(self) -> None:
+        self.assert_denied("git push --force-w origin master")
+
+    def test_denies_force_with_lease_with_a_value(self) -> None:
+        self.assert_denied("git push --force-with-lease=a")
+
+    def test_allows_shortened_force_if_includes(self) -> None:
+        self.assert_allowed("git push --force-i origin master")
+
+    def test_allows_words_that_only_resemble_a_force_flag(self) -> None:
+        for cmd in (
+            "git push -- origin master",
+            "git push --mirrors origin",
+            "git push --force-with-leases origin",
+            "git push --follow-tags origin",
+            "git push origin feature-f",
+            "git push origin +",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+
+class TestIsForcedPush(unittest.TestCase):
+    def only_call(self, command: str) -> GitCall:
+        (call,) = git_calls(read_commands(command).commands)
+        return call
+
+    def test_true_only_for_a_push_with_a_force_argument(self) -> None:
+        for command, forced in (
+            ("git push origin master -f", True),
+            ("git push -uf origin", True),
+            ("git push origin master +dev", True),
+            ("git push", False),
+            ("git push -u origin master", False),
+            ("git fetch -f", False),
+            ("git fetch origin +master", False),
+            ("git stash push -f", False),
+        ):
+            with self.subTest(command=command):
+                call = self.only_call(command)
+                self.assertIs(block_force_push.is_forced_push(call), forced)
+
+
+class TestCoarseAndTruncatedReadings(unittest.TestCase):
+    def crowd_out(self, first: str, last: str) -> str:
+        """Put so many payloads between two commands that the last is unscanned."""
+        fillers = "".join(f'eval "echo {i}"; ' for i in range(300))
+        cmd = f"{first}; {fillers}{last}"
+        self.assertTrue(read_commands(cmd).truncated)
+        return cmd
+
+    def test_coarse_text_gets_the_token_check_as_a_second_opinion(self) -> None:
+        # The words of the push hold no force flag; only the token check sees -f.
+        forced = "git push origin master; rm -f ${X:-$(echo a)}"
+        plain = "git push origin master; rm -r ${X:-$(echo a)}"
+        self.assertEqual(read_commands(forced).coarse_texts, (forced,))
+        self.assertEqual(read_commands(plain).coarse_texts, (plain,))
+        self.assertIs(block_force_push.is_force_push(forced), True)
+        self.assertIs(block_force_push.is_force_push(plain), False)
+
+    def test_every_coarse_text_gets_the_token_check(self) -> None:
+        harmless = "echo ${X:-$(echo a)}"
+        forced = "git push origin master; rm -f ${X:-$(echo a)}"
+        for payloads in ((harmless, forced), (forced, harmless)):
+            with self.subTest(payloads=payloads):
+                cmd = "; ".join(f"bash -c '{p}'" for p in payloads)
+                self.assertCountEqual(read_commands(cmd).coarse_texts, payloads)
+                self.assertIs(block_force_push.is_force_push(cmd), True)
+
+    def test_token_check_keeps_its_present_verdicts(self) -> None:
+        for text, forced in (
+            ("git push -f", True),
+            ("git push origin +master", True),
+            ("git push origin master; rm -f x", True),
+            ("git push origin master", False),
+            ("git push --force-if-includes", False),
+            ("git fetch --force", False),
+            ("", False),
+        ):
+            with self.subTest(text=text):
+                self.assertIs(block_force_push._is_forced_by_tokens(text), forced)
+
+    def test_truncated_reading_denies_only_a_force_push_it_scanned(self) -> None:
+        scanned = self.crowd_out("git push -f", 'eval "git push origin master"')
+        unscanned = self.crowd_out("git push origin master", 'eval "git push -f"')
+        self.assertIs(block_force_push.is_force_push(scanned), True)
+        self.assertIs(block_force_push.is_force_push(unscanned), False)
 
 
 if __name__ == "__main__":
