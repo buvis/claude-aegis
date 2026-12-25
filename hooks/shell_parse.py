@@ -20,6 +20,7 @@ import re
 import shlex
 from collections.abc import Sequence
 from os.path import basename
+from typing import NamedTuple
 
 # `X as X` marks a re-export.
 from shell_scan import _PIPE_STDERR, SEPARATORS
@@ -73,6 +74,13 @@ OPERAND_WRAPPERS: dict[str, frozenset[str]] = {
 # any leading flags, whereas `nice` has no such positional to skip. A wrapper
 # cannot be in both sets.
 BARE_POSITIONAL_WRAPPERS: frozenset[str] = frozenset({"timeout"})
+
+# Commands whose arguments are text or patterns, never a command to run.
+TEXT_COMMANDS = frozenset({"echo", "printf", "rg", "grep"})
+
+# Most calls `invocations` reports for one command. Each call copies the words
+# after it, so without a cap a long run of one name takes quadratic time.
+_MAX_CALLS = 64
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -238,6 +246,42 @@ def peel_words(words: Sequence[str]) -> tuple[int, list[str]]:
         if name in BARE_POSITIONAL_WRAPPERS:
             i += 1  # the wrapper's own bare positional operand (DURATION)
     return min(i, len(words)), wrappers
+
+
+class Invocation(NamedTuple):
+    """One call of a named command. `name` is its lower-case basename, `args`
+    the words after it, `command` the index into the commands given."""
+
+    name: str
+    args: tuple[str, ...]
+    command: int
+
+
+def invocations(commands: Sequence[Command], *names: str) -> tuple[Invocation, ...]:
+    """Find every call of `names` (lower-case basenames) in `commands`.
+
+    Any word can be a call, since an unknown wrapper may run its arguments
+    (`docker exec c rm x`). Two exceptions: a quoted word is a call only as the
+    command word, and in a `TEXT_COMMANDS` command that is not coarse, only the
+    command word is a call. At most `_MAX_CALLS` calls are reported per command.
+    """
+    calls: list[Invocation] = []
+    for number, command in enumerate(commands):
+        words = command.words
+        index, _ = peel_words(words)
+        positions = range(len(words))
+        if not command.coarse and index < len(words):
+            if basename(words[index]).lower() in TEXT_COMMANDS:
+                positions = range(index, index + 1)
+        found = 0
+        for i in positions:
+            name = basename(words[i]).lower()
+            if name in names and (i == index or not command.quoted[i]):
+                calls.append(Invocation(name, tuple(words[i + 1 :]), number))
+                found += 1
+                if found == _MAX_CALLS:
+                    break
+    return tuple(calls)
 
 
 def first_binary(segment: str) -> str:
