@@ -613,3 +613,13 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - `BLOCK_MSG` does not name `--mirror` (the contract keeps the message).
 - Ivan edited through a script, outside the Edit hooks; the diff was then read in full and holds no suppression marker.
 - Pat's 3 LOW findings stay for the review phase (duplicate shortest-prefix tests, `any(map())` shape, docstring wrap).
+
+### Review cycle 1 rework (tasks 10-13)
+
+- Any `echo`/`printf` in a substitution is read as a command, even if nothing runs its output (`x=$(echo git push -f)` is now denied).
+- Any middle pipe stage passes text on; `ssh` reads stdin only with no command after the host.
+- Records do not show where a subshell ends, so a shell after a piped subshell also gets the piped text (over-denial).
+- A 65th quoted `git` word in one command is denied even with no force push; text commands stay exempt.
+- For review cycle 2: substitution `echo` payloads share the 64-payload budget with `bash -c` payloads.
+- For review cycle 2: the 64-call cap of `invocations` fails open for unquoted `git`; `git pu$'sh' -f` passes the push shortcut.
+- For review cycle 2: `echo p | { bash; }`, `echo p | (cat; bash)` and `| sudo -u bob -s` may not be read (not run).
