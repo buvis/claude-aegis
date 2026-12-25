@@ -1,3 +1,4 @@
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -24,14 +25,20 @@ def _command(*words, operator="", keywords=(), quoted=None, previous=None):
 def _is_parsed(command: str) -> bool:
     """False when the scanner gave the text up: it raised _Unparsed, or it
     marked its reading as coarse. Every caller passes text with a word in it,
-    so an empty result is a failure, not a pass."""
+    so an empty result is a failure, not a pass. A coarse reading must still
+    hold every name of the text, in order."""
     try:
         commands = shell_parse.scan_commands(command)
     except shell_parse._Unparsed:
         return False
     if not commands:
         raise AssertionError(f"no command returned for {command!r}")
-    return not any(c.coarse for c in commands)
+    if not any(c.coarse for c in commands):
+        return True
+    kept = " ".join(token for c in commands for token in c.keywords + c.words)
+    if re.findall(r"\w+", kept) != re.findall(r"\w+", command):
+        raise AssertionError(f"coarse reading of {command!r} lost text: {commands!r}")
+    return False
 
 
 class _ScanTestCase(unittest.TestCase):
@@ -104,7 +111,9 @@ class TestScanWords(_ScanTestCase):
 
     def test_lone_backslash_at_the_end_stays(self):
         (command,) = shell_parse.scan_commands("a b\\")
-        self.assertEqual(command.words, ("a", "b\\"))
+        # Whether the lone backslash marks its word as quoted is not specified.
+        self.assertIn(command.quoted, ((False, False), (False, True)))
+        self.assertEqual(command, _command("a", "b\\", quoted=command.quoted))
 
     def test_line_continuation_is_removed_and_does_not_quote(self):
         self.assert_scans(
@@ -159,6 +168,8 @@ class TestScanWords(_ScanTestCase):
             (r"\u41.\u00e95", "A.\u00e95"),
             (r"\U41.\U0001F6005", "A.\U0001f6005"),
             (r"\7.\1018", "\a.A8"),
+            # At most three octal digits; the fourth digit is text.
+            (r"\1011", "A1"),
         ]
         for body, decoded in cases:
             with self.subTest(body=body):
@@ -204,6 +215,12 @@ class TestScanWords(_ScanTestCase):
                     "[[ a && b ]] && c",
                     _command("[[", "a", "&&", "b", "]]"),
                     _command("c", operator="&&"),
+                ),
+                (
+                    "if [[ a && b ]]; then c; fi",
+                    _command("[[", "a", "&&", "b", "]]", keywords=("if",)),
+                    _command("c", operator=";", keywords=("then",)),
+                    _command(operator=";", keywords=("fi",)),
                 ),
             ]
         )
@@ -300,6 +317,7 @@ class TestScanSeparators(_ScanTestCase):
             [
                 ("(a; b)", _command("a", operator="("), _command("b", operator=";")),
                 ("( (a) )", _command("a", operator="(")),
+                ("( ( (a) ) )", _command("a", operator="(")),
                 (
                     "(a) && b",
                     _command("a", operator="("),
@@ -348,6 +366,7 @@ class TestScanSeparators(_ScanTestCase):
     def test_leading_keywords_are_not_words(self):
         self.assert_scans(
             [
+                ("! a b", _command("a", "b", keywords=("!",))),
                 (
                     "if a; then b; fi",
                     _command("a", keywords=("if",)),
@@ -420,6 +439,14 @@ class TestScanSeparators(_ScanTestCase):
                     _command("a", operator=")"),
                     _command(operator=";", keywords=("esac",)),
                     _command("b", operator=";"),
+                ),
+                (
+                    "if x; then case y in a|b) c;; esac; fi",
+                    _command("x", keywords=("if",)),
+                    _command("case", "y", "in", operator=";", keywords=("then",)),
+                    _command("c", operator=")"),
+                    _command(operator=";;", keywords=("esac",)),
+                    _command(operator=";", keywords=("fi",)),
                 ),
             ]
         )
