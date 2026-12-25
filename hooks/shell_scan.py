@@ -8,23 +8,17 @@ import functools
 import re
 from typing import NamedTuple
 
-# The unified separator set: && || ; | & (single `&` closes the A6
-# `sleep 1 & cat file` hole).
-SEPARATORS = ("&&", "||", ";", "|", "&")
-
-# bash's pipe-stderr operator. It is matched FIRST, ahead of the bare `|`, and
-# reported as the plain `|` separator: it is one operator, and a consumer that
-# asks "was this segment introduced by a pipe?" must get the same answer for
-# `a |& b` as for `a | b`. Splitting it into `|` + `&` instead would make the
-# segment start with `&` and hide the real command behind it.
-_PIPE_STDERR = "|&"
-
-# Read as keywords, not words, while the command has no word or redirect yet.
-_KEYWORDS = frozenset(
-    "if then elif else fi do done while until esac ! { }".split()
+from shell_records import (
+    _DESCRIPTOR_RE,
+    _KEYWORDS,
+    _PIPE_STDERR,
+    _REDIRECT_RE,
+    SEPARATORS,
+    Command,
+    Redirect,
+    _Draft,
 )
-# After a leading `time`, bash still expects a command behind these words.
-_TIME_WORDS = _KEYWORDS | {"time", "-p", "--"}
+
 _UNSUPPORTED_COMMANDS = ("coproc", "function")
 # Each of these is a word of its own inside `[[ ... ]]`.
 _TEST_OPERATORS = ("<", ">", "&&", "||")
@@ -52,11 +46,8 @@ _DOUBLE_QUOTED_RE = re.compile(r"[^\"\\$`]+")
 # Longest first. `;&` and `;;&` are matched whole so that they are refused, not
 # read as a separator plus a rest.
 _OPERATOR_RE = re.compile(r";;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]")
-_REDIRECT_RE = re.compile(r"&>>|<<-|<<<|&>|>>|>\||<>|>&|<&|<<|[<>]")
-_DESCRIPTOR_RE = re.compile(r"[0-9]+")
 _BRACKET_RE = re.compile(r"[\[\]]")
 _SUBSCRIPT_RE = re.compile(r"[A-Za-z_]\w*\[")
-_ASSIGNMENT_RE = re.compile(r"[A-Za-z_]\w*(?:\[[\s\S]*\])?\+?=")
 # `$(`, `${`, `$[` and `$$`; bash drops a line continuation after the `$`.
 _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
 _DOLLAR_QUOTE_RE = re.compile(r"\$(?:\\\n)*['\"]")
@@ -108,30 +99,6 @@ _ANSI_C_ESCAPES = {
 }
 
 
-class Redirect(NamedTuple):
-    """One redirect of a command, its target with the quotes removed. The
-    target of a here-document is its body."""
-
-    operator: str
-    target: str
-
-
-class Command(NamedTuple):
-    """One simple command. `operator` introduced it, `quoted[i]` tells whether
-    any part of `words[i]` was quoted, `previous` is the index of the command
-    that pipes into it, `parent` the index of the command that holds its
-    substitution. `coarse` marks a best-effort reading."""
-
-    operator: str
-    keywords: tuple[str, ...]
-    words: tuple[str, ...]
-    quoted: tuple[bool, ...]
-    redirects: tuple[Redirect, ...]
-    parent: int | None
-    previous: int | None
-    coarse: bool
-
-
 class _Unparsed(Exception):
     """The text is malformed, or uses syntax the scanner does not read."""
 
@@ -145,61 +112,6 @@ class _HereDocument(NamedTuple):
     operator: str
     delimiter: str
     quoted: bool
-
-
-class _Draft:
-    """A `Command` under construction."""
-
-    def __init__(self, operator: str, parent: int | None, previous: int | None):
-        self.operator = operator
-        self.parent = parent
-        self.previous = previous
-        self.keywords: list[str] = []
-        self.words: list[str] = []
-        self.quoted: list[bool] = []
-        self.redirects: list[Redirect] = []
-        self.time_words = 0  # length of the leading `time`, `time -p !`, ...
-        self.takes_assignment = True  # the next word can be an assignment
-
-    def add_word(self, word: str, quoted: bool) -> None:
-        is_time_word = word == "time" or (self.words and word in _TIME_WORDS)
-        if is_time_word and not quoted and self.time_words == len(self.words):
-            self.time_words += 1
-        elif not _ASSIGNMENT_RE.match(word):
-            self.takes_assignment = False
-        self.words.append(word)
-        self.quoted.append(quoted)
-
-    def is_loop_head(self) -> bool:
-        """True for `for X` and `select X`, also after `time`. An unquoted `do`
-        starts the loop body there, without a separator."""
-        return (
-            len(self.words) == self.time_words + 2
-            and self.words[-2] in ("for", "select")
-            and not any(self.quoted[-2:])
-            and not self.redirects
-        )
-
-    def is_case_head(self, size: int) -> bool:
-        """True for the first `size` words of `case X in`."""
-        return (
-            len(self.words) == size
-            and self.words[0] == "case"
-            and not self.quoted[0]
-            and not self.redirects
-        )
-
-    def build(self) -> Command:
-        return Command(
-            operator=self.operator,
-            keywords=tuple(self.keywords),
-            words=tuple(self.words),
-            quoted=tuple(self.quoted),
-            redirects=tuple(self.redirects),
-            parent=self.parent,
-            previous=self.previous,
-            coarse=False,
-        )
 
 
 class _Frame:
