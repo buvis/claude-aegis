@@ -9,6 +9,24 @@
       "issue": "File is over the 800-line limit: 915 lines, 833 before this diff, so the breach is older but this change adds 82 lines. The state I/O, lock and pruner section is a natural module to split out later (the design chose no new module). hooks/tests/test_dispatch.py is also over the limit from before (1149 lines)",
       "reason": "older breach; a module split is outside PRD 00023",
       "prd": "00023-harden-gateguard-state-v1.md"
+    },
+    {
+      "type": "open-gap",
+      "issue": "scan_commands still hides a command for a[1 | b <<2]=3 and a[1 #]=3; rm x (open array subscript; bash behaviour not run-verified) and for time a[1 <<2]=3 (time not a prefix, review note N2, PRD 00025)",
+      "severity": "medium",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "open-gap",
+      "issue": "task 3 review MEDIUM unfixed: a[1;<<2]=3 or a[1<newline><<2]=3 followed by rm x still swallows rm x as a here-document body. Suggested fix: raise _Unparsed when a word in assignment position ends with its subscript open (hooks/shell_scan.py _end_word)",
+      "severity": "medium",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "test-gap",
+      "issue": "hooks/shell_scan.py has no test for: unquoted here-document ending in a backslash (the ? in _CONTINUED_LINE_RE prevents an endless loop), [[ 1<2 ]] keeping the word 1, 16161 in an unquoted body, and several subscript accept/refuse forms",
+      "severity": "low",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
     }
   ]
 }
