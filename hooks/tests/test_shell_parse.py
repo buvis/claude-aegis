@@ -2,6 +2,7 @@
 
 import itertools
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -220,6 +221,18 @@ class TestSplitSegments(unittest.TestCase):
         self.assertEqual(len(pairs), 2)
         self.assertEqual(pairs[1][0], "&")
         self.assertEqual(pairs[1][1].strip(), "> file")
+
+    def test_splits_1_mb_of_ampersands_in_less_than_a_second(self) -> None:
+        count = 512 * 1024
+        command = "& " * count
+        start = time.perf_counter()
+        pairs = shell_parse.split_segments(command)
+        elapsed = time.perf_counter() - start
+        # Compared in parts: a diff of two lists this long would flood the output.
+        self.assertEqual(len(pairs), count + 1)
+        self.assertEqual(pairs[0], ("", ""))
+        self.assertEqual(set(pairs[1:]), {("&", " ")})
+        self.assertLess(elapsed, 1.0)
 
 
 class TestSplitTokenSegments(unittest.TestCase):
