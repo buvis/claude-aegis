@@ -4,8 +4,7 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 ## Current state (2026-12-25, supersedes older lines below)
 
-- 00023 progress (dbec33b): tasks 1-4 done (lock, content-checked pruning, empty state dir); 5 (unwritable state dir test) and 6 (CHANGELOG) open.
-- Batch 202612251012: PRD 00023 (harden gateguard state) in wip/; 00024-00030 in backlog/ (shell scanner, force-push and destructive guards by words, scan time bound, bash/edit guard coverage, messages and docs).
+- Batch 202612251012: PRD 00023 (harden gateguard state) done; 00024-00030 in backlog/ (shell scanner, force-push and destructive guards by words, scan time bound, bash/edit guard coverage, messages and docs).
 - PreToolUse checks run through `hooks/dispatch.py`; an internal hook error (also an `OSError` from state IO) blocks the call and names the check (since 0.5.0), it does not fail open.
 - 00023 replaces the "unlocked state write" accepted limitation with an flock.
 - Gates: `dev/bin/release-checks`; tests are `python3 -m unittest discover -s hooks/tests`.
@@ -38,7 +37,20 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 ## Active Work
 
-### Batch 202612141530 (current)
+### Batch 202612251012 (current)
+
+- [x] 00023-harden-gateguard-state-v1 (2 cycles)
+- [ ] 00024-add-linear-shell-scanner-v1
+- [ ] 00025-guard-force-push-by-words-v1
+- [ ] 00026-gate-destructive-commands-by-words-v1
+- [ ] 00027-bound-bash-scan-time-v1
+- [ ] 00028-widen-bash-guard-coverage-v1
+- [ ] 00029-widen-edit-guard-coverage-v1
+- [ ] 00030-correct-messages-and-documents-v1
+
+Observations: the Python 3.10 test fixes of 00023 did not run on 3.10 locally (3.10 `Path.unlink` bypasses a patched `os.unlink`; patch `Path.unlink`), so CI is the check. `gateguard_fact_force.py` is over the 800-line limit (deferred). Carl is unavailable this batch (gemini-3.8-flash rejected).
+
+### Batch 202612141530
 
 - [x] 00008-block-invisible-unicode-v1 (1 cycle)
 - [x] 00010-guard-gateguard-transcript-parse-v1 (1 cycle)
