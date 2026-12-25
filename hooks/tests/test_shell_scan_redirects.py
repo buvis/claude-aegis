@@ -580,6 +580,8 @@ class TestScanRedirects(_ScanTestCase):
             return _redirected(*words, to=to, **fields)._replace(coarse=True)
 
         here = [("<<", "2]=3")]
+        after_newline = (coarse(operator="\n", to=here), coarse("rm", "x", operator="\n"))
+        after_semicolon = coarse("rm", "x", operator=";")
         self.assert_scans(
             [
                 (
@@ -604,6 +606,12 @@ class TestScanRedirects(_ScanTestCase):
                 ("x=1 a[1 ]=3", coarse("x=1", "a[1", "]=3")),
                 ("x=1 y=2 a[1 ]=3", coarse("x=1", "y=2", "a[1", "]=3")),
                 (">f a[1 ]=3; b", coarse("a[1", "]=3", to=[(">", "f")]), coarse("b", operator=";")),
+                # A quoted part does not close the subscript.
+                ('a["1"\n<<2]=3\nrm x', coarse("a[", "1"), *after_newline),
+                ("a['k' #]=3; rm x", coarse("a[", "k", "#]=3"), after_semicolon),
+                # The "]" closes only the inner bracket.
+                ("a[b[1]\n<<2]=3\nrm x", coarse("a[b[1]"), *after_newline),
+                ("a[b[1] #]=3; rm x", coarse("a[b[1]", "#]=3"), after_semicolon),
             ]
         )
 

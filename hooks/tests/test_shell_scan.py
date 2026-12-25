@@ -573,6 +573,10 @@ class TestScanSeparators(_ScanTestCase):
                 "if((1)); then b; fi",
                 "{(a); }",
                 "if\\\n(a); then b; fi",
+                "for x in 1; do(b); done",
+                "if a; then b; else(c); fi",
+                "if a; then b; elif(c); then d; fi",
+                "until(a); do b; done",
             ],
             False,
         )
@@ -586,6 +590,10 @@ class TestScanSeparators(_ScanTestCase):
                 "{ (a); }",
                 "if \\\n(a); then b; fi",
                 "if a; then\n(b); fi",
+                "for x in 1; do (b); done",
+                "if a; then b; else (c); fi",
+                "if a; then b; elif (c); then d; fi",
+                "until (a); do b; done",
                 # The parenthesis touches an operator, not a word.
                 "a;(b)",
                 "a&&(b)",
@@ -602,6 +610,11 @@ class TestScanSeparators(_ScanTestCase):
                 "a | for y do b; done",
                 "time for x do a; done",
                 "time -p for x do a; done",
+                "time ! for x do a; done",
+                "time -- for x do a; done",
+                "for item do rm -rf y; done",
+                "for _a1 do rm -rf y; done",
+                "select item do rm -rf y; done",
             ],
             False,
         )

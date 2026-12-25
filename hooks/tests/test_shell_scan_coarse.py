@@ -438,6 +438,33 @@ class TestNotParsed(_ScanTestCase):
             ]
         )
 
+    def test_do_starts_the_body_after_a_loop_name_of_any_length(self):
+        for loop in ("for", "select"):
+            for name in ("item", "_a1"):
+                self.assert_scans(
+                    [
+                        (
+                            f"{loop} {name} do rm -rf y; done",
+                            _coarse(loop, name),
+                            _coarse("rm", "-rf", "y", operator=";", keywords=("do",)),
+                            _coarse(operator=";", keywords=("done",)),
+                        )
+                    ]
+                )
+
+    def test_do_starts_the_body_of_a_loop_after_time_with_a_bang_or_dashes(self):
+        for option in ("!", "--"):
+            self.assert_scans(
+                [
+                    (
+                        f"time {option} for x do a; done",
+                        _coarse("time", option, "for", "x"),
+                        _coarse("a", operator=";", keywords=("do",)),
+                        _coarse(operator=";", keywords=("done",)),
+                    )
+                ]
+            )
+
     def test_no_input_raises_and_a_reading_is_coarse_as_a_whole(self):
         fragments = (
             "a", "2", " ", "\n", "\\", "'", '"', "$", "`", "(", ")", "$((", "{", "}", "${", "[",

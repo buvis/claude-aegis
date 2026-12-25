@@ -166,7 +166,13 @@ class TestContinuationInsideAnOperator(_ContinuationTestCase):
                     _coarse("a", "${x:-", to=[("<", "")]),
                     _coarse("b", operator="("),
                     _coarse(operator=")", keywords=("}",)),
-                )
+                ),
+                (
+                    "a ${x:->@(b)}",
+                    _coarse("a", "${x:-", to=[(">", "")]),
+                    _coarse("b", operator="("),
+                    _coarse(operator=")", keywords=("}",)),
+                ),
             ]
         )
 
@@ -271,18 +277,30 @@ class TestContinuationInTheCoarseReading(_ScanTestCase):
                 ),
                 # The "#" is the first character of its line.
                 ("x=(1)\n# c \\\nrm -rf y", *_ARRAY, _coarse("#", "c", operator=")"), rm),
+                # The "#" is the first character of the whole text.
+                (
+                    "# c \\\nrm -rf y; x=(1)",
+                    _coarse("#", "c"),
+                    rm,
+                    _coarse("x=", operator=";"),
+                    _coarse("1", operator="("),
+                ),
+                # No blank after the "#".
+                ("x=(1) #note \\\nrm -rf y", *_ARRAY, _coarse("#note", operator=")"), rm),
             ]
         )
 
     def test_a_hash_after_a_blank_or_an_operator_character_begins_a_comment(self):
         for before in (" ", "\t", ";", "&", "|", "(", ")", "<", ">", "`"):
-            text = f"x=(1); a{before}# note \\\nrm -rf y"
-            with self.subTest(command=text):
-                commands = shell_parse.scan_commands(text)
-                self.assertEqual(commands[:2], _ARRAY)
-                self.assertEqual(commands[2].words[0], "a")
-                self.assertIn("note", commands[-2].words)
-                self.assertEqual(commands[-1], _coarse("rm", "-rf", "y", operator="\n"))
+            for comment in ("# note", "#note"):
+                text = f"x=(1); a{before}{comment} \\\nrm -rf y"
+                with self.subTest(command=text):
+                    commands = shell_parse.scan_commands(text)
+                    self.assertEqual(commands[:2], _ARRAY)
+                    self.assertEqual(commands[2].words[0], "a")
+                    held = commands[-2].words + tuple(r.target for r in commands[-2].redirects)
+                    self.assertIn(comment.split()[-1], held)
+                    self.assertEqual(commands[-1], _coarse("rm", "-rf", "y", operator="\n"))
 
     def test_a_hash_inside_a_word_begins_no_comment(self):
         self.assert_scans(
