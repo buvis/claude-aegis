@@ -110,8 +110,11 @@ FIXTURES = [
 
 class TestDenyLineOneIsRecoveryStep(unittest.TestCase):
     def _env(self, state_dir: str | None) -> dict:
-        env = {k: v for k, v in os.environ.items() if k != "_AUTOPILOT_LOOP" and k not in _SESSION_ENV}
-        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k != "_AUTOPILOT_LOOP" and k not in _SESSION_ENV and not k.startswith("GATEGUARD_")
+        }
         if state_dir is not None:
             env["GATEGUARD_STATE_DIR"] = state_dir
         return env

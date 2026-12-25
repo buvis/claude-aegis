@@ -19,6 +19,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HOOK = Path(__file__).resolve().parents[1] / "gateguard_fact_force.py"
 
@@ -39,11 +40,13 @@ class GateGuardTestCase(unittest.TestCase):
     # --- subprocess helpers ---
 
     def _env(self) -> dict:
-        env = {k: v for k, v in os.environ.items() if k not in _SESSION_ENV}
         # Exemptions and operator patterns must come only from the test, never
         # the outer shell.
-        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
-        env.pop("GATEGUARD_BASH_EXTRA_DESTRUCTIVE", None)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in _SESSION_ENV and not k.startswith("GATEGUARD_")
+        }
         env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         return env
 
@@ -391,6 +394,14 @@ class TestMainErrorsPropagate(GateGuardTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        # Set the environment first: the hook binds STATE_DIR at import time
+        # and prunes it. The patch puts the outer environment back.
+        env_patch = mock.patch.dict(os.environ)
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        for k in [k for k in os.environ if k.startswith("GATEGUARD_")]:
+            del os.environ[k]
+        os.environ["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         sys.path.insert(0, str(HOOK.parent))
         try:
             spec = importlib.util.spec_from_file_location("gateguard_fact_force", HOOK)
@@ -399,16 +410,6 @@ class TestMainErrorsPropagate(GateGuardTestCase):
         finally:
             sys.path.remove(str(HOOK.parent))
         self.module.read_input = lambda: {}
-        old_state = os.environ.get("GATEGUARD_STATE_DIR")
-        os.environ["GATEGUARD_STATE_DIR"] = str(self.state_dir)
-        self.addCleanup(self._restore_state_env, old_state)
-
-    @staticmethod
-    def _restore_state_env(old_state):
-        if old_state is None:
-            os.environ.pop("GATEGUARD_STATE_DIR", None)
-        else:
-            os.environ["GATEGUARD_STATE_DIR"] = old_state
 
     def _run_main(self, evaluate=None, **patches):
         self.module.evaluate = evaluate if evaluate is not None else (lambda data: None)
@@ -668,7 +669,12 @@ class TestLineOneAndClosingLine(GateGuardTestCase):
         self._assert_pinned(self.run_hook(payload))
 
 
-_RUN_ENV_KEYS = ("GATEGUARD_STATE_DIR", "GATEGUARD_EXEMPT_GLOBS", *_SESSION_ENV)
+_RUN_ENV_KEYS = (
+    "GATEGUARD_STATE_DIR",
+    "GATEGUARD_EXEMPT_GLOBS",
+    "GATEGUARD_BASH_EXTRA_DESTRUCTIVE",
+    *_SESSION_ENV,
+)
 
 
 def _load_gateguard_module():

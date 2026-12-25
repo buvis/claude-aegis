@@ -110,13 +110,16 @@ def _run(
     state_dir: str | None,
 ) -> subprocess.CompletedProcess[str]:
     hook_path = REPO_ROOT / hook_script
-    env = {k: v for k, v in os.environ.items() if k not in _SESSION_ENV}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in _SESSION_ENV and not k.startswith("GATEGUARD_")
+    }
     env.pop("_AUTOPILOT_LOOP", None)
     if loop_value is not None:
         env["_AUTOPILOT_LOOP"] = loop_value
     if state_dir is not None:
         env["GATEGUARD_STATE_DIR"] = state_dir
-        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
     return subprocess.run(
         [sys.executable, str(hook_path)],
         input=json.dumps(_payload(tool, target, session_id)),

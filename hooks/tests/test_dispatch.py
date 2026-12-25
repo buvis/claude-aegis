@@ -764,12 +764,14 @@ class TestDeadline(_StubBase):
             ("child", close_stdin),
             ("no child", close_stdin_and_allow_no_new_process),
         )
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GATEGUARD_")}
         for label, preexec_fn in cases:
             with self.subTest(label):
                 proc = subprocess.run(
                     [sys.executable, str(dispatch.__file__)],
                     capture_output=True,
                     timeout=10,
+                    env=env,
                     preexec_fn=preexec_fn,
                 )
                 self.assertEqual(proc.returncode, 2, proc.stderr)
@@ -1089,8 +1091,11 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
     def test_real_prefer_tools_and_real_gateguard_block_with_two_reasons_in_a_loop(self):
         command = "cat notes.txt; rm -rf /tmp/scratch"
         payload = {"tool_name": "Bash", "tool_input": {"command": command}}
-        env = {k: v for k, v in os.environ.items() if k not in self._SESSION_ENV}
-        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in self._SESSION_ENV and not k.startswith("GATEGUARD_")
+        }
         env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         env["_AUTOPILOT_LOOP"] = "12345"
         proc = subprocess.run(
@@ -1119,8 +1124,11 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
             },
             "session_id": "overlap",
         }
-        env = {k: v for k, v in os.environ.items() if k not in self._SESSION_ENV}
-        env.pop("GATEGUARD_EXEMPT_GLOBS", None)
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in self._SESSION_ENV and not k.startswith("GATEGUARD_")
+        }
         env.pop("_AUTOPILOT_LOOP", None)
         env["GATEGUARD_STATE_DIR"] = str(self.state_dir)
         proc = subprocess.run(
