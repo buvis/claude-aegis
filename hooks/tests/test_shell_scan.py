@@ -534,6 +534,112 @@ class TestScanSeparators(_ScanTestCase):
             True,
         )
 
+    def test_first_command_after_blank_and_comment_lines_has_no_operator(self):
+        self.assert_scans(
+            [
+                ("# c\necho a", _command("echo", "a")),
+                ("\na", _command("a")),
+                ("\n\n# c\n\na; b", _command("a"), _command("b", operator=";")),
+                ("\nx=1 a", _command("x=1", "a")),
+                ("\na\n\nb", _command("a"), _command("b", operator="\n")),
+                ("\n# c\na | b", _command("a"), _command("b", operator="|", previous=0)),
+            ]
+        )
+
+    def test_leading_newline_does_not_hide_the_operator_of_a_group(self):
+        self.assert_scans(
+            [
+                ("\n(a)", _command("a", operator="(")),
+                (
+                    "# c\n{ a; }",
+                    _command("a", operator="{", keywords=("{",)),
+                    _command(operator=";", keywords=("}",)),
+                ),
+                (
+                    "echo $(\na)",
+                    _command("echo", "$(\na)"),
+                    _command("a", operator="$(", parent=0),
+                ),
+            ]
+        )
+
+    def test_parenthesis_that_touches_a_keyword_is_not_parsed(self):
+        self.assert_parsed(
+            [
+                "!(a)",
+                "if(a); then b; fi",
+                "while(a); do b; done",
+                "if a; then(b); fi",
+                "if((1)); then b; fi",
+                "{(a); }",
+                "if\\\n(a); then b; fi",
+            ],
+            False,
+        )
+        self.assert_parsed(
+            [
+                "! (a)",
+                "if (a); then b; fi",
+                "while (a); do b; done",
+                "if a; then (b); fi",
+                "if ((1)); then b; fi",
+                "{ (a); }",
+                "if \\\n(a); then b; fi",
+                "if a; then\n(b); fi",
+                # The parenthesis touches an operator, not a word.
+                "a;(b)",
+                "a&&(b)",
+            ],
+            True,
+        )
+
+    def test_loop_without_a_list_and_with_do_on_its_line_is_not_parsed(self):
+        self.assert_parsed(
+            [
+                'for x do rm -rf "$x"; done',
+                "select x do rm y; done",
+                "if for x do a; done; then b; fi",
+                "a | for y do b; done",
+                "time for x do a; done",
+                "time -p for x do a; done",
+            ],
+            False,
+        )
+
+    def test_other_loops_and_quoted_loop_words_are_parsed(self):
+        done = _command(operator=";", keywords=("done",))
+        self.assert_scans(
+            [
+                (
+                    "for x in do a; do b; done",
+                    _command("for", "x", "in", "do", "a"),
+                    _command("b", operator=";", keywords=("do",)),
+                    done,
+                ),
+                (
+                    "for x; do a; done",
+                    _command("for", "x"),
+                    _command("a", operator=";", keywords=("do",)),
+                    done,
+                ),
+                (
+                    "for x\ndo a\ndone",
+                    _command("for", "x"),
+                    _command("a", operator="\n", keywords=("do",)),
+                    _command(operator="\n", keywords=("done",)),
+                ),
+                ("echo for x do b", _command("echo", "for", "x", "do", "b")),
+                (
+                    "'for' x do b",
+                    _command("for", "x", "do", "b", quoted=(True, False, False, False)),
+                ),
+                (
+                    "for x 'do' b",
+                    _command("for", "x", "do", "b", quoted=(False, False, True, False)),
+                ),
+            ]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

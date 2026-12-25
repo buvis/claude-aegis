@@ -575,6 +575,76 @@ class TestScanRedirects(_ScanTestCase):
             with self.subTest(outermost=levels):
                 self.assertIs(_is_parsed(f"x <<E\n{_nest(levels, '1')}\nE"), parsed)
 
+    def test_word_that_ends_in_an_open_subscript_is_not_parsed(self):
+        def coarse(*words, to=(), **fields):
+            return _redirected(*words, to=to, **fields)._replace(coarse=True)
+
+        here = [("<<", "2]=3")]
+        self.assert_scans(
+            [
+                (
+                    "a[1\n<<2]=3\nb x",
+                    coarse("a[1"),
+                    coarse(operator="\n", to=here),
+                    coarse("b", "x", operator="\n"),
+                ),
+                (
+                    "a[1;<<2]=3\nrm x",
+                    coarse("a[1"),
+                    coarse(operator=";", to=here),
+                    coarse("rm", "x", operator="\n"),
+                ),
+                ("a[1 #]=3; echo z", coarse("a[1", "#]=3"), coarse("echo", "z", operator=";")),
+                (
+                    "a[1 | b <<2]=3",
+                    coarse("a[1"),
+                    coarse("b", operator="|", previous=0, to=here),
+                ),
+                ("a[1 + 2]=3; b", coarse("a[1", "+", "2]=3"), coarse("b", operator=";")),
+                ("x=1 a[1 ]=3", coarse("x=1", "a[1", "]=3")),
+                ("x=1 y=2 a[1 ]=3", coarse("x=1", "y=2", "a[1", "]=3")),
+                (">f a[1 ]=3; b", coarse("a[1", "]=3", to=[(">", "f")]), coarse("b", operator=";")),
+            ]
+        )
+
+    def test_open_subscript_after_time_or_a_keyword_is_not_parsed(self):
+        def coarse(*words, to=(), **fields):
+            return _redirected(*words, to=to, **fields)._replace(coarse=True)
+
+        for prefix in ("time", "time -p", "time !"):
+            self.assert_scans(
+                [
+                    (
+                        f"{prefix} a[1 <<2]=3\nb x",
+                        coarse(*prefix.split(), "a[1", to=[("<<", "2]=3")]),
+                        coarse("b", "x", operator="\n"),
+                    ),
+                    (
+                        f"{prefix} a[1 #]=3; rm y",
+                        coarse(*prefix.split(), "a[1", "#]=3"),
+                        coarse("rm", "y", operator=";"),
+                    ),
+                ]
+            )
+        self.assert_parsed(["b; a[1 ]=3", "if a[1 ]=3; then b; fi"], False)
+
+    def test_closed_quoted_or_argument_bracket_is_parsed(self):
+        self.assert_scans(
+            [
+                ("a[1]=3 b", _command("a[1]=3", "b")),
+                ('a["1 2"]=3 b', _command("a[1 2]=3", "b", quoted=(True, False))),
+                ("a[b[1]]=3 c", _command("a[b[1]]=3", "c")),
+                ("x=1 a[1]=3 b", _command("x=1", "a[1]=3", "b")),
+                ("time a[1]=3 b", _command("time", "a[1]=3", "b")),
+                ("echo a[1 b", _command("echo", "a[1", "b")),
+                ("time a b[1 c", _command("time", "a", "b[1", "c")),
+                ("echo a[1 <<E\nx\nE", _redirected("echo", "a[1", to=[("<<", "x\n")])),
+                ("[ a ]", _command("[", "a", "]")),
+                ("a\\[1 b", _command("a[1", "b", quoted=(True, False))),
+                ("time a b", _command("time", "a", "b")),
+            ]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

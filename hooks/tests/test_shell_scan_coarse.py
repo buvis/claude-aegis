@@ -246,11 +246,12 @@ class TestNotParsed(_ScanTestCase):
             ]
         )
 
-    def test_continuations_are_deleted_whatever_the_number_of_backslashes(self):
+    def test_continuations_are_deleted_only_after_an_odd_number_of_backslashes(self):
         self.assert_scans(
             [
+                # An even run escapes itself, so the newline separates.
+                ('a "b\\\\\nc', _coarse("a", "b"), _coarse("c", operator="\n")),
                 # The backslashes that are left become blanks; the newline is gone.
-                ('a "b\\\\\nc', _coarse("a", "b", "c")),
                 ('a "b\\\\\\\nc', _coarse("a", "b", "c")),
                 # Single quotes do not protect the pair.
                 ("a 'b\\\nc", _coarse("a", "bc")),
@@ -364,6 +365,76 @@ class TestNotParsed(_ScanTestCase):
             [
                 ('fi "', _coarse(keywords=("fi",))),
                 ('"; >f', _coarse(operator=";", to=[(">", "f")])),
+            ]
+        )
+
+    def test_first_command_after_a_leading_newline_has_no_operator(self):
+        self.assert_scans(
+            [
+                ('\na "b', _coarse("a", "b")),
+                ('\n\nc "; d', _coarse("c"), _coarse("d", operator=";")),
+                ('\n(a "', _coarse("a", operator="(")),
+                ('\n{ a "', _coarse("a", operator="{", keywords=("{",))),
+            ]
+        )
+
+    def test_command_in_a_brace_substitution_has_the_substitution_operator(self):
+        close = _coarse(operator=";", keywords=("}",))
+        for blank in (" ", "\t"):
+            self.assert_scans(
+                [
+                    (f"echo ${{{blank}a; }}", _coarse("echo"), _coarse("a", operator="$("), close),
+                    (
+                        f"c ${{{blank}rm x; }} ${{{blank}b; }}",
+                        _coarse("c"),
+                        _coarse("rm", "x", operator="$("),
+                        close,
+                        _coarse("b", operator="$("),
+                        close,
+                    ),
+                ]
+            )
+
+    def test_do_right_after_a_loop_name_starts_the_body_as_a_new_command(self):
+        done = _coarse(operator=";", keywords=("done",))
+        body = _coarse("a", operator=";", keywords=("do",))
+        self.assert_scans(
+            [
+                (
+                    "for x do rm -rf y; done",
+                    _coarse("for", "x"),
+                    _coarse("rm", "-rf", "y", operator=";", keywords=("do",)),
+                    done,
+                ),
+                (
+                    "select z do b; done",
+                    _coarse("select", "z"),
+                    _coarse("b", operator=";", keywords=("do",)),
+                    done,
+                ),
+                ("time for x do a; done", _coarse("time", "for", "x"), body, done),
+                ("time -p for x do a; done", _coarse("time", "-p", "for", "x"), body, done),
+                (
+                    "if for x do a; done; then b; fi",
+                    _coarse("for", "x", keywords=("if",)),
+                    body,
+                    done,
+                    _coarse("b", operator=";", keywords=("then",)),
+                    _coarse(operator=";", keywords=("fi",)),
+                ),
+                (
+                    "for x do ! { a; }; done",
+                    _coarse("for", "x"),
+                    _coarse("a", operator="{", keywords=("do", "!", "{")),
+                    _coarse(operator=";", keywords=("}",)),
+                    done,
+                ),
+                ("for x do", _coarse("for", "x"), _coarse(operator=";", keywords=("do",))),
+                # Near misses: no loop name stands right before this do.
+                ('for x in do a "', _coarse("for", "x", "in", "do", "a")),
+                ('echo for x do a "', _coarse("echo", "for", "x", "do", "a")),
+                ('for do a "', _coarse("for", "do", "a")),
+                ('for x y do a "', _coarse("for", "x", "y", "do", "a")),
             ]
         )
 

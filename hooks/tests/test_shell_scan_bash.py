@@ -72,6 +72,7 @@ PARSED_ROWS = (
     Row(WORDS, "a x # ; b\nc", (("a", "x"), C)),
     Row(WORDS, "a x#y; b '#' \\# # c", (("a", "x#y"), ("b", "#", "#"))),
     Row(WORDS, "# it's a comment\na;#b\nc", (A, C)),
+    Row(WORDS, "# c\na x", (("a", "x"),)),
     # Here-documents
     Row(WORDS, "a x <<E; b\nc\nE\nc y", (("a", "x"), B, ("c", "y"))),
     Row(WORDS, ": <<E\n$(a x) `b` \\$(c)\nE\nc y", (("a", "x"), B, ("c", "y"))),
@@ -102,6 +103,9 @@ PARSED_ROWS = (
     Row(WORDS, "(( '$(a; echo 1)' ))", (A,), (5, 3)),
     Row(WORDS, 'echo "`a \\"it\'s\\"`"', (("a", "it's"),)),
     Row(WORDS, 'echo "$\\\n(a)"', (A,)),
+    # Line continuations inside a token
+    Row(WORDS, "$\\\n'b' x", (("b", "x"),)),
+    Row(WORDS, "echo $\\\n'\\''; b y #'", (("b", "y"),)),
     # Process substitutions: `read` waits for the line that follows the calls
     Row(WORDS, "read -r x < <(a x; b; echo)", (("a", "x"), B)),
     Row(WORDS, "read -r x < <(echo > >(read -r y; a x; echo)); b", (("a", "x"), B)),
@@ -114,6 +118,15 @@ REFUSED_ROWS = (
     Row(WORDS, "echo ${ a; }", (A,), (5, 3)),
     Row(WORDS, "echo $(cat <<E\nhi\nE)\na", (A,)),
     Row(WORDS, "case x in x) a x;& y) b;; esac", (("a", "x"), B), (4, 0)),
+    Row(WORDS, "cat <<\\\n-E\nbody\nE\nb y", (("b", "y"),)),
+    Row(WORDS, "(\\\n(x<<E))\nb y\nE", (("b", "y"),)),
+    Row(WORDS, "x=(1); echo a\\\\\nb y", (("b", "y"),)),
+    Row(WORDS, "x=(1) # note \\\nb y", (("b", "y"),)),
+    Row(WORDS, "set -- 1; for x do b 1; done", (("b", "1"),)),
+    Row(WORDS, "a[1\n<<2]=3\nb x", (("b", "x"),)),
+    Row(WORDS, "time a[1 <<2]=3\nb x", (("b", "x"),)),
+    Row(WORDS, "!(a x); b", (("a", "x"), B)),
+    Row(WORDS, "if(a x) then b; fi", (("a", "x"), B)),
 )
 
 

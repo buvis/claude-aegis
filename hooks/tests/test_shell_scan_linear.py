@@ -48,6 +48,19 @@ class TestScanIsLinear(unittest.TestCase):
                 shell_parse.scan_commands(text)
                 self.assertLess(time.perf_counter() - start, LIMIT_SECONDS)
 
+    def test_reads_a_long_delimiter_and_many_lines_in_a_substitution_within_the_limit(self):
+        # About 3 MB: one half is the delimiter (twice), one half is the lines.
+        delimiter = "d" * 750_000
+        lines = "x\n" * 750_000
+        shell_parse.scan_commands.cache_clear()
+        start = time.perf_counter()
+        commands = shell_parse.scan_commands(f"a $(b <<{delimiter}\n{lines}{delimiter}\n)")
+        self.assertLess(time.perf_counter() - start, LIMIT_SECONDS)
+        # The text is read exactly; assertTrue keeps the 3 MB out of a failure.
+        self.assertEqual([(c.words[0], c.operator) for c in commands], [("a", ""), ("b", "$(")])
+        self.assertFalse(any(c.coarse for c in commands))
+        self.assertTrue(commands[1].redirects == (shell_parse.Redirect("<<", lines),))
+
     def test_reads_deep_arithmetic_nesting_without_recursion_error(self):
         shell_parse.scan_commands.cache_clear()
         # The text has openers only, so it holds no command.
