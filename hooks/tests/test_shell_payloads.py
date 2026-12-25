@@ -95,6 +95,11 @@ class TestReadCommandsPayloadPositions(unittest.TestCase):
                 "bash +o posix -c 'rm x'",
                 "bash +eo posix -c 'rm x'",
                 "bash +x -c 'rm x'",
+                # o and O take the next word from any place in the group.
+                "bash -euoc pipefail 'rm x'",
+                "bash -oe pipefail -c 'rm x'",
+                "bash -Oe extglob -c 'rm x'",
+                "bash +oe posix -c 'rm x'",
             ]
         )
 
@@ -109,6 +114,7 @@ class TestReadCommandsPayloadPositions(unittest.TestCase):
                 "bash -c +O extglob 'rm x'",
                 "bash -c --rcfile f 'rm x'",
                 "bash -co pipefail 'rm x'",
+                "bash -c -oe pipefail 'rm x'",
                 "bash -cx 'rm x' name 'rm y'",
             ]
         )
@@ -128,6 +134,8 @@ class TestReadCommandsPayloadPositions(unittest.TestCase):
                 "bash -o pipefail script.sh -c x",
                 "bash -eo pipefail script.sh -cx x",
                 "bash -o pipefail 'rm x'",
+                "bash -oe pipefail 'rm x'",
+                "bash -oe pipefail script.sh -c x",
             ]
         )
 

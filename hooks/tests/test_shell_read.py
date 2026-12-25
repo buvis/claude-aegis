@@ -484,6 +484,7 @@ class TestReadCommands(unittest.TestCase):
                 "echo rm x | sudo sh",
                 "echo rm x | docker exec -i c bash",
                 "cat <<< 'rm x' | bash",
+                "echo rm x | tee f | bash",
             ]
         )
         self.assert_payload(
@@ -502,7 +503,7 @@ class TestReadCommands(unittest.TestCase):
                 "cat <<'EOF' | tee f\nrm x\nEOF\n",
                 "cat <<< 'rm x'; bash",
                 "echo rm x && bash",
-                "echo rm x | tee f | bash",
+                "echo rm x | tee f",
                 "bash | echo rm x",
                 "echo | bash",
                 # Only the arguments of echo and the here-documents of cat count.
@@ -626,8 +627,10 @@ class TestReadCommands(unittest.TestCase):
         for text, expected in (
             (nested, ('echo "a', 'echo "b')),
             ('eval ls; echo "a', ('eval ls; echo "a',)),
-            # Reading stops before the coarse payload is scanned.
-            (f"eval 'echo \"a'; {_evals(64)}", ()),
+            # An accepted payload is scanned although a later one is refused.
+            (f"eval 'echo \"a'; {_evals(64)}", ('echo "a',)),
+            # The coarse payload comes too late to be accepted.
+            (f"{_evals(64)}; eval 'echo \"a'", ()),
         ):
             with self.subTest(text=text):
                 self.assertEqual(shell_parse.read_commands(text).coarse_texts, expected)
@@ -643,9 +646,14 @@ class TestReadCommands(unittest.TestCase):
         for count in (65, 70):
             with self.subTest(count=count):
                 text = _evals(count)
+                reading = shell_parse.read_commands(text)
+                self.assertIs(reading.truncated, True)
+                self.assertEqual(reading.texts, (text, *names))
+                self.assertEqual(reading.coarse_texts, ())
+                # Every accepted payload is scanned, and no refused one.
                 self.assertEqual(
-                    shell_parse.read_commands(text),
-                    (shell_parse.scan_commands(text), (text, *names), True, ()),
+                    [command.words for command in reading.commands[count:]],
+                    [(name,) for name in names],
                 )
 
     def test_payload_limit_is_shared_by_the_nested_texts(self) -> None:
@@ -656,6 +664,8 @@ class TestReadCommands(unittest.TestCase):
                 self.assertEqual(len(reading.texts), 65)
                 calls = shell_parse.invocations(reading.commands, "eval")
                 self.assertEqual(len(calls), count)
+                # bash, its evals, and the 63 accepted payloads of those.
+                self.assertEqual(len(reading.commands), 1 + count + 63)
 
     def test_reading_stops_past_a_million_payload_characters(self) -> None:
         a, b = "a", "b"
@@ -678,8 +688,8 @@ class TestReadCommands(unittest.TestCase):
                 # Sizes, because a diff of the texts themselves is very slow.
                 found = [(payload[0], len(payload)) for payload in reading.texts[1:]]
                 self.assertEqual(found, accepted)
-                scanned = len(payloads) + (0 if truncated else len(accepted))
-                self.assertEqual(len(reading.commands), scanned)
+                # One command for each eval and one for each accepted payload.
+                self.assertEqual(len(reading.commands), len(payloads) + len(accepted))
 
     def test_same_text_is_read_from_the_cache(self) -> None:
         self.assertEqual(shell_parse.read_commands.cache_parameters()["maxsize"], 128)

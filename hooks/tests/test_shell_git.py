@@ -75,6 +75,16 @@ class TestGitCalls(unittest.TestCase):
             )
         self.assert_git([("git a$OPTS push", [("a$OPTS", ("push",), 0)])])
 
+    def test_leading_backtick_substitution_is_not_the_subcommand(self) -> None:
+        self.assert_git(
+            [
+                ("git `echo -q` push -f", [("push", ("-f",), 0)]),
+                ("git `opts` -C v `opts` status", [("status", (), 0)]),
+                # Behind the subcommand it is an argument.
+                ("git push `echo -q`", [("push", ("`echo -q`",), 0)]),
+            ]
+        )
+
     def test_git_without_a_subcommand_is_not_a_git_call(self) -> None:
         texts = ["", "git", "git -C", "git -C push", "git --bare", "git $OPTS"]
         texts += ["git -c a=b --no-pager", "gitk push", "git-lfs push", "echo git push"]

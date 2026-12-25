@@ -314,6 +314,77 @@ class TestHarmlessCommandsNearAPush(VerdictCase):
         self.assert_allowed(cmd)
 
 
+class TestPushTextRunByAShell(VerdictCase):
+    """What echo or printf writes and a shell then runs is a command."""
+
+    def assert_only_force_denied(self, shape: str) -> None:
+        """PUSH in the shape stands for a forced push, then for a plain one."""
+        self.assert_denied(shape.replace("PUSH", "git push -f"))
+        self.assert_allowed(shape.replace("PUSH", "git push origin master"))
+
+    def test_denies_echo_in_a_command_substitution(self) -> None:
+        self.assert_only_force_denied("$(echo PUSH)")
+
+    def test_denies_echo_in_a_backtick_substitution(self) -> None:
+        self.assert_only_force_denied("`echo PUSH`")
+
+    def test_denies_eval_of_an_echo_substitution(self) -> None:
+        self.assert_only_force_denied("eval $(echo PUSH)")
+
+    def test_denies_bash_reading_a_process_substitution_of_echo(self) -> None:
+        self.assert_only_force_denied("bash <(echo PUSH)")
+
+    def test_denies_source_of_a_process_substitution_of_echo(self) -> None:
+        self.assert_only_force_denied("source <(echo PUSH)")
+
+    def test_denies_echo_in_a_brace_group_piped_into_bash(self) -> None:
+        self.assert_only_force_denied("{ echo PUSH; } | bash")
+        self.assert_only_force_denied("{ echo ls; echo PUSH; } | bash")
+
+    def test_denies_echo_piped_into_bash_in_a_subshell(self) -> None:
+        self.assert_only_force_denied("echo PUSH | (bash)")
+
+    def test_denies_echo_piped_through_tee_into_bash(self) -> None:
+        self.assert_only_force_denied("echo PUSH | tee log | bash")
+
+    def test_denies_echo_piped_into_xargs_env(self) -> None:
+        self.assert_only_force_denied("echo PUSH | xargs env")
+
+    def test_denies_echo_piped_into_ssh(self) -> None:
+        self.assert_only_force_denied("echo PUSH | ssh host")
+
+    def test_denies_echo_piped_into_a_sudo_shell(self) -> None:
+        self.assert_only_force_denied("echo PUSH | sudo -s")
+
+    def test_denies_echo_piped_into_the_shell_variable(self) -> None:
+        self.assert_only_force_denied("echo PUSH | $SHELL")
+
+    def test_denies_printf_in_a_substitution_run_by_eval(self) -> None:
+        self.assert_only_force_denied("eval $(printf 'PUSH')")
+
+    def test_denies_echo_arguments_joined_into_one_command(self) -> None:
+        self.assert_denied("$(echo 'git push' origin \"-f\")")
+        self.assert_allowed("$(echo 'git push' origin \"master\")")
+
+    def test_allows_echo_of_a_force_push_that_no_shell_runs(self) -> None:
+        for cmd in (
+            "echo git push -f | tee log",
+            "{ echo git push -f; } | cat",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+
+class TestShellOptionOperands(VerdictCase):
+    def test_denies_push_after_an_o_flag_in_the_middle_of_a_c_group(self) -> None:
+        self.assert_denied("bash -euoc pipefail 'git push -f'")
+        self.assert_allowed("bash -euoc pipefail 'git push origin master'")
+
+    def test_denies_push_after_an_o_flag_at_the_start_of_a_group(self) -> None:
+        self.assert_denied("bash -oe pipefail -c 'git push -f'")
+        self.assert_allowed("bash -oe pipefail -c 'git push origin master'")
+
+
 class TestForcedRefspecsAndBundledFlags(VerdictCase):
     def test_denies_plus_refspec_with_an_end_of_options_marker(self) -> None:
         for cmd in ("git push origin -- +master", "git push -- origin +master"):
@@ -402,7 +473,7 @@ class TestIsForcedPush(unittest.TestCase):
 
 class TestCoarseAndTruncatedReadings(VerdictCase):
     def crowd_out(self, first: str, last: str) -> str:
-        """Put so many payloads between two commands that the last is unscanned."""
+        """Put so many payloads between two commands that no later one is accepted."""
         fillers = "".join(f'eval "echo {i}"; ' for i in range(300))
         cmd = f"{first}; {fillers}{last}"
         self.assertTrue(read_commands(cmd).truncated)
@@ -455,8 +526,18 @@ class TestCoarseAndTruncatedReadings(VerdictCase):
     def test_truncated_reading_denies_only_a_force_push_it_scanned(self) -> None:
         scanned = self.crowd_out("git push -f", 'eval "git push origin master"')
         unscanned = self.crowd_out("git push origin master", 'eval "git push -f"')
+        # Premise: the payload with the push was never accepted.
+        self.assertNotIn("git push -f", read_commands(unscanned).texts)
         self.assertIs(block_force_push.is_force_push(scanned), True)
         self.assertIs(block_force_push.is_force_push(unscanned), False)
+
+    def test_denies_accepted_payload_when_later_payloads_hit_the_limit(self) -> None:
+        later = "; ".join(f"ssh h a{i}" for i in range(64))
+        forced = f'bash -c "git push -f"; {later}'
+        # Premise: the 65th payload is one too many.
+        self.assertTrue(read_commands(forced).truncated)
+        self.assert_denied(forced)
+        self.assert_allowed(f'bash -c "git push origin master"; {later}')
 
 
 if __name__ == "__main__":
