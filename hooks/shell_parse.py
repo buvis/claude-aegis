@@ -95,7 +95,7 @@ SHELL_NAMES = frozenset(
 )
 
 # Long shell flags whose operand is the next word, unless that word starts with
-# `-`. `_shell_argument` finds the short ones by their last letter.
+# `-`.
 _SHELL_OPERAND_FLAGS = frozenset({"--rcfile", "--init-file"})
 
 # ssh options that always take the next word.
