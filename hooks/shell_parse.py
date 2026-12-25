@@ -16,9 +16,10 @@ command and falls back to a coarse reading for text it cannot parse."""
 # stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
 from __future__ import annotations
 
+import functools
 import re
 import shlex
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from os.path import basename
 from typing import NamedTuple
 
@@ -81,6 +82,25 @@ TEXT_COMMANDS = frozenset({"echo", "printf", "rg", "grep"})
 # Most calls `invocations` reports for one command. Each call copies the words
 # after it, so without a cap a long run of one name takes quadratic time.
 _MAX_CALLS = 64
+
+# Shells: each runs its `-c` argument, or else the text on its stdin.
+SHELL_NAMES = frozenset(
+    {"bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "csh", "tcsh"}
+)
+
+# Shell flags whose operand is the next word, unless that word starts with `-`.
+_SHELL_OPERAND_FLAGS = frozenset({"-O", "+O", "--rcfile", "--init-file"})
+
+# ssh options that always take the next word.
+_SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
+
+# Redirects whose target is the text itself, not a file name.
+_HERE_OPERATORS = frozenset({"<<", "<<-", "<<<"})
+
+# Most distinct payloads `read_commands` reads, and their most characters
+# together. The outermost text counts toward neither.
+_MAX_PAYLOADS = 64
+_MAX_PAYLOAD_CHARS = 1_000_000
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
@@ -282,6 +302,149 @@ def invocations(commands: Sequence[Command], *names: str) -> tuple[Invocation, .
                 if found == _MAX_CALLS:
                     break
     return tuple(calls)
+
+
+class Reading(NamedTuple):
+    """All commands of a text and of the payloads nested in it. `texts` holds
+    the text, then each distinct payload in first-seen order. `truncated` means
+    a limit stopped the reading, so commands may be missing. `coarse_texts`
+    holds each scanned text that gave a coarse command."""
+
+    commands: tuple[Command, ...]
+    texts: tuple[str, ...]
+    truncated: bool
+    coarse_texts: tuple[str, ...]
+
+
+def _shell_argument(args: Sequence[str]) -> Sequence[str]:
+    """The `-c` argument of a shell called with `args`, as zero or one word."""
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        i += 1
+        if arg in _SHELL_OPERAND_FLAGS:
+            if i < len(args) and not args[i].startswith("-"):
+                i += 1
+        elif not arg.startswith("-"):
+            break
+        elif arg.endswith("c") and not arg.startswith("--"):
+            if i < len(args) and args[i] == "--":
+                i += 1
+            return args[i : i + 1]
+    return ()
+
+
+def _ssh_words(args: Sequence[str]) -> Sequence[str]:
+    """The words after the host of an ssh called with `args`."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in _SSH_OPERAND_FLAGS else 1
+    return args[i + 1 :]
+
+
+def _here_payloads(command: Command) -> Iterator[Sequence[str]]:
+    for redirect in command.redirects:
+        if redirect.operator in _HERE_OPERATORS:
+            yield (redirect.target,)
+
+
+def _command_word(command: Command) -> tuple[str, Sequence[str]]:
+    """The lower-case basename of the command word, and the words after it."""
+    index, _ = peel_words(command.words)
+    if index == len(command.words):
+        return "", ()
+    return basename(command.words[index]).lower(), command.words[index + 1 :]
+
+
+def _piped_payloads(left: Command) -> Iterator[Sequence[str]]:
+    """The text that `left` writes into a pipe, when the words show it."""
+    name, args = _command_word(left)
+    if name in ("echo", "printf"):
+        yield args
+    elif name == "cat":
+        yield from _here_payloads(left)
+
+
+def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
+    """The payloads of commands that count only as the command word."""
+    name, args = _command_word(command)
+    if name == "watch":
+        yield args
+    elif name == "trap":
+        yield args[1:2] if args[:1] == ("--",) else args[:1]
+    elif name == "su":
+        for i, arg in enumerate(args):
+            if arg in ("-c", "--command"):
+                yield args[i + 1 : i + 2]
+            elif arg.startswith("--command="):
+                yield (arg.partition("=")[2],)
+
+
+def _payloads(commands: Sequence[Command]) -> Iterator[Sequence[str]]:
+    """Yield the words of each payload in `commands`, the commands of one text.
+    The words are not joined, so that the caller can check their length first."""
+    for command in commands:
+        shells = invocations((command,), *SHELL_NAMES)
+        for call in shells:
+            yield _shell_argument(call.args)
+        remotes = invocations((command,), "ssh")
+        for call in remotes:
+            yield _ssh_words(call.args)
+        if shells or remotes:
+            yield from _here_payloads(command)
+        if shells and command.previous is not None:
+            yield from _piped_payloads(commands[command.previous])
+        for call in invocations((command,), "eval"):
+            yield call.args
+        yield from _command_word_payloads(command)
+
+
+def _shift(command: Command, offset: int) -> Command:
+    """Move the indexes of `command` from its own text to the whole reading."""
+    parent, previous = command.parent, command.previous
+    return command._replace(
+        parent=None if parent is None else parent + offset,
+        previous=None if previous is None else previous + offset,
+    )
+
+
+@functools.lru_cache(maxsize=128)
+def read_commands(text: str) -> Reading:
+    """Read `text` and, breadth first, each text that its commands run: the
+    argument of `bash -c`, `eval` or `ssh`, a here-document of a shell, a pipe
+    from `echo` into a shell. Reading stops at the first payload past
+    `_MAX_PAYLOADS` or `_MAX_PAYLOAD_CHARS`."""
+    commands: list[Command] = []
+    texts = [text]
+    coarse_texts: list[str] = []
+    seen = {text}
+    remaining = _MAX_PAYLOAD_CHARS
+    truncated = False
+    for current in texts:  # grows while it is read
+        scanned = scan_commands(current)
+        offset = len(commands)
+        commands.extend(_shift(command, offset) for command in scanned)
+        if any(command.coarse for command in scanned):
+            coarse_texts.append(current)
+        for parts in _payloads(scanned):
+            size = sum(map(len, parts)) + len(parts) - 1
+            if size <= 0:
+                continue
+            if size > remaining:
+                truncated = True
+                break
+            payload = " ".join(parts)
+            if payload in seen:
+                continue
+            if len(texts) > _MAX_PAYLOADS:
+                truncated = True
+                break
+            seen.add(payload)
+            texts.append(payload)
+            remaining -= size
+        if truncated:
+            break
+    return Reading(tuple(commands), tuple(texts), truncated, tuple(coarse_texts))
 
 
 def first_binary(segment: str) -> str:
