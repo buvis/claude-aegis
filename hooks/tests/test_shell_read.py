@@ -1,6 +1,7 @@
 """Tests for the readers in hooks/shell_parse.py that take scanned words."""
 
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -154,6 +155,191 @@ class TestPeelWords(unittest.TestCase):
         words = ["/usr/bin/sudo", "A=b", "rm", "-rf"]
         shell_parse.peel_words(words)
         self.assertEqual(words, ["/usr/bin/sudo", "A=b", "rm", "-rf"])
+
+
+class TestInvocations(unittest.TestCase):
+    def assert_calls(
+        self, names: tuple[str, ...], rows: list[tuple[str, list[tuple]]]
+    ) -> None:
+        """Each row is (text, calls), a call is (name, args, command)."""
+        for text, calls in rows:
+            with self.subTest(text=text, names=names):
+                found = shell_parse.invocations(
+                    shell_parse.scan_commands(text), *names
+                )
+                self.assertEqual(
+                    found, tuple(shell_parse.Invocation(*call) for call in calls)
+                )
+
+    def test_finds_the_command_word_by_its_lower_case_basename(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ("/bin/rm x", [("rm", ("x",), 0)]),
+                ("RM x", [("rm", ("x",), 0)]),
+                ('"rm" x', [("rm", ("x",), 0)]),
+                ('"/bin/RM" X "Y z"', [("rm", ("X", "Y z"), 0)]),
+                ("rm", [("rm", (), 0)]),
+            ],
+        )
+
+    def test_finds_an_unquoted_name_behind_other_words(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ("sudo -u root rm x", [("rm", ("x",), 0)]),
+                ("docker exec c rm x", [("rm", ("x",), 0)]),
+                ("docker exec c /bin/RM x", [("rm", ("x",), 0)]),
+                ("find . -exec rm x {} +", [("rm", ("x", "{}", "+"), 0)]),
+            ],
+        )
+
+    def test_quoted_name_is_a_call_only_as_the_command_word(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ('gh issue list --label "rm"', []),
+                ("gh issue list --label rm", [("rm", (), 0)]),
+                ('docker exec c "rm" x', []),
+                # The wrapper is peeled, so the quoted word is the command word.
+                ('sudo "rm" x', [("rm", ("x",), 0)]),
+            ],
+        )
+
+    def test_name_after_a_text_command_is_not_a_call(self) -> None:
+        self.assertEqual(
+            shell_parse.TEXT_COMMANDS, frozenset({"echo", "printf", "rg", "grep"})
+        )
+        for command in ("echo", "printf", "rg", "grep"):
+            self.assert_calls(
+                ("rm",),
+                [
+                    (f"{command} rm x", []),
+                    (f"/usr/bin/{command.upper()} rm x", []),
+                    (f'"{command}" rm x', []),
+                    (f"sudo {command} rm x", []),
+                    # Near misses of a text command.
+                    (f"{command}s rm x", [("rm", ("x",), 0)]),
+                    (f"x{command} rm x", [("rm", ("x",), 0)]),
+                    (f"git {command} rm x", [("rm", ("x",), 0)]),
+                ],
+            )
+        self.assert_calls(("rm",), [("rg rm src", [])])
+
+    def test_text_command_itself_is_a_call(self) -> None:
+        self.assert_calls(
+            ("rg", "grep"),
+            [
+                ("grep x f", [("grep", ("x", "f"), 0)]),
+                ("sudo rg grep src", [("rg", ("grep", "src"), 0)]),
+                ("rg rg", [("rg", ("rg",), 0)]),
+            ],
+        )
+
+    def test_name_after_a_text_command_is_a_call_in_the_coarse_reading(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ('echo "rm x', [("rm", ("x",), 0)]),
+                ('grep a /bin/RM "b c', [("rm", ("b", "c"), 0)]),
+                ('echo "rm x"', []),
+            ],
+        )
+
+    def test_word_that_only_resembles_a_name_is_not_a_call(self) -> None:
+        self.assert_calls(
+            ("rm",),
+            [
+                ("rmdir x", []),
+                ("/bin/farm x", []),
+                ("git-rm rm.sh -rm", []),
+                ("/opt/rm/run x", []),
+            ],
+        )
+
+    def test_every_asked_name_is_found_in_the_order_of_the_words(self) -> None:
+        text = "docker exec c rm x; git rm Y | ls"
+        docker = ("docker", ("exec", "c", "rm", "x"), 0)
+        git = ("git", ("rm", "Y"), 1)
+        rm_x = ("rm", ("x",), 0)
+        rm_y = ("rm", ("Y",), 1)
+        self.assert_calls(("rm", "git", "docker"), [(text, [docker, rm_x, git, rm_y])])
+        self.assert_calls(("rm",), [(text, [rm_x, rm_y])])
+        self.assert_calls(("ls",), [(text, [("ls", (), 2)])])
+        self.assert_calls(("cat",), [(text, [])])
+        self.assert_calls((), [(text, [])])
+
+    def test_command_is_the_index_into_the_given_commands(self) -> None:
+        commands = shell_parse.scan_commands("echo a; rm x; rm y z")
+        self.assertEqual(
+            shell_parse.invocations(commands, "rm"),
+            (
+                shell_parse.Invocation(name="rm", args=("x",), command=1),
+                shell_parse.Invocation(name="rm", args=("y", "z"), command=2),
+            ),
+        )
+        self.assertEqual(
+            shell_parse.invocations(list(commands[2:]), "rm"),
+            (shell_parse.Invocation(name="rm", args=("y", "z"), command=0),),
+        )
+
+    def test_text_without_a_command_word_is_read_without_an_error(self) -> None:
+        self.assert_calls(
+            ("rm", "sudo"),
+            [
+                ("", []),
+                ("A=b", []),
+                # The first command has a redirect and no words.
+                ("> f; rm x", [("rm", ("x",), 1)]),
+                # A wrapper alone is an unquoted word with an asked name.
+                ("sudo", [("sudo", (), 0)]),
+            ],
+        )
+
+    def test_command_after_a_hundred_commands_is_found(self) -> None:
+        commands = shell_parse.scan_commands("git status;" * 100 + "git log -1")
+        calls = shell_parse.invocations(commands, "git")
+        self.assertEqual(len(calls), 101)
+        self.assertEqual([call.command for call in calls], list(range(101)))
+        self.assertEqual(calls[99], ("git", ("status",), 99))
+        self.assertEqual(calls[100], ("git", ("log", "-1"), 100))
+
+    def test_each_command_gives_its_first_64_calls_at_most(self) -> None:
+        for count, expected in ((63, 63), (64, 64), (65, 64), (200, 64)):
+            with self.subTest(count=count):
+                text = "git " * count + "; rm x"
+                calls = shell_parse.invocations(
+                    shell_parse.scan_commands(text), "git", "rm"
+                )
+                self.assertEqual(
+                    calls,
+                    (
+                        *(
+                            ("git", ("git",) * (count - 1 - i), 0)
+                            for i in range(expected)
+                        ),
+                        ("rm", ("x",), 1),
+                    ),
+                )
+
+    def test_limit_is_shared_by_the_names_and_counts_only_calls(self) -> None:
+        both = shell_parse.scan_commands("git rm " * 50)
+        names = [call.name for call in shell_parse.invocations(both, "git", "rm")]
+        self.assertEqual(names, ["git", "rm"] * 32)
+        # Words that are not calls do not use up the limit.
+        self.assert_calls(("rm",), [("a " * 200 + "rm x", [("rm", ("x",), 0)])])
+
+    def test_long_command_is_read_in_less_than_a_second(self) -> None:
+        for name in ("git", "find"):
+            word = f"{name} "
+            commands = shell_parse.scan_commands(word * (300_000 // len(word)))
+            for names, expected in (((name,), 64), (("rm",), 0)):
+                with self.subTest(word=word, names=names):
+                    start = time.perf_counter()
+                    calls = shell_parse.invocations(commands, *names)
+                    elapsed = time.perf_counter() - start
+                    self.assertEqual(len(calls), expected)
+                    self.assertLess(elapsed, 1.0)
 
 
 if __name__ == "__main__":
