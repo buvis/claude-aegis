@@ -67,6 +67,15 @@ _BACKTICKS_RE = re.compile(r"`([^`\\]*(?:\\[\s\S][^`\\]*)*)`")
 _BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$])")
 _QUOTED_BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$\"])")
 
+# The coarse reading: quoting characters are blanks, and a `$` that opens no
+# substitution belongs to its word.
+_QUOTING_TO_BLANKS = str.maketrans("'\"\\", "   ")
+_COARSE_TOKEN_RE = re.compile(
+    rf"(?P<redirect>{_REDIRECT_RE.pattern})"
+    r"|(?P<separator>&&|\|\||\|&|\$\(|[;|&()`\n])"
+    r"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!\())+)"
+)
+
 _ANSI_C_RE = re.compile(r"\$'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
 _ANSI_C_ESCAPE_RE = re.compile(
     r"\\(?:([abefnrtv\\'\"])|([0-7]{1,3})"
@@ -689,9 +698,50 @@ class _Scanner:
             raise _Unparsed
 
 
+def _coarse_commands(text: str) -> tuple[Command, ...]:
+    """A best-effort reading of a text that `_Scanner` refuses. It splits at
+    every separator, also inside quotes, and never raises."""
+    # The added newline ends the last command.
+    text = text.replace("\\\n", "").translate(_QUOTING_TO_BLANKS) + "\n"
+    commands: list[Command] = []
+    draft = _Draft("", None, None)
+    needs_target = False  # the last redirect has no target yet
+    for token in _COARSE_TOKEN_RE.finditer(text):
+        part = token.group()
+        if token.lastgroup == "separator":
+            operator = draft.operator
+            if draft.keywords or draft.words or draft.redirects:
+                commands.append(draft.build()._replace(coarse=True))
+                operator = ""
+            # A newline never replaces another separator.
+            if part != "\n" or not operator:
+                operator = "|" if part == _PIPE_STDERR else part
+            is_piped = operator == "|" and commands
+            draft = _Draft(operator, None, len(commands) - 1 if is_piped else None)
+            needs_target = False
+        elif token.lastgroup == "redirect":
+            draft.redirects.append(Redirect(part, ""))
+            needs_target = True
+        elif needs_target:
+            draft.redirects[-1] = draft.redirects[-1]._replace(target=part)
+            needs_target = False
+        elif part in _KEYWORDS and not draft.words and not draft.redirects:
+            draft.keywords.append(part)
+            if part == "{":
+                draft.operator, draft.previous = "{", None
+        # Drop the file descriptor of a redirect. `2&>f` has none: 2 is a word.
+        elif text[token.end()] not in "<>" or not _DESCRIPTOR_RE.fullmatch(part):
+            draft.words.append(part)
+            draft.quoted.append(False)
+    return tuple(commands)
+
+
 @functools.lru_cache(maxsize=128)
 def scan_commands(command: str) -> tuple[Command, ...]:
     """Read `command` into its simple commands, in the order they start.
-    Raises `_Unparsed` for malformed text and for syntax the scanner does not
-    read."""
-    return _Scanner(command, []).scan()
+    Malformed text, and syntax the scanner does not read, get a best-effort
+    reading: every command of it is `coarse`."""
+    try:
+        return _Scanner(command, []).scan()
+    except _Unparsed:
+        return _coarse_commands(command)
