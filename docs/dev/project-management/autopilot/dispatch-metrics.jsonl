@@ -746,3 +746,10 @@
 {"kind":"handoff","site":"review","edge":"leave","at":1798204403,"phase":"done","prd":"00024-add-linear-shell-scanner-v1.md"}
 {"kind":"handoff","site":"done","edge":"resume","at":1798204421,"phase":"done","prd":"00024-add-linear-shell-scanner-v1.md"}
 {"kind":"handoff","site":"done","edge":"leave","at":1798204456,"phase":"build","prd":"00024-add-linear-shell-scanner-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798204462,"phase":"build","prd":"00025-guard-force-push-by-words-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798204475,"phase":"build","prd":"00025-guard-force-push-by-words-v1.md"}
+{"id":"aca935a0","kind":"ivan","task":"1","queued_at":1798205237,"prompt_bytes":14068}
+{"id":"aca935a0","ended_at":1798205317,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"36b1315a","kind":"pat","task":"1","queued_at":1798205362,"prompt_bytes":15117}
+{"id":"36b1315a","ended_at":1798205394,"elapsed_s":32,"outcome":"ok","detail":"native agent route: sonnet-run.sh cannot save to Keychain"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798205410,"phase":"build","prd":"00025-guard-force-push-by-words-v1.md"}
