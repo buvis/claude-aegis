@@ -554,5 +554,74 @@ class TestCoarseAndTruncatedReadings(VerdictCase):
         self.assert_allowed(f'bash -c "git push origin master"; {later}')
 
 
+class TestQuotedGitBehindAnotherCommand(VerdictCase):
+    """A quoted or escaped `git` that is not the command word is still judged."""
+
+    def assert_only_force_denied(self, git: str) -> None:
+        self.assert_denied(f"{git} push -f")
+        self.assert_allowed(f"{git} push origin master")
+
+    def test_denies_double_quoted_git_after_exec(self) -> None:
+        self.assert_only_force_denied('exec "git"')
+
+    def test_denies_escaped_git_after_exec(self) -> None:
+        self.assert_only_force_denied("exec \\git")
+
+    def test_denies_escaped_git_after_env_unset(self) -> None:
+        self.assert_only_force_denied("env -u X \\git")
+
+    def test_denies_double_quoted_git_after_sudo_user(self) -> None:
+        self.assert_only_force_denied('sudo -u bob "git"')
+
+    def test_denies_double_quoted_git_in_docker_exec(self) -> None:
+        self.assert_only_force_denied('docker exec c "git"')
+
+    def test_denies_quoted_git_with_global_options_before_push(self) -> None:
+        self.assert_only_force_denied('exec "git" -C v -c a=b --no-pager')
+
+    def test_denies_forced_quoted_push_among_plain_ones(self) -> None:
+        plain = 'exec "git" push origin a'
+        self.assert_denied(f'{plain}; exec "git" push -f; {plain}')
+
+    def test_allows_quoted_git_argument_of_a_text_command(self) -> None:
+        for command in ("echo", "printf", "rg", "grep"):
+            with self.subTest(command=command):
+                self.assert_allowed(f'{command} "git" push -f')
+
+    def test_allows_quoted_words_that_are_not_a_git_push(self) -> None:
+        for cmd in (
+            'exec "gitk" push -f',
+            'exec "git" stash push -f',
+            'exec "git" fetch -f',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+
+class TestSplitPushWord(VerdictCase):
+    """Quotes, backslashes and line continuations do not hide the word push."""
+
+    def assert_only_force_denied(self, push: str, flag: str) -> None:
+        self.assert_denied(f"git {push} {flag}")
+        self.assert_allowed(f"git {push} origin master")
+
+    def test_denies_push_split_by_double_quotes(self) -> None:
+        self.assert_only_force_denied('pu"sh"', "-f")
+
+    def test_denies_push_split_by_a_backslash(self) -> None:
+        self.assert_only_force_denied("p\\ush", "--force")
+
+    def test_denies_push_split_by_empty_single_quotes(self) -> None:
+        self.assert_only_force_denied("pu''sh", "--mirror")
+
+    def test_denies_push_split_by_a_line_continuation(self) -> None:
+        self.assert_only_force_denied("pu\\\nsh", "-f")
+
+    def test_allows_split_words_that_do_not_spell_push(self) -> None:
+        for cmd in ('git pu"ll" -f', "git pu''sh-x -f", "git pu\nsh -f"):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+
 if __name__ == "__main__":
     unittest.main()
