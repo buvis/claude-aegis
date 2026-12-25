@@ -179,7 +179,44 @@ class TestSplitSegments(unittest.TestCase):
     def test_separator_inside_a_quoted_span_does_not_split(self) -> None:
         for command in ('echo "a;b"', "echo 'a;b'", 'echo "a&&b"', "echo 'a|b'"):
             with self.subTest(command=command):
-                self.assertEqual(len(shell_parse.split_segments(command)), 1)
+                self.assertEqual(shell_parse.split_segments(command), [("", command)])
+
+    def test_subshell_opener_inside_single_quotes_does_not_split(self) -> None:
+        for command in ("echo '$(date)'", "echo '`date`'"):
+            with self.subTest(command=command):
+                self.assertEqual(shell_parse.split_segments(command), [("", command)])
+
+    def test_unspaced_separator_splits_like_a_spaced_one(self) -> None:
+        cases = [(sep, sep) for sep in shell_parse.SEPARATORS] + [("|&", "|")]
+        for operator, reported in cases:
+            with self.subTest(operator=operator):
+                self.assertEqual(
+                    shell_parse.split_segments(f"true{operator}rm -rf /"),
+                    [("", "true"), (reported, "rm -rf /")],
+                )
+
+    def test_every_backtick_pair_opens_its_own_segment(self) -> None:
+        self.assertEqual(
+            shell_parse.split_segments("echo `a` `rm -rf /`"),
+            [("", "echo "), ("`", "a` "), ("`", "rm -rf /`")],
+        )
+
+    def test_command_after_a_newline_is_kept_and_still_splits(self) -> None:
+        self.assertEqual(
+            shell_parse.split_segments("echo hi\ntrue; rm -rf /"),
+            [("", "echo hi\ntrue"), (";", " rm -rf /")],
+        )
+
+    def test_number_of_splits_is_not_capped(self) -> None:
+        self.assertEqual(
+            shell_parse.split_segments("a; b; c; d; rm -rf /"),
+            [("", "a"), (";", " b"), (";", " c"), (";", " d"), (";", " rm -rf /")],
+        )
+
+    def test_segments_keep_their_surrounding_whitespace(self) -> None:
+        self.assertEqual(
+            shell_parse.split_segments("a  ;  b"), [("", "a  "), (";", "  b")]
+        )
 
     def test_separator_after_a_closed_quote_still_splits(self) -> None:
         pairs = shell_parse.split_segments('echo "a";grep b')
@@ -214,6 +251,12 @@ class TestSplitSegments(unittest.TestCase):
         for command in ("echo hi 2>&1", "echo hi >&2", "sort <&3"):
             with self.subTest(command=command):
                 self.assertEqual(shell_parse.split_segments(command), [("", command)])
+
+    def test_fd_dup_redirect_does_not_hide_the_separators_after_it(self) -> None:
+        self.assertEqual(
+            shell_parse.split_segments("make 2>&1 | tail; rm -rf /"),
+            [("", "make 2>&1 "), ("|", " tail"), (";", " rm -rf /")],
+        )
 
     def test_ampersand_redirect_splits_into_an_ampersand_segment(self) -> None:
         # Chosen behavior: "&>" is read as the "&" separator plus "> file".
