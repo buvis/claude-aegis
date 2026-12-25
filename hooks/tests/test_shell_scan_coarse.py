@@ -206,6 +206,36 @@ class TestNotParsed(_ScanTestCase):
             ]
         )
 
+    def test_digits_before_an_ampersand_redirect_stay_an_argument(self):
+        self.assert_scans(
+            [
+                ('rm "2&>f', _coarse("rm", "2", to=[("&>", "f")])),
+                ('rm "2&>>f', _coarse("rm", "2", to=[("&>>", "f")])),
+                ('rm "12&>f 3', _coarse("rm", "12", "3", to=[("&>", "f")])),
+            ]
+        )
+
+    def test_a_digit_target_survives_when_another_redirect_touches_it(self):
+        self.assert_scans(
+            [
+                ('a ">&2>f', _coarse("a", to=[(">&", "2"), (">", "f")])),
+                ('a ">2>>f b', _coarse("a", "b", to=[(">", "2"), (">>", "f")])),
+                ('a "1>&2 2>f', _coarse("a", to=[(">&", "2"), (">", "f")])),
+            ]
+        )
+
+    def test_only_space_and_tab_separate_coarse_words(self):
+        for character in "\r\f\v\u00a0":
+            self.assert_scans(
+                [
+                    (f'a "b{character}c\td', _coarse("a", f"b{character}c", "d")),
+                    (f'a "{character}b{character}', _coarse("a", f"{character}b{character}")),
+                    (f'a ">f{character}g', _coarse("a", to=[(">", f"f{character}g")])),
+                    (f'a "; {character}', _coarse("a"), _coarse(character, operator=";")),
+                    (f'if{character} a "', _coarse(f"if{character}", "a")),
+                ]
+            )
+
     def test_continuations_are_deleted_and_quoting_characters_become_blanks(self):
         self.assert_scans(
             [
@@ -215,6 +245,30 @@ class TestNotParsed(_ScanTestCase):
                 ('a "b # c\td', _coarse("a", "b", "#", "c", "d")),
             ]
         )
+
+    def test_continuations_are_deleted_whatever_the_number_of_backslashes(self):
+        self.assert_scans(
+            [
+                # The backslashes that are left become blanks; the newline is gone.
+                ('a "b\\\\\nc', _coarse("a", "b", "c")),
+                ('a "b\\\\\\\nc', _coarse("a", "b", "c")),
+                # Single quotes do not protect the pair.
+                ("a 'b\\\nc", _coarse("a", "bc")),
+            ]
+        )
+
+    def test_a_keyword_after_a_redirect_stays_a_word(self):
+        for keyword in "if then elif else fi do done while until esac ! { }".split():
+            self.assert_scans(
+                [
+                    (f'>f {keyword} a "', _coarse(keyword, "a", to=[(">", "f")])),
+                    (
+                        f'x "; if >f {keyword} a',
+                        _coarse("x"),
+                        _coarse(keyword, "a", operator=";", keywords=("if",), to=[(">", "f")]),
+                    ),
+                ]
+            )
 
     def test_only_leading_keywords_move_out_of_the_words(self):
         for keyword in "if then elif else fi do done while until esac ! { }".split():
@@ -265,6 +319,42 @@ class TestNotParsed(_ScanTestCase):
                 ),
                 # The operator is "{", so the command does not point to the pipe.
                 ('a "| { b', _coarse("a"), _coarse("b", operator="{", keywords=("{",))),
+            ]
+        )
+
+    def test_pipe_with_stderr_is_a_pipe(self):
+        self.assert_scans(
+            [
+                ('a "|& b', _coarse("a"), _coarse("b", operator="|", previous=0)),
+                (
+                    'a "; b|&c |& d',
+                    _coarse("a"),
+                    _coarse("b", operator=";"),
+                    _coarse("c", operator="|", previous=1),
+                    _coarse("d", operator="|", previous=2),
+                ),
+            ]
+        )
+
+    def test_brace_among_other_keywords_sets_the_operator(self):
+        for keywords in (("!", "{"), ("{", "!"), ("if", "!", "{")):
+            self.assert_scans(
+                [
+                    (
+                        f'a "| {" ".join(keywords)} b',
+                        _coarse("a"),
+                        _coarse("b", operator="{", keywords=keywords),
+                    )
+                ]
+            )
+
+    def test_a_later_separator_replaces_a_newline(self):
+        self.assert_scans(
+            [
+                ('a "\n| b', _coarse("a"), _coarse("b", operator="|", previous=0)),
+                ('a "\n|\nb', _coarse("a"), _coarse("b", operator="|", previous=0)),
+                ('a "\n; b', _coarse("a"), _coarse("b", operator=";")),
+                ('a "\n\n&& b', _coarse("a"), _coarse("b", operator="&&")),
             ]
         )
 
