@@ -1,5 +1,6 @@
 """Tests for the readers in hooks/shell_parse.py that take scanned words."""
 
+import shlex
 import sys
 import time
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import shell_parse
+from test_shell_scan import _command
 
 
 class TestPeelWords(unittest.TestCase):
@@ -372,6 +374,331 @@ class TestInvocations(unittest.TestCase):
                     elapsed = time.perf_counter() - start
                     self.assertEqual(len(calls), expected)
                     self.assertLess(elapsed, 1.0)
+
+
+def _evals(count: int) -> str:
+    """count eval commands, each with its own payload: n0, n1, ..."""
+    return "; ".join(f"eval n{i}" for i in range(count))
+
+
+class TestReadCommands(unittest.TestCase):
+    def assert_payload(self, texts: list[str], payload: str = "rm x") -> None:
+        """payload is the only payload of each text, and its rm is read."""
+        for text in texts:
+            with self.subTest(text=text):
+                reading = shell_parse.read_commands(text)
+                self.assertEqual(reading.texts, (text, payload))
+                self.assertIs(reading.truncated, False)
+                self.assertEqual(reading.coarse_texts, ())
+                top = len(shell_parse.scan_commands(text))
+                calls = shell_parse.invocations(reading.commands[top:], "rm")
+                self.assertEqual([call.args for call in calls], [("x",)])
+
+    def assert_no_payload(self, texts: list[str]) -> None:
+        for text in texts:
+            with self.subTest(text=text):
+                self.assertEqual(
+                    shell_parse.read_commands(text),
+                    (shell_parse.scan_commands(text), (text,), False, ()),
+                )
+
+    def assert_payloads(self, rows: list[tuple[str, list[str]]]) -> None:
+        """Each row is (text, payloads), the payloads in any order."""
+        for text, payloads in rows:
+            with self.subTest(text=text):
+                reading = shell_parse.read_commands(text)
+                self.assertEqual(reading.texts[0], text)
+                self.assertCountEqual(reading.texts[1:], payloads)
+
+    def test_text_without_a_payload_is_its_own_reading(self) -> None:
+        self.assertEqual(
+            shell_parse.read_commands(""),
+            shell_parse.Reading(
+                commands=(), texts=("",), truncated=False, coarse_texts=()
+            ),
+        )
+        self.assert_no_payload(["rm x", "ls; git log | cat"])
+
+    def test_argument_of_a_shell_c_flag_is_read(self) -> None:
+        self.assert_payload(
+            [
+                "bash -c 'rm x'",
+                "bash -xc 'rm x'",
+                "bash -x -c 'rm x'",
+                "bash -c -- 'rm x'",
+                "bash -O extglob -c 'rm x'",
+                "bash +O extglob -c 'rm x'",
+                "bash --rcfile f -c 'rm x'",
+                "bash --init-file f -c 'rm x'",
+                "bash --norc -c 'rm x'",
+                "bash -c 'rm x' name 'rm y'",
+                "sudo /bin/BASH -c 'rm x'",
+                "docker exec c bash -c 'rm x'",
+                "echo \"$(bash -c 'rm x')\"",
+            ]
+        )
+
+    def test_shell_without_a_c_argument_has_no_payload(self) -> None:
+        self.assert_no_payload(
+            [
+                "bash",
+                "bash -c",
+                "bash -c ''",
+                "bash -x 'rm x'",
+                "bash --norc 'rm x'",
+                "bash -O extglob 'rm x'",
+                "bash script -c 'rm x'",
+                "echo bash -c 'rm x'",
+            ]
+        )
+
+    def test_every_shell_name_is_read_and_a_similar_name_is_not(self) -> None:
+        names = "bash sh zsh dash ksh ash mksh fish csh tcsh".split()
+        self.assertEqual(shell_parse.SHELL_NAMES, frozenset(names))
+        for name in names:
+            self.assert_payload([f"{name} -c 'rm x'", f"echo rm x | {name}"])
+            self.assert_no_payload([f"{name}ful -c 'rm x'", f"my{name} <<< 'rm x'"])
+
+    def test_here_document_and_here_string_of_a_shell_or_ssh_are_read(self) -> None:
+        for call in ("bash", "docker exec -i c sh", "ssh host", "ssh -p 22 host"):
+            self.assert_payload([f"{call} <<< 'rm x'"])
+            self.assert_payload(
+                [
+                    f"{call} <<EOF\nrm x\nEOF\n",
+                    f"{call} <<'EOF'\nrm x\nEOF",
+                    f"{call} <<-EOF\n\trm x\n\tEOF\n",
+                ],
+                "rm x\n",
+            )
+            self.assert_no_payload(
+                [f"{call} < 'rm x'", f"{call} > 'rm x'", f"{call} <<EOF\nEOF\n"]
+            )
+
+    def test_text_piped_into_a_shell_is_read(self) -> None:
+        self.assert_payload(
+            [
+                "echo rm x | bash",
+                "echo 'rm x' | bash -s",
+                "printf 'rm x' | bash",
+                "sudo /bin/echo rm x | bash",
+                "echo rm x | sudo sh",
+                "echo rm x | docker exec -i c bash",
+                "cat <<< 'rm x' | bash",
+            ]
+        )
+        self.assert_payload(
+            [
+                "cat <<'EOF' | bash\nrm x\nEOF",
+                "cat <<EOF | docker exec -i c sh\nrm x\nEOF\n",
+                "cat <<-EOF | bash\n\trm x\n\tEOF\n",
+            ],
+            "rm x\n",
+        )
+
+    def test_text_that_is_not_piped_into_a_shell_is_not_read(self) -> None:
+        self.assert_no_payload(
+            [
+                "cat > f <<'EOF'\nrm x\nEOF\n",
+                "cat <<'EOF' | tee f\nrm x\nEOF\n",
+                "cat <<< 'rm x'; bash",
+                "echo rm x && bash",
+                "echo rm x | tee f | bash",
+                "bash | echo rm x",
+                "echo | bash",
+                # Only the arguments of echo and the here-documents of cat count.
+                "echo <<< 'rm x' | bash",
+                "cat 'rm x' | bash",
+                "cat < 'rm x' | bash",
+                "grep a <<< 'rm x' | bash",
+                "echos 'rm x' | bash",
+            ]
+        )
+
+    def test_arguments_of_eval_are_read(self) -> None:
+        self.assert_payload(
+            ["eval rm x", "eval 'rm x'", "eval 'rm' \"x\"", "ls && eval rm x"]
+        )
+        self.assert_no_payload(["eval", "eval ''", "evaluate 'rm x'", "echo eval rm x"])
+
+    def test_words_after_the_ssh_host_are_read(self) -> None:
+        self.assert_payload(
+            [
+                "ssh host rm x",
+                "ssh host 'rm x'",
+                'ssh -p 22 host "rm x"',
+                "ssh -p22 host rm x",
+                "ssh -v -p 22 -i key user@host rm x",
+                "docker exec c ssh host 'rm x'",
+            ]
+        )
+        self.assert_no_payload(
+            ["ssh", "ssh host", "ssh -p 22 'rm x'", "ssh -v 'rm x'", "sshd host 'rm x'"]
+        )
+
+    def test_only_an_ssh_option_with_an_operand_takes_the_next_word(self) -> None:
+        for letter in "BbcDEeFIiJLlmOoPpQRSWw":
+            self.assert_payload([f"ssh -{letter} value host 'rm x'"])
+        for letter in "46AaCfGgKkMNnqsTtVvXxYy":
+            self.assert_payload([f"ssh -{letter} host 'rm x'"])
+
+    def test_watch_trap_and_su_are_read_as_the_command_word(self) -> None:
+        self.assert_payload(
+            [
+                "watch rm x",
+                "sudo watch 'rm x'",
+                "trap 'rm x' EXIT",
+                "trap -- 'rm x' EXIT INT",
+                "su -c 'rm x'",
+                "su - root -c 'rm x'",
+                "su root --command 'rm x'",
+                "sudo su --command='rm x' root",
+            ]
+        )
+
+    def test_watch_trap_and_su_elsewhere_or_without_a_text_are_not_read(self) -> None:
+        self.assert_no_payload(
+            [
+                "docker exec c watch 'rm x'",
+                "docker exec c trap 'rm x' EXIT",
+                "docker exec c su -c 'rm x'",
+                "watch",
+                "trap",
+                "trap --",
+                "su 'rm x'",
+                "su -c",
+                "su --commands='rm x'",
+                "watchman 'rm x'",
+                "trapped 'rm x'",
+                "sum -c 'rm x'",
+            ]
+        )
+
+    def test_every_payload_of_a_text_is_read(self) -> None:
+        self.assert_payloads(
+            [
+                ("echo ls | bash -c 'rm x' <<< pwd", ["ls", "rm x", "pwd"]),
+                ("bash <<< ls <<< 'rm x'", ["ls", "rm x"]),
+                ("cat <<< ls <<< 'rm x' | bash", ["ls", "rm x"]),
+                ("ssh host ls <<< 'rm x'", ["ls", "rm x"]),
+                ("eval ls 'a; rm x'", ["ls a; rm x"]),
+                ("watch -n 5 'rm x'", ["-n 5 rm x"]),
+                ("eval ls; su -c 'rm x'; trap pwd EXIT", ["ls", "rm x", "pwd"]),
+            ]
+        )
+
+    def test_eight_nested_levels_are_read(self) -> None:
+        levels = ["rm x"]
+        for _ in range(8):
+            levels.append(f"bash -c {shlex.quote(levels[-1])}")
+        reading = shell_parse.read_commands(levels[-1])
+        self.assertEqual(reading.texts, tuple(reversed(levels)))
+        self.assertIs(reading.truncated, False)
+        self.assertEqual(
+            shell_parse.invocations(reading.commands, "rm"), (("rm", ("x",), 8),)
+        )
+
+    def test_texts_are_read_once_in_first_seen_order(self) -> None:
+        text = "eval 'eval c'; eval b; eval b; eval 'eval c'"
+        reading = shell_parse.read_commands(text)
+        self.assertEqual(reading.texts, (text, "eval c", "b", "c"))
+        self.assertEqual(
+            [command.words for command in reading.commands[4:]],
+            [("eval", "c"), ("b",), ("c",)],
+        )
+
+    def test_parent_and_previous_point_into_the_whole_reading(self) -> None:
+        reading = shell_parse.read_commands("ls; eval 'a | b'; eval 'echo $(c)'")
+        self.assertEqual(
+            reading.commands,
+            (
+                _command("ls"),
+                _command("eval", "a | b", operator=";", quoted=(False, True)),
+                _command("eval", "echo $(c)", operator=";", quoted=(False, True)),
+                _command("a"),
+                _command("b", operator="|", previous=3),
+                _command("echo", "$(c)"),
+                _command("c", operator="$(", parent=5),
+            ),
+        )
+
+    def test_coarse_texts_holds_each_text_with_a_coarse_reading(self) -> None:
+        nested = "eval 'echo \"a'; eval ls; eval 'echo \"b'"
+        for text, expected in (
+            (nested, ('echo "a', 'echo "b')),
+            ('eval ls; echo "a', ('eval ls; echo "a',)),
+            # Reading stops before the coarse payload is scanned.
+            (f"eval 'echo \"a'; {_evals(64)}", ()),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(shell_parse.read_commands(text).coarse_texts, expected)
+
+    def test_reading_stops_at_the_65th_distinct_payload(self) -> None:
+        names = tuple(f"n{i}" for i in range(64))
+        for text in (_evals(64), _evals(64) + "; eval n0; eval ''"):
+            with self.subTest(text=text):
+                reading = shell_parse.read_commands(text)
+                self.assertIs(reading.truncated, False)
+                self.assertEqual(reading.texts, (text, *names))
+                self.assertEqual(reading.commands[-1].words, ("n63",))
+        for count in (65, 70):
+            with self.subTest(count=count):
+                text = _evals(count)
+                self.assertEqual(
+                    shell_parse.read_commands(text),
+                    (shell_parse.scan_commands(text), (text, *names), True, ()),
+                )
+
+    def test_payload_limit_is_shared_by_the_nested_texts(self) -> None:
+        for count, truncated in ((63, False), (64, True)):
+            with self.subTest(count=count):
+                reading = shell_parse.read_commands(f"bash -c '{_evals(count)}'")
+                self.assertIs(reading.truncated, truncated)
+                self.assertEqual(len(reading.texts), 65)
+                calls = shell_parse.invocations(reading.commands, "eval")
+                self.assertEqual(len(calls), count)
+
+    def test_reading_stops_past_a_million_payload_characters(self) -> None:
+        a, b = "a", "b"
+        for payloads, accepted, truncated in (
+            ([a * 1_000_000], [(a, 1_000_000)], False),
+            ([a * 1_000_001, b], [], True),
+            ([a * 600_000, b * 400_000], [(a, 600_000), (b, 400_000)], False),
+            ([a * 600_000, b * 400_001], [(a, 600_000)], True),
+            # The space between two arguments counts.
+            ([a * 499_999 + " " + b * 500_000], [(a, 1_000_000)], False),
+            ([a * 500_000 + " " + b * 500_000], [], True),
+            # A repeat adds nothing, but it must fit in what is left.
+            ([a * 400_000] * 2 + [b * 600_000], [(a, 400_000), (b, 600_000)], False),
+            ([a * 600_000] * 2, [(a, 600_000)], True),
+        ):
+            with self.subTest(sizes=[len(payload) for payload in payloads]):
+                text = "; ".join(f"eval {payload}" for payload in payloads)
+                reading = shell_parse.read_commands(text)
+                self.assertIs(reading.truncated, truncated)
+                # Sizes, because a diff of the texts themselves is very slow.
+                found = [(payload[0], len(payload)) for payload in reading.texts[1:]]
+                self.assertEqual(found, accepted)
+                scanned = len(payloads) + (0 if truncated else len(accepted))
+                self.assertEqual(len(reading.commands), scanned)
+
+    def test_same_text_is_read_from_the_cache(self) -> None:
+        self.assertEqual(shell_parse.read_commands.cache_parameters()["maxsize"], 128)
+        first = shell_parse.read_commands("eval 'rm cached'")
+        self.assertIs(shell_parse.read_commands("eval 'rm cached'"), first)
+
+    def test_many_eval_words_are_read_in_time(self) -> None:
+        for name, text, limit in (
+            ("words", "eval " * 60 + "a " * 50_000, 1.0),
+            ("one word", "eval " * 60 + "a" * 100_000, 1.0),
+            ("only eval", "eval " * 60_000, 1.5),
+        ):
+            with self.subTest(name=name):
+                shell_parse.read_commands.cache_clear()
+                start = time.perf_counter()
+                reading = shell_parse.read_commands(text)
+                elapsed = time.perf_counter() - start
+                self.assertIs(reading.truncated, True)
+                self.assertLess(elapsed, limit)
 
 
 if __name__ == "__main__":
