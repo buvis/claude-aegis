@@ -23,11 +23,17 @@ _PIPE_STDERR = "|&"
 _KEYWORDS = frozenset(
     "if then elif else fi do done while until esac ! { }".split()
 )
+# After a leading `time`, bash still expects a command behind these words.
+_TIME_WORDS = _KEYWORDS | {"time", "-p", "--"}
 _UNSUPPORTED_COMMANDS = ("coproc", "function")
 # Each of these is a word of its own inside `[[ ... ]]`.
 _TEST_OPERATORS = ("<", ">", "&&", "||")
 _PROCESS_OPENERS = ("<(", ">(")
 _HERE_DOCUMENT_OPERATORS = ("<<", "<<-")
+# Each operator that a line continuation can split into a shorter one and a rest.
+_LONG_OPERATORS = frozenset(
+    "&& || ;; ;& ;;& |& (( $(( &> &>> >> >| <> >& <& << <<- <<< <( >(".split()
+)
 # Deepest nesting that is read. It keeps the recursion below Python's limit.
 _MAX_DEPTH = 64
 
@@ -40,6 +46,7 @@ _IN_CASE_PATTERN = "case pattern"  # inside a pattern list, before its `)`
 # An unquoted character of this set ends a word.
 _METACHARACTERS = " \t\n;&|()<>"
 _BLANK_RE = re.compile(r"[ \t]+")
+_CONTINUATIONS_RE = re.compile(r"(?:\\\n)+")
 _PLAIN_RE = re.compile(r"[^ \t\n;&|()<>\\'\"$`#]+")
 _DOUBLE_QUOTED_RE = re.compile(r"[^\"\\$`]+")
 # Longest first. `;&` and `;;&` are matched whole so that they are refused, not
@@ -52,8 +59,9 @@ _SUBSCRIPT_RE = re.compile(r"[A-Za-z_]\w*\[")
 _ASSIGNMENT_RE = re.compile(r"[A-Za-z_]\w*(?:\[[\s\S]*\])?\+?=")
 # `$(`, `${`, `$[` and `$$`; bash drops a line continuation after the `$`.
 _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
-_ARITHMETIC_RE = re.compile(rf"\$'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
-_PARAMETER_RE = re.compile(rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>]\(|['\"`}}]")
+_DOLLAR_QUOTE_RE = re.compile(r"\$(?:\\\n)*['\"]")
+_ARITHMETIC_RE = re.compile(rf"\$(?:\\\n)*'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
+_PARAMETER_RE = re.compile(rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>](?:\\\n)*\(|['\"`}}]")
 # After `${`: `${ a; }` and `${| a; }` run commands, also past line continuations.
 _BRACED_COMMAND_RE = re.compile(r"(?:\\\n)*[ \t\n|]")
 
@@ -76,8 +84,11 @@ _COARSE_TOKEN_RE = re.compile(
     rf"|(?P<separator>&&|\|\||\|&|\$(?:{_COARSE_OPENER})|[;|&()`\n])"
     rf"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!{_COARSE_OPENER}))+)"
 )
+_COARSE_OPERATORS = {_PIPE_STDERR: "|", "${": "$("}
+# A `#` that can begin a comment; the coarse reading does not track quotes.
+_COMMENT_START_RE = re.compile(r"(?:^|[ \t;&|()<>`])#")
 
-_ANSI_C_RE = re.compile(r"\$'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
+_ANSI_C_RE = re.compile(r"\$(?:\\\n)*'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
 _ANSI_C_ESCAPE_RE = re.compile(
     r"\\(?:([abefnrtv\\'\"])|([0-7]{1,3})"
     r"|x([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{1,4})|U([0-9a-fA-F]{1,8}))"
@@ -147,8 +158,27 @@ class _Draft:
         self.words: list[str] = []
         self.quoted: list[bool] = []
         self.redirects: list[Redirect] = []
-        self.takes_assignment = True  # every word so far is an assignment
-        self.has_open_subscript = False  # `a[1 `: bash reads on to the `]`
+        self.time_words = 0  # length of the leading `time`, `time -p !`, ...
+        self.takes_assignment = True  # the next word can be an assignment
+
+    def add_word(self, word: str, quoted: bool) -> None:
+        is_time_word = word == "time" or (self.words and word in _TIME_WORDS)
+        if is_time_word and not quoted and self.time_words == len(self.words):
+            self.time_words += 1
+        elif not _ASSIGNMENT_RE.match(word):
+            self.takes_assignment = False
+        self.words.append(word)
+        self.quoted.append(quoted)
+
+    def is_loop_head(self) -> bool:
+        """True for `for X` and `select X`, also after `time`. An unquoted `do`
+        starts the loop body there, without a separator."""
+        return (
+            len(self.words) == self.time_words + 2
+            and self.words[-2] in ("for", "select")
+            and not any(self.quoted[-2:])
+            and not self.redirects
+        )
 
     def is_case_head(self, size: int) -> bool:
         """True for the first `size` words of `case X in`."""
@@ -276,8 +306,8 @@ class _Scanner:
 
     def _separate(self, frame: _Frame, operator: str) -> None:
         self._end_command(frame)
-        # A newline never replaces another separator.
-        if operator != "\n" or not frame.operator:
+        # A newline replaces no other separator and introduces no first command.
+        if operator != "\n" or (frame.last is not None and not frame.operator):
             frame.operator = operator
 
     # Words
@@ -294,6 +324,9 @@ class _Scanner:
 
     def _end_word(self, frame: _Frame) -> None:
         word, quoted = "".join(frame.parts or ()), frame.quoted
+        # `if(a)` holds a subshell, but `!(a)` can be a pattern.
+        if word in _KEYWORDS and not quoted and self.text.startswith("(", self.pos):
+            raise _Unparsed
         redirect = _REDIRECT_RE.match(self.text, self.pos)
         operator = redirect.group() if redirect else ""
         # Bash can read `a[1<<2]=3` as an assignment, without a here-document.
@@ -318,9 +351,9 @@ class _Scanner:
             or not operator.startswith(("<", ">"))
             or not _DESCRIPTOR_RE.fullmatch(word)
         ):
-            command = self.commands[frame.command]
-            if is_open_subscript and command.takes_assignment:
-                command.has_open_subscript = True
+            # In an assignment such as `a[1 + 2]=3`, bash reads on to the `]`.
+            if is_open_subscript and self.commands[frame.command].takes_assignment:
+                raise _Unparsed
             self._add_word(frame, word, quoted)
 
     def _has_content(self, frame: _Frame) -> bool:
@@ -348,10 +381,9 @@ class _Scanner:
                 frame.state = _IN_TEST
         elif not quoted and word == "]]":
             frame.state = _IN_COMMAND
-        command.words.append(word)
-        command.quoted.append(quoted)
-        if not _ASSIGNMENT_RE.match(word):
-            command.takes_assignment = False
+        elif not quoted and word == "do" and command.is_loop_head():
+            raise _Unparsed
+        command.add_word(word, quoted)
         if word == "in" and not quoted and command.is_case_head(3):
             self._end_command(frame)
             frame.cases += 1
@@ -430,7 +462,7 @@ class _Scanner:
             self.pos = expansion.end()
             self._add_part(frame, "$$", quoted=quoted)
             return
-        if quoted or not self.text.startswith(("'", '"'), self.pos + 1):
+        if quoted or not _DOLLAR_QUOTE_RE.match(self.text, self.pos):
             self.pos += 1
             self._add_part(frame, "$", quoted=quoted)
             return
@@ -484,6 +516,7 @@ class _Scanner:
     def _skip_substitution(self, frame: _Frame, opener: str, start: int) -> None:
         self._enter()
         self.pos = start
+        self._refuse_split(opener)
         self._scan_level(_Frame(opener, self._holder(frame)))
         if self.pos >= len(self.text):  # no closing `)`
             raise _Unparsed
@@ -540,7 +573,7 @@ class _Scanner:
                 self._skip_dollar(frame, quoted=True)
                 continue
             self.pos = found.end()
-            if token == "$'":
+            if token[0] == "$" and token[-1] == "'":
                 raise _Unparsed
             if token == "\\":
                 self.pos += quote != "'"
@@ -569,14 +602,9 @@ class _Scanner:
     def _start_redirect(self, frame: _Frame, operator: str) -> None:
         if frame.command is None:
             self._open_command(frame)
-        # Bash can read `a[1 <<2]=3` as an assignment too.
-        if (
-            operator in _HERE_DOCUMENT_OPERATORS
-            and self.commands[frame.command].has_open_subscript
-        ):
-            raise _Unparsed
         frame.redirect = operator
         self.pos += len(operator)
+        self._refuse_split(operator)
 
     def _end_redirect(self, frame: _Frame, word: str, *, quoted: bool) -> None:
         """Add the redirect with the target `word`, "" when it has none. For a
@@ -608,6 +636,7 @@ class _Scanner:
     def _read_body(self, document: _HereDocument, *, is_nested: bool) -> str:
         """Read up to and including the end line, or to the end of the text."""
         line_re = _LITERAL_LINE_RE if document.quoted else _CONTINUED_LINE_RE
+        closer = document.delimiter + ")"
         lines: list[str] = []
         while self.pos < len(self.text):
             found = line_re.match(self.text, self.pos)
@@ -620,7 +649,7 @@ class _Scanner:
             if line == document.delimiter:
                 break
             # Inside a substitution, bash can end the body at `E)` too.
-            if is_nested and line.startswith(document.delimiter + ")"):
+            if is_nested and line.startswith(closer):
                 raise _Unparsed
             lines.append(line + newline)
         return "".join(lines)
@@ -643,9 +672,16 @@ class _Scanner:
     def _next_operator(self) -> str:
         return _OPERATOR_RE.match(self.text, self.pos).group()
 
+    def _refuse_split(self, operator: str) -> None:
+        """Raise when continuations at `pos` split an operator after `operator`."""
+        split = _CONTINUATIONS_RE.match(self.text, self.pos)
+        if split and operator + self.text[split.end() : split.end() + 1] in _LONG_OPERATORS:
+            raise _Unparsed
+
     def _skip_operator(self, frame: _Frame, operator: str) -> None:
         """Move past `operator`, and past the here-documents a newline starts."""
         self.pos += len(operator)
+        self._refuse_split(operator)
         if operator == "\n":
             self._read_here_documents(frame)
 
@@ -699,11 +735,22 @@ class _Scanner:
             raise _Unparsed
 
 
+def _join_lines(text: str) -> str:
+    """Drop the line continuations, except on a line that may end in a comment.
+    An even run of backslashes escapes itself and continues no line."""
+    joined: list[str] = []
+    for line in text.split("\n"):
+        backslashes = len(line) - len(line.rstrip("\\"))
+        is_continued = backslashes % 2 and not _COMMENT_START_RE.search(line)
+        joined.append(line[:-1] if is_continued else line + "\n")
+    return "".join(joined)
+
+
 def _coarse_commands(text: str) -> tuple[Command, ...]:
     """A best-effort reading of a text that `_Scanner` refuses. It splits at
     every separator, also inside quotes, and never raises."""
     # The added newline ends the last command.
-    text = text.replace("\\\n", "").translate(_QUOTING_TO_BLANKS) + "\n"
+    text = _join_lines(text).translate(_QUOTING_TO_BLANKS) + "\n"
     commands: list[Command] = []
     draft = _Draft("", None, None)
     needs_target = False  # the last redirect has no target yet
@@ -714,9 +761,9 @@ def _coarse_commands(text: str) -> tuple[Command, ...]:
             if draft.keywords or draft.words or draft.redirects:
                 commands.append(draft.build()._replace(coarse=True))
                 operator = ""
-            # A newline never replaces another separator.
-            if part != "\n" or not operator:
-                operator = "|" if part == _PIPE_STDERR else part
+            # As in `_Scanner._separate`.
+            if part != "\n" or (commands and not operator):
+                operator = _COARSE_OPERATORS.get(part, part)
             is_piped = operator == "|" and commands
             draft = _Draft(operator, None, len(commands) - 1 if is_piped else None)
             needs_target = False
@@ -726,14 +773,17 @@ def _coarse_commands(text: str) -> tuple[Command, ...]:
         elif needs_target:
             draft.redirects[-1] = draft.redirects[-1]._replace(target=part)
             needs_target = False
+        elif part == "do" and draft.is_loop_head():
+            commands.append(draft.build()._replace(coarse=True))
+            draft = _Draft(";", None, None)
+            draft.keywords.append(part)
         elif part in _KEYWORDS and not draft.words and not draft.redirects:
             draft.keywords.append(part)
             if part == "{":
                 draft.operator, draft.previous = "{", None
         # Drop the file descriptor of a redirect. `2&>f` has none: 2 is a word.
         elif text[token.end()] not in "<>" or not _DESCRIPTOR_RE.fullmatch(part):
-            draft.words.append(part)
-            draft.quoted.append(False)
+            draft.add_word(part, quoted=False)
     return tuple(commands)
 
 
