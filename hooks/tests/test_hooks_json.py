@@ -14,7 +14,7 @@ HOOKS_DIR = REPO_ROOT / "hooks"
 # Shared libraries, not hooks: nothing registers them, they are imported.
 # dispatch.py is the dispatcher itself, not one of its routed checks.
 # tests/ is excluded by directory, not by name.
-EXCLUDED_SCRIPTS = {"_common.py", "shell_parse.py", "dispatch.py"}
+EXCLUDED_SCRIPTS = {"_common.py", "shell_parse.py", "shell_scan.py", "dispatch.py"}
 
 
 def _load_hooks_json() -> dict:
