@@ -86,6 +86,21 @@ PARSED_ROWS = (
     Row(NAMES, 'for i in 1; do a "$i"; done; b', (A, B)),
     Row(WORDS, "{ a if; b then }; }; ! c fi", (("a", "if"), ("b", "then", "}"), ("c", "fi"))),
     Row(WORDS, "[[ x == y || x > z ]] || a x", (("a", "x"),)),
+    # A keyword right after (( )) or ]], without a separator
+    Row(WORDS, "if (( 1 )) then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, "if (( 0 )) then :; elif (( (1 + 1) > 1 )) then b y; fi", (("b", "y"),), (5, 0)),
+    Row(WORDS, "if [[ -n 1 ]] then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, "if [[ -n 1 && -n 2 ]] then b y; fi", (("b", "y"),), (5, 0)),
+    Row(WORDS, "if [[ -z 1 || -n 2 ]] then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, 'if [[ -n "a;b" ]] then a x; fi', (("a", "x"),), (5, 0)),
+    Row(WORDS, 'if [[ -n "a>b" ]] then b y; else :; fi', (("b", "y"),), (5, 0)),
+    Row(WORDS, "if time [[ -n 1 ]] then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, "if n; then (( 1 )) elif a x; then b y; fi", (N, ("a", "x"), ("b", "y")), (5, 0)),
+    Row(WORDS, "if n; then [[ -n 1 ]] else a x; fi", (N, ("a", "x")), (5, 0)),
+    Row(WORDS, "if [[ -n 1 ]] then (( 1 )) fi; c z", (("c", "z"),), (5, 0)),
+    Row(WORDS, "while (( 1 )) do a x; break; done", (("a", "x"),), (5, 0)),
+    Row(WORDS, "until [[ -z 1 && -n 2 ]] do b y; break; done", (("b", "y"),), (5, 0)),
+    Row(WORDS, "for i in 1; do a x; [[ -n 1 ]] done; b y", (("a", "x"), ("b", "y")), (5, 0)),
     # case
     Row(WORDS, "case x in y) : ;; (z|x) a x;; esac; b", (("a", "x"), B)),
     Row(WORDS, "case x\nin\n# b\nx) a\nb y\nesac\nc", (A, ("b", "y"), C)),
@@ -127,6 +142,8 @@ REFUSED_ROWS = (
     Row(WORDS, "time a[1 <<2]=3\nb x", (("b", "x"),)),
     Row(WORDS, "!(a x); b", (("a", "x"), B)),
     Row(WORDS, "if(a x) then b; fi", (("a", "x"), B)),
+    Row(WORDS, "if [[ ( -n 1 || -n 2 ) && -n 3 ]] then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, "if time (( 1 )) then b y; fi", (("b", "y"),), (5, 0)),
 )
 
 

@@ -9,6 +9,8 @@ import shell_parse
 from test_shell_scan import _command, _is_parsed, _ScanTestCase
 from test_shell_scan_substitutions import _nest
 
+_BODY_KEYWORDS = ("then", "do", "else", "elif", "fi", "done")
+
 
 def _coarse(*words, to=(), **fields):
     """_command marked as coarse; to holds (operator, target) pairs."""
@@ -482,6 +484,63 @@ class TestNotParsed(_ScanTestCase):
                 ]
             )
 
+    def test_a_body_keyword_right_after_a_closed_test_starts_a_new_command(self):
+        for keyword in _BODY_KEYWORDS:
+            body = _coarse("rm", "y", operator=";", keywords=(keyword,))
+            self.assert_scans(
+                [
+                    (f'[[ -n 1 ]] {keyword} rm y "', _coarse("[[", "-n", "1", "]]"), body),
+                    (f'echo ]] {keyword} rm y "', _coarse("echo", "]]"), body),
+                    (
+                        f'a | b ]] {keyword} rm y "',
+                        _coarse("a"),
+                        _coarse("b", "]]", operator="|", previous=0),
+                        body,
+                    ),
+                ]
+            )
+
+    def test_every_closed_test_of_a_coarse_text_can_start_a_body(self):
+        self.assert_scans(
+            [
+                (
+                    'if [[ a ]] then b; elif [[ c ]] then [[ d ]] else e; fi "',
+                    _coarse("[[", "a", "]]", keywords=("if",)),
+                    _coarse("b", operator=";", keywords=("then",)),
+                    _coarse("[[", "c", "]]", operator=";", keywords=("elif",)),
+                    _coarse("[[", "d", "]]", operator=";", keywords=("then",)),
+                    _coarse("e", operator=";", keywords=("else",)),
+                    _coarse(operator=";", keywords=("fi",)),
+                ),
+                (
+                    'while [[ a && b ]] do c; done "',
+                    _coarse("[[", "a", keywords=("while",)),
+                    _coarse("b", "]]", operator="&&"),
+                    _coarse("c", operator=";", keywords=("do",)),
+                    _coarse(operator=";", keywords=("done",)),
+                ),
+            ]
+        )
+
+    def test_a_body_keyword_away_from_a_closed_test_stays_a_word(self):
+        for keyword in _BODY_KEYWORDS:
+            self.assert_scans(
+                [
+                    (f'a ]] b {keyword} c "', _coarse("a", "]]", "b", keyword, "c")),
+                    (f'a ]]b {keyword} c "', _coarse("a", "]]b", keyword, "c")),
+                    (f'a b]] {keyword} c "', _coarse("a", "b]]", keyword, "c")),
+                    (f'a ] {keyword} c "', _coarse("a", "]", keyword, "c")),
+                    (f'a ]] {keyword}x c "', _coarse("a", "]]", f"{keyword}x", "c")),
+                    # The closed test belongs to the command before.
+                    (
+                        f'a ]]; b {keyword} c "',
+                        _coarse("a", "]]"),
+                        _coarse("b", keyword, "c", operator=";"),
+                    ),
+                ]
+            )
+        self.assert_scans([('a ]] while c "', _coarse("a", "]]", "while", "c"))])
+
     def test_no_input_raises_and_a_reading_is_coarse_as_a_whole(self):
         fragments = (
             "a", "2", " ", "\n", "\\", "'", '"', "$", "`", "(", ")", "$((", "{", "}", "${", "[",
@@ -503,6 +562,112 @@ class TestNotParsed(_ScanTestCase):
                 self.assertEqual(command.previous, index - 1 if piped else None, message)
                 self.assertFalse(set("'\"\\<>") & set("".join(command.words)), message)
         self.assertGreater(coarse_readings, 0)
+
+
+class TestBodyAfterATestInExactText(_ScanTestCase):
+    """The exact counterpart: `((...))` and `[[ ... ]]` end before the keyword."""
+
+    TESTS = (
+        ("(( 1 ))", _command("(( 1 ))")),
+        ("(( (1 + 1) > 1 && 2 ))", _command("(( (1 + 1) > 1 && 2 ))")),
+        ("[[ -n 1 ]]", _command("[[", "-n", "1", "]]")),
+        ("[[ -n 1 && -n 2 ]]", _command("[[", "-n", "1", "&&", "-n", "2", "]]")),
+        ("[[ -z 1 || -n 2 ]]", _command("[[", "-z", "1", "||", "-n", "2", "]]")),
+        ("time [[ -n 1 ]]", _command("time", "[[", "-n", "1", "]]")),
+        *(
+            (
+                f'[[ -n "a{character}b" ]]',
+                _command("[[", "-n", f"a{character}b", "]]", quoted=(False, False, True, False)),
+            )
+            for character in ";>("
+        ),
+    )
+
+    def test_then_and_do_start_the_body(self):
+        for test, head in self.TESTS:
+            for opener, keyword, end in (
+                ("if", "then", "fi"),
+                ("while", "do", "done"),
+                ("until", "do", "done"),
+            ):
+                self.assert_scans(
+                    [
+                        (
+                            f"{opener} {test} {keyword} abc y; {end}",
+                            head._replace(keywords=(opener,)),
+                            _command("abc", "y", operator=";", keywords=(keyword,)),
+                            _command(operator=";", keywords=(end,)),
+                        )
+                    ]
+                )
+
+    def test_elif_and_else_forms_show_each_body(self):
+        for test, head in self.TESTS:
+            self.assert_scans(
+                [
+                    (
+                        f"if {test} then b; elif {test} then abc y; fi",
+                        head._replace(keywords=("if",)),
+                        _command("b", operator=";", keywords=("then",)),
+                        head._replace(operator=";", keywords=("elif",)),
+                        _command("abc", "y", operator=";", keywords=("then",)),
+                        _command(operator=";", keywords=("fi",)),
+                    ),
+                    (
+                        f"if {test} then {test} else abc y; fi",
+                        head._replace(keywords=("if",)),
+                        head._replace(operator=";", keywords=("then",)),
+                        _command("abc", "y", operator=";", keywords=("else",)),
+                        _command(operator=";", keywords=("fi",)),
+                    ),
+                ]
+            )
+
+    def test_each_body_keyword_ends_the_test(self):
+        for test, head in self.TESTS:
+            for keyword in _BODY_KEYWORDS:
+                self.assert_scans(
+                    [
+                        (
+                            f"a; {test} {keyword}",
+                            _command("a"),
+                            head._replace(operator=";"),
+                            _command(operator=";", keywords=(keyword,)),
+                        )
+                    ]
+                )
+
+    def test_a_body_keyword_elsewhere_stays_a_word(self):
+        for keyword in _BODY_KEYWORDS:
+            self.assert_scans(
+                [
+                    (f"echo ]] {keyword}", _command("echo", "]]", keyword)),
+                    (f"echo ]] {keyword} a", _command("echo", "]]", keyword, "a")),
+                    (f"[[ -n {keyword} ]]", _command("[[", "-n", keyword, "]]")),
+                    (
+                        f"[[ -n ']]' {keyword} ]]",
+                        _command(
+                            "[[", "-n", "]]", keyword, "]]",
+                            quoted=(False, False, True, False, False),
+                        ),
+                    ),
+                    (
+                        f"'((1))' {keyword} a",
+                        _command("((1))", keyword, "a", quoted=(True, False, False)),
+                    ),
+                    (f"(( 1 )) x {keyword} a", _command("(( 1 ))", "x", keyword, "a")),
+                    (f"(( 1 )) {keyword}x a", _command("(( 1 ))", f"{keyword}x", "a")),
+                    (
+                        f"(( 1 )) '{keyword}' a",
+                        _command("(( 1 ))", keyword, "a", quoted=(False, True, False)),
+                    ),
+                    (
+                        f"[[ a ]] '{keyword}'",
+                        _command("[[", "a", "]]", keyword, quoted=(False, False, False, True)),
+                    ),
+                ]
+            )
+        self.assert_parsed(["echo ]] then", "echo ]] do a"], True)
 
 
 if __name__ == "__main__":
