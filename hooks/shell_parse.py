@@ -79,6 +79,12 @@ BARE_POSITIONAL_WRAPPERS: frozenset[str] = frozenset({"timeout"})
 # Commands whose arguments are text or patterns, never a command to run.
 TEXT_COMMANDS = frozenset({"echo", "printf", "rg", "grep"})
 
+# Commands that write their arguments, which may then be run.
+_WRITERS = frozenset({"echo", "printf"})
+
+# A pipe (`|` or `|&`, not `||`) into a subshell.
+_PIPED_SUBSHELL_RE = re.compile(r"(?<!\|)\|&?\s*\(")
+
 # Most calls `invocations` reports for one command. Each call copies the words
 # after it, so without a cap a long run of one name takes quadratic time.
 _MAX_CALLS = 64
@@ -366,8 +372,8 @@ def _shell_argument(args: Sequence[str]) -> Sequence[str]:
         is_long = arg.startswith("--")
         if arg.startswith("-") and not is_long and "c" in arg:
             has_c_flag = True
-        # A group that ends in `o` or `O` (`-eo pipefail`) takes an operand.
-        if arg in _SHELL_OPERAND_FLAGS or (not is_long and arg.endswith(("o", "O"))):
+        # `o` or `O` anywhere in a group (`-euoc pipefail`) takes an operand.
+        if arg in _SHELL_OPERAND_FLAGS or (not is_long and set("oO") & set(arg)):
             if i < len(args) and not args[i].startswith("-"):
                 i += 1
     return args[i : i + 1] if has_c_flag else ()
@@ -395,10 +401,63 @@ def _command_word(command: Command) -> tuple[str, Sequence[str]]:
     return basename(command.words[index]).lower(), command.words[index + 1 :]
 
 
+def _runs_stdin(command: Command) -> bool:
+    """Whether `command` runs the text on its stdin as commands."""
+    if invocations((command,), *SHELL_NAMES):
+        return True
+    if any(not _ssh_words(call.args) for call in invocations((command,), "ssh")):
+        return True
+    words = command.words
+    index, wrappers = peel_words(words)
+    if index < len(words):
+        return words[index] in ("$SHELL", "${SHELL}")
+    if "sudo" in wrappers:
+        return "-s" in words or "-i" in words
+    return "xargs" in wrappers and "env" in wrappers
+
+
+def _group_start(commands: Sequence[Command], end: int, seen: set[int]) -> int:
+    """The index of the `{` command of the brace group that the empty command
+    `end` closes, or of the last command walked before it."""
+    depth = 0
+    for number in range(end, -1, -1):
+        member = commands[number]
+        if not member.words:
+            depth += 1
+        elif member.operator == "{":
+            depth -= 1
+            if depth <= 0:
+                return number
+        if number - 1 in seen:
+            return number
+    return 0
+
+
+def _upstream(
+    commands: Sequence[Command], number: int | None, seen: set[int]
+) -> Iterator[Command]:
+    """The commands whose output reaches a pipe that starts at `number`: that
+    command, the whole of a brace group that it closes, and the stages before.
+    `seen` keeps a long pipeline from being walked once for each of its shells."""
+    while number is not None and number not in seen:
+        seen.add(number)
+        left = commands[number]
+        if left.words:
+            yield left
+            number = left.previous
+            continue
+        # The empty command of a `}`: take the whole group.
+        start = _group_start(commands, number, seen)
+        members = range(start, number)
+        seen.update(members)
+        yield from (commands[i] for i in members if commands[i].words)
+        number = commands[start].previous
+
+
 def _piped_payloads(left: Command) -> Iterator[Sequence[str]]:
     """The text that `left` writes into a pipe, when the words show it."""
     name, args = _command_word(left)
-    if name in ("echo", "printf"):
+    if name in _WRITERS:
         yield args
     elif name == "cat":
         yield from _here_payloads(left)
@@ -421,10 +480,13 @@ def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
                 yield args[i + 1 : i + 2]
 
 
-def _payloads(commands: Sequence[Command]) -> Iterator[Sequence[str]]:
-    """Yield the words of each payload in `commands`, the commands of one text.
+def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]:
+    """Yield the words of each payload in `commands`, the commands of `text`.
     The words are not joined, so that the caller can check their length first."""
-    for command in commands:
+    # The records do not show a pipe into `(`, so the text has to.
+    piped_subshell = _PIPED_SUBSHELL_RE.search(text) is not None
+    seen: set[int] = set()
+    for number, command in enumerate(commands):
         shells = invocations((command,), *SHELL_NAMES)
         for call in shells:
             yield _shell_argument(call.args)
@@ -433,8 +495,15 @@ def _payloads(commands: Sequence[Command]) -> Iterator[Sequence[str]]:
             yield _ssh_words(call.args)
         if shells or remotes:
             yield from _here_payloads(command)
-        if shells and command.previous is not None:
-            yield from _piped_payloads(commands[command.previous])
+        if _runs_stdin(command):
+            previous = command.previous
+            if previous is None and command.operator == "(" and piped_subshell:
+                previous = number - 1 if number else None
+            for left in _upstream(commands, previous, seen):
+                yield from _piped_payloads(left)
+        # A shell may run what a substitution writes.
+        if command.parent is not None and _command_word(command)[0] in _WRITERS:
+            yield _command_word(command)[1]
         for call in invocations((command,), "eval"):
             yield call.args
         yield from _command_word_payloads(command)
@@ -453,8 +522,9 @@ def _shift(command: Command, offset: int) -> Command:
 def read_commands(text: str) -> Reading:
     """Read `text` and, breadth first, each text that its commands run: the
     argument of `bash -c`, `eval` or `ssh`, a here-document of a shell, a pipe
-    from `echo` into a shell. Reading stops at the first payload past
-    `_MAX_PAYLOADS` or `_MAX_PAYLOAD_CHARS`."""
+    from `echo` into a shell, an `echo` in a substitution. No payload is
+    accepted from the first one past `_MAX_PAYLOADS` or `_MAX_PAYLOAD_CHARS`
+    on; those accepted before it are still scanned."""
     commands: list[Command] = []
     texts = [text]
     coarse_texts: list[str] = []
@@ -467,7 +537,7 @@ def read_commands(text: str) -> Reading:
         commands.extend(_shift(command, offset) for command in scanned)
         if any(command.coarse for command in scanned):
             coarse_texts.append(current)
-        for parts in _payloads(scanned):
+        for parts in () if truncated else _payloads(current, scanned):
             size = sum(map(len, parts)) + len(parts) - 1
             if size <= 0:
                 continue
@@ -483,8 +553,6 @@ def read_commands(text: str) -> Reading:
             seen.add(payload)
             texts.append(payload)
             remaining -= size
-        if truncated:
-            break
     return Reading(tuple(commands), tuple(texts), truncated, tuple(coarse_texts))
 
 
