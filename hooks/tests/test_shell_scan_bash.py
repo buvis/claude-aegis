@@ -86,6 +86,8 @@ PARSED_ROWS = (
     Row(NAMES, 'for i in 1; do a "$i"; done; b', (A, B)),
     Row(WORDS, "{ a if; b then }; }; ! c fi", (("a", "if"), ("b", "then", "}"), ("c", "fi"))),
     Row(WORDS, "[[ x == y || x > z ]] || a x", (("a", "x"),)),
+    Row(WORDS, "if [[ ( -n 1 || -n 2 ) && -n 3 ]] then a x; fi", (("a", "x"),), (5, 0)),
+    Row(WORDS, "[[ ((-n 1)) && (-z '') ]] && a x", (("a", "x"),)),
     # A keyword right after (( )) or ]], without a separator
     Row(WORDS, "if (( 1 )) then a x; fi", (("a", "x"),), (5, 0)),
     Row(WORDS, "if (( 0 )) then :; elif (( (1 + 1) > 1 )) then b y; fi", (("b", "y"),), (5, 0)),
@@ -152,7 +154,6 @@ REFUSED_ROWS = (
     Row(WORDS, "time a[1 <<2]=3\nb x", (("b", "x"),)),
     Row(WORDS, "!(a x); b", (("a", "x"), B)),
     Row(WORDS, "if(a x) then b; fi", (("a", "x"), B)),
-    Row(WORDS, "if [[ ( -n 1 || -n 2 ) && -n 3 ]] then a x; fi", (("a", "x"),), (5, 0)),
     Row(WORDS, "if time (( 1 )) then b y; fi", (("b", "y"),), (5, 0)),
 )
 

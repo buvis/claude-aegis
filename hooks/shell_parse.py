@@ -111,6 +111,9 @@ _PLAIN_READERS = frozenset(
     ],
 )
 
+# Readers that hand their here-document on unchanged, or nearly so.
+_PASSERS = frozenset({"cat", "head", "sed", "sort", "tail", "tee"})
+
 # Most calls `invocations` reports for one command. Each call copies the words
 # after it, so without a cap a long run of one name takes quadratic time.
 _MAX_CALLS = 64
@@ -123,6 +126,9 @@ SHELL_NAMES = frozenset(
 # Long shell flags whose operand is the next word, unless that word starts with
 # `-`.
 _SHELL_OPERAND_FLAGS = frozenset({"--rcfile", "--init-file"})
+
+# Commands that may run what a substitution gives them.
+_OUTPUT_RUNNERS = SHELL_NAMES | {"eval", "source", ".", "ssh", "su", "$shell"}
 
 # ssh options that always take the next word.
 _SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
@@ -491,13 +497,13 @@ def _piped_payloads(left: Command) -> Iterator[Sequence[str]]:
     name, args = _command_word(left)
     if name in _WRITERS:
         yield args
-    elif name == "cat":
+    elif name in _PASSERS:
         yield from _here_payloads(left)
 
 
 def written_texts(commands: Sequence[Command]) -> Iterator[tuple[Command, str]]:
-    """Each text that an `echo`, `printf`, `cat` or `tee` of `commands` writes,
-    except text that a redirect sends to a file."""
+    """Each text that an `echo`, `printf` or here-document reader of `commands`
+    writes, except text that a redirect sends to a file."""
     for command in commands:
         if any(
             r.operator in (">", ">>") and not r.target.startswith(("/dev/", ">("))
@@ -507,15 +513,24 @@ def written_texts(commands: Sequence[Command]) -> Iterator[tuple[Command, str]]:
         name, args = _command_word(command)
         if name in _WRITERS:
             yield command, " ".join(args)
-        elif name in ("cat", "tee"):
+        elif name in _PLAIN_READERS - {"git"}:  # that of git is a message
             for parts in _here_payloads(command):
                 yield command, " ".join(parts)
 
 
-def feeds_unknown_reader(text: str, commands: Sequence[Command]) -> bool:
-    """Whether `text` may pipe into something that runs what it reads. Listing
+def unread_here_texts(commands: Sequence[Command]) -> Iterator[str]:
+    """Each here-document of a command that may run it in a way not read here."""
+    for command in commands:
+        if _command_word(command)[0] in _PLAIN_READERS or _runs_stdin(command):
+            continue
+        for parts in _here_payloads(command):
+            yield " ".join(parts)
+
+
+def feeds_unknown_reader(texts: Sequence[str], commands: Sequence[Command]) -> bool:
+    """Whether a text may pipe into something that runs what it reads. Listing
     the runners never ends, so every consumer outside `_PLAIN_READERS` counts."""
-    if _UNTRACED_PIPE_RE.search(_QUOTED_RE.sub("", text)):
+    if any(_UNTRACED_PIPE_RE.search(_QUOTED_RE.sub("", text)) for text in texts):
         return True
     return any(
         command.previous is not None and _command_word(command)[0] not in _PLAIN_READERS
@@ -546,6 +561,18 @@ def _command_word_payloads(command: Command) -> Iterator[Sequence[str]]:
                 yield args[i + 1 : i + 2]
 
 
+def _passes_to_runner(command: Command, commands: Sequence[Command]) -> bool:
+    """Whether `command` passes its here-document through a substitution that
+    runs, as in `bash <(cat <<E)`. `git commit -m "$(cat <<E)"` does not."""
+    if command.parent is None or _command_word(command)[0] not in _PASSERS:
+        return False
+    parent = commands[command.parent]
+    index, _ = peel_words(parent.words)
+    if index < len(parent.words) and parent.words[index].startswith(("$(", "`")):
+        return True
+    return bool(invocations((parent,), *_OUTPUT_RUNNERS))
+
+
 def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]:
     """Yield the words of each payload in `commands`, the commands of `text`.
     The words are not joined, so that the caller can check their length first."""
@@ -564,9 +591,10 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
         remotes = invocations((command,), "ssh")
         for call in remotes:
             yield _ssh_words(call.args)
-        if shells or remotes:
+        runs_stdin = _runs_stdin(command)
+        if shells or remotes or runs_stdin or _passes_to_runner(command, commands):
             yield from _here_payloads(command)
-        if _runs_stdin(command):
+        if runs_stdin:
             for start in (command.previous, *fed):
                 for left in _upstream(commands, start, seen):
                     yield from _piped_payloads(left)

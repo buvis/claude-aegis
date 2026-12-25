@@ -29,6 +29,7 @@ from shell_parse import (
     read_commands,
     split_token_segments,
     tokenize,
+    unread_here_texts,
     written_texts,
 )
 
@@ -72,9 +73,9 @@ def is_forced_push(call: GitCall) -> bool:
 def is_force_push(command: str) -> bool:
     """True when the command runs a forced `git push`, nested commands included.
 
-    Only the texts that were read coarsely, or written into a pipe that may
-    run them, get the token check as well. So does the whole text when a limit
-    cut the reading short, since the unread part may hold the push.
+    Only the texts that were read coarsely, written into a pipe that may run
+    them, or handed to an unread here-document consumer get the token check as
+    well. So does the whole text when a limit cut the reading short.
     """
     reading = read_commands(command)
     commands = [*reading.commands]
@@ -91,8 +92,12 @@ def is_force_push(command: str) -> bool:
         texts.append(command)
     if _substitutes_force_argument(reading.commands):
         return True
-    if feeds_unknown_reader(command, reading.commands):
-        texts.extend(text for _, text in written_texts(reading.commands))
+    written = [*unread_here_texts(reading.commands)]
+    if feeds_unknown_reader(reading.texts, reading.commands):
+        written.extend(text for _, text in written_texts(reading.commands))
+    # Line by line: a `-f` on a later line belongs to another command.
+    for text in written:
+        texts.extend(text.replace("\\\n", "").split("\n"))
     return any(map(_is_forced_by_tokens, texts))
 
 

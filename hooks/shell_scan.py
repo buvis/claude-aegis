@@ -639,7 +639,7 @@ class _Scanner:
     def _read_test_operator(self, frame: _Frame) -> None:
         operator = self._next_operator()
         self._skip_operator(frame, operator)
-        if operator in _TEST_OPERATORS:
+        if operator in _TEST_OPERATORS or operator in ("(", ")", "(("):
             self._add_word(frame, operator, quoted=False)
         elif operator != "\n":
             raise _Unparsed

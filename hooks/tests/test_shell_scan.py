@@ -276,10 +276,10 @@ class TestScanWords(_ScanTestCase):
 
     def test_unfinished_or_unsupported_double_bracket_is_not_parsed(self):
         self.assert_parsed(
-            ["[[ a", "[[ a ']]'", "[[ a; b ]]", "[[ a | b ]]", "[[ a & b ]]", "[[ ( a ) ]]"],
+            ["[[ a", "[[ a ']]'", "[[ a; b ]]", "[[ a | b ]]", "[[ a & b ]]"],
             False,
         )
-        self.assert_parsed(["[[ a ]]", "[[ a || b ]]", "[[ a ]]; b"], True)
+        self.assert_parsed(["[[ a ]]", "[[ a || b ]]", "[[ a ]]; b", "[[ ( a ) ]]"], True)
 
     def test_arithmetic_command_is_one_word(self):
         self.assert_scans(
