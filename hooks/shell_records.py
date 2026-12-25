@@ -22,6 +22,8 @@ _PIPE_STDERR = "|&"
 _KEYWORDS = frozenset(
     "if then elif else fi do done while until esac ! { }".split()
 )
+# Right after `((...))` or `[[ ... ]]`, these need no separator before them.
+_AFTER_COMPOUND = frozenset({"then", "do", "else", "elif", "fi", "done"})
 # After a leading `time`, bash still expects a command behind these words.
 _TIME_WORDS = _KEYWORDS | {"time", "-p", "--"}
 
@@ -86,6 +88,17 @@ class _Draft:
             and not any(self.quoted[-2:])
             and not self.redirects
         )
+
+    def is_compound_head(self) -> bool:
+        """True for a whole `((...))` or `[[ ... ]]`, also after `time`. An
+        unquoted word of `_AFTER_COMPOUND` ends it, without a separator."""
+        size = len(self.words) - self.time_words
+        if size < 1 or self.quoted[self.time_words] or self.redirects:
+            return False
+        first = self.words[self.time_words]
+        if first == "[[":
+            return self.words[-1] == "]]" and not self.quoted[-1]
+        return size == 1 and first.startswith("((")
 
     def is_case_head(self, size: int) -> bool:
         """True for the first `size` words of `case X in`."""

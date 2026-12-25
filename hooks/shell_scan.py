@@ -9,6 +9,7 @@ import re
 from typing import NamedTuple
 
 from shell_records import (
+    _AFTER_COMPOUND,
     _DESCRIPTOR_RE,
     _KEYWORDS,
     _PIPE_STDERR,
@@ -286,15 +287,20 @@ class _Scanner:
 
     def _add_word(self, frame: _Frame, word: str, quoted: bool) -> None:
         command = self.commands[frame.command]
-        if not quoted and not self._has_content(frame):
-            if word in _UNSUPPORTED_COMMANDS:
-                raise _Unparsed
-            if word == "[[":
+        if not quoted and not self._has_content(frame) and word in _UNSUPPORTED_COMMANDS:
+            raise _Unparsed
+        if not quoted and word == "[[":
+            if len(command.words) == command.time_words and not command.redirects:
                 frame.state = _IN_TEST
         elif not quoted and word == "]]":
             frame.state = _IN_COMMAND
         elif not quoted and word == "do" and command.is_loop_head():
             raise _Unparsed
+        elif not quoted and word in _AFTER_COMPOUND and command.is_compound_head():
+            self._separate(frame, ";")
+            self._open_command(frame)
+            self._add_keyword(frame, word)
+            return
         command.add_word(word, quoted)
         if word == "in" and not quoted and command.is_case_head(3):
             self._end_command(frame)
@@ -685,7 +691,10 @@ def _coarse_commands(text: str) -> tuple[Command, ...]:
         elif needs_target:
             draft.redirects[-1] = draft.redirects[-1]._replace(target=part)
             needs_target = False
-        elif part == "do" and draft.is_loop_head():
+        elif (part == "do" and draft.is_loop_head()) or (
+            # The `[[` can be in an earlier command: `[[ a && b ]]` is split.
+            part in _AFTER_COMPOUND and draft.words and draft.words[-1] == "]]"
+        ):
             commands.append(draft.build()._replace(coarse=True))
             draft = _Draft(";", None, None)
             draft.keywords.append(part)
