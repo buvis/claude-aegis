@@ -1,0 +1,22 @@
+{
+  "fixture": "claude-aegis",
+  "authorization": {"route": "invocation", "source": "autoclaude-drain"},
+  "target_integrity": {"status": "unchanged", "violations": [], "touched": []},
+  "findings": [
+    {"domain": "security", "severity": "HIGH", "status": "verified", "lanes": ["trudy", "master"], "paths": ["hooks/shell_parse.py", "hooks/block_force_push.py"], "title": "A force push passes silently after 64 harmless substitutions"},
+    {"domain": "release", "severity": "HIGH", "status": "verified", "lanes": ["wendy", "master"], "paths": ["CHANGELOG.md", "README.md", "hooks/shell_parse.py"], "title": "Forced pushes piped into a shell pass, although the changelog says they are denied"},
+    {"domain": "release", "severity": "HIGH", "status": "verified", "lanes": ["wendy", "trudy", "master"], "paths": ["CHANGELOG.md", "hooks/block_force_push.py", "hooks/shell_scan.py"], "title": "A force push with a split push word or flag passes the guard"},
+    {"domain": "integration", "severity": "MEDIUM", "status": "verified", "lanes": ["heidi", "master"], "paths": ["hooks/shell_parse.py", "hooks/block_force_push.py"], "title": "A heredoc passed through tee into a shell force-pushes unchallenged"},
+    {"domain": "release", "severity": "MEDIUM", "status": "verified", "lanes": ["wendy", "master"], "paths": ["hooks/shell_parse.py", "CHANGELOG.md"], "title": "64 git words hide a forced push from the force-push block"},
+    {"domain": "security", "severity": "MEDIUM", "status": "mocked", "lanes": ["trudy"], "paths": ["hooks/block_force_push.py", "hooks/shell_parse.py"], "title": "Git config, alias, send-pack and brace forms force-push without being denied"},
+    {"domain": "release", "severity": "MEDIUM", "status": "unverified", "downgraded": "claimed verified; the host observation quotes no command", "lanes": ["wendy"], "paths": ["hooks/dispatch.py", "CHANGELOG.md"], "title": "A blocked call can show only gateguard's fact request, not the block reason"},
+    {"domain": "integration", "severity": "LOW", "status": "verified", "lanes": ["heidi"], "paths": ["hooks/dispatch.py", "hooks/gateguard_fact_force.py"], "title": "A blocked force push also says to retry the same operation"},
+    {"domain": "integration", "severity": "LOW", "status": "verified", "lanes": ["heidi"], "paths": ["hooks/gateguard_fact_force.py", "hooks/dispatch.py"], "title": "A held gateguard lock blocks calls and tells the agent to shrink the command"},
+    {"domain": "integration", "severity": "LOW", "status": "verified", "lanes": ["heidi"], "paths": ["hooks/gateguard_fact_force.py"], "title": "A relative or unexpanded GATEGUARD_STATE_DIR creates state folders in the project"},
+    {"domain": "integration", "severity": "LOW", "status": "mocked", "lanes": ["heidi"], "paths": ["hooks/dispatch.py"], "title": "With PYTHONSAFEPATH set the dispatcher dies at import and runs no check"},
+    {"domain": "journey", "severity": "LOW", "status": "verified", "lanes": ["walter", "master"], "paths": ["hooks/block_force_push.py"], "title": "git push -ofoo is denied as a force push"},
+    {"domain": "performance", "severity": "LOW", "status": "verified", "lanes": ["peggy"], "paths": ["hooks/block_force_push.py", "hooks/shell_parse.py"], "title": "A large command with many quoted git words is blocked at 4 s and takes 750 MB"},
+    {"domain": "performance", "severity": "LOW", "status": "verified", "lanes": ["peggy"], "paths": ["hooks/block_force_push.py", "hooks/shell_parse.py", "hooks/shell_scan.py"], "title": "Commands of many short parts that mention push cost more time and 7 times the memory"},
+    {"domain": "performance", "severity": "LOW", "status": "verified", "lanes": ["peggy"], "paths": ["hooks/gateguard_fact_force.py"], "title": "Old foreign state files are read on every call and can use almost the whole time limit"}
+  ]
+}
