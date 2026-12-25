@@ -47,6 +47,9 @@ _DOUBLE_QUOTED_RE = re.compile(r"[^\"\\$`]+")
 _OPERATOR_RE = re.compile(r";;?&|&&|\|\||;;|\|&|\(\(|[;&|()<>\n]")
 _REDIRECT_RE = re.compile(r"&>>|<<-|<<<|&>|>>|>\||<>|>&|<&|<<|[<>]")
 _DESCRIPTOR_RE = re.compile(r"[0-9]+")
+_BRACKET_RE = re.compile(r"[\[\]]")
+_SUBSCRIPT_RE = re.compile(r"[A-Za-z_]\w*\[")
+_ASSIGNMENT_RE = re.compile(r"[A-Za-z_]\w*(?:\[[\s\S]*\])?\+?=")
 # `$(`, `${`, `$[` and `$$`; bash drops a line continuation after the `$`.
 _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
 _ARITHMETIC_RE = re.compile(rf"\$'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
@@ -134,6 +137,8 @@ class _Draft:
         self.words: list[str] = []
         self.quoted: list[bool] = []
         self.redirects: list[Redirect] = []
+        self.takes_assignment = True  # every word so far is an assignment
+        self.has_open_subscript = False  # `a[1 `: bash reads on to the `]`
 
     def is_case_head(self, size: int) -> bool:
         """True for the first `size` words of `case X in`."""
@@ -171,6 +176,7 @@ class _Frame:
         self.parts: list[str] | None = None  # the word in progress
         self.quoted = False
         self.has_bracket = False  # the word in progress has an unquoted `[`
+        self.open_brackets = 0  # depth in its first unquoted `[...]`
         self.redirect = ""  # the redirect operator that waits for its target
         self.here_documents: list[_HereDocument] = []
         self.subshells = 0
@@ -283,7 +289,9 @@ class _Scanner:
         # Bash can read `a[1<<2]=3` as an assignment, without a here-document.
         if frame.has_bracket and operator in _HERE_DOCUMENT_OPERATORS:
             raise _Unparsed
-        frame.parts, frame.quoted, frame.has_bracket = None, False, False
+        is_open_subscript = frame.open_brackets and _SUBSCRIPT_RE.match(word)
+        frame.parts, frame.quoted = None, False
+        frame.has_bracket, frame.open_brackets = False, 0
         if frame.redirect:
             self._end_redirect(frame, word, quoted=quoted)
         elif frame.state == _AT_CASE_ITEM and word == "esac" and not quoted:
@@ -300,6 +308,9 @@ class _Scanner:
             or not operator.startswith(("<", ">"))
             or not _DESCRIPTOR_RE.fullmatch(word)
         ):
+            command = self.commands[frame.command]
+            if is_open_subscript and command.takes_assignment:
+                command.has_open_subscript = True
             self._add_word(frame, word, quoted)
 
     def _has_content(self, frame: _Frame) -> bool:
@@ -329,6 +340,8 @@ class _Scanner:
             frame.state = _IN_COMMAND
         command.words.append(word)
         command.quoted.append(quoted)
+        if command.takes_assignment and not _ASSIGNMENT_RE.match(word):
+            command.takes_assignment = False
         if word == "in" and not quoted and command.is_case_head(3):
             self._end_command(frame)
             frame.cases += 1
@@ -339,7 +352,12 @@ class _Scanner:
         if run := _PLAIN_RE.match(self.text, self.pos):
             self.pos = run.end()
             self._add_part(frame, run.group(), quoted=False)
-            frame.has_bracket = frame.has_bracket or "[" in run.group()
+            for bracket in _BRACKET_RE.findall(run.group()):
+                if bracket == "]":
+                    frame.open_brackets -= frame.open_brackets > 0
+                elif frame.open_brackets or not frame.has_bracket:
+                    frame.has_bracket = True
+                    frame.open_brackets += 1
         elif char == "\\":
             self._read_escape(frame)
         elif char == "'":
@@ -541,6 +559,12 @@ class _Scanner:
     def _start_redirect(self, frame: _Frame, operator: str) -> None:
         if frame.command is None:
             self._open_command(frame)
+        # Bash can read `a[1 <<2]=3` as an assignment too.
+        if (
+            operator in _HERE_DOCUMENT_OPERATORS
+            and self.commands[frame.command].has_open_subscript
+        ):
+            raise _Unparsed
         frame.redirect = operator
         self.pos += len(operator)
 

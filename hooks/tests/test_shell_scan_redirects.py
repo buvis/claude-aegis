@@ -557,6 +557,7 @@ class TestScanRedirects(_ScanTestCase):
 
     def test_operator_touching_a_word_with_an_open_bracket_is_not_parsed(self):
         self.assert_parsed(["a[1<<2]=3", "a[1<<-2]=3\nrm x"], False)
+        self.assert_parsed(["a[1 <<2]=3\nrm x\n2]=3", "x=1 a[1 <<-2]=3\nrm x"], False)
         for operator in ("<<", "<<-"):
             end = f"{operator}E\nE"
             self.assert_parsed([f"a b[{end}", f"a b[c]{end}", f"[{end}"], False)
