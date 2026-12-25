@@ -91,8 +91,8 @@ class LockCase(StateFilesCase):
             yield
 
     @contextlib.contextmanager
-    def lock_at_each(self, *names):
-        """Watch the functions `names` of os. Yield a list that gets, for each
+    def lock_at_each(self, *names, of=os):
+        """Watch the functions `names` of `of`. Yield a list that gets, for each
         call, the name of the last path argument and whether the lock is held."""
         seen = []
 
@@ -103,7 +103,7 @@ class LockCase(StateFilesCase):
 
             return call
 
-        with mock.patch.multiple(os, **{name: watch(getattr(os, name)) for name in names}):
+        with mock.patch.multiple(of, **{name: watch(getattr(of, name)) for name in names}):
             yield seen
 
 
@@ -421,7 +421,8 @@ class TestPruneUnderLock(LockCase):
                 path = self.put(name)
                 asked = []
                 with self.just_before_the_lock(lambda: asked.append(True)):
-                    with self.lock_at_each("unlink", "remove") as deletes:
+                    # Watch Path: up to Python 3.10 it does not look up os.unlink.
+                    with self.lock_at_each("unlink", of=Path) as deletes:
                         gateguard_fact_force.prune_stale_state_files()
                 self.assertEqual(deletes, [(name, True)])
                 # A second request would mean that the check and the delete are apart.
