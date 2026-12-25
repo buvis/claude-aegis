@@ -340,7 +340,7 @@ class _Scanner:
             frame.state = _IN_COMMAND
         command.words.append(word)
         command.quoted.append(quoted)
-        if command.takes_assignment and not _ASSIGNMENT_RE.match(word):
+        if not _ASSIGNMENT_RE.match(word):
             command.takes_assignment = False
         if word == "in" and not quoted and command.is_case_head(3):
             self._end_command(frame)
