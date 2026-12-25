@@ -27,6 +27,20 @@
       "issue": "hooks/shell_scan.py has no test for: unquoted here-document ending in a backslash (the ? in _CONTINUED_LINE_RE prevents an endless loop), [[ 1<2 ]] keeping the word 1, 16161 in an unquoted body, and several subscript accept/refuse forms",
       "severity": "low",
       "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "open-gap",
+      "severity": "medium",
+      "file": "hooks/shell_scan.py",
+      "issue": "after task 10 scan_commands still shows a command only as an argument word: exact reading of (time function g { f0; }; g) and (time coproc f0); coarse reading of (coproc f0), (function g { f0; }), a dollar sign plus line continuation before a quoted name, and an empty expansion before a name. Untried fix for the time forms: check _UNSUPPORTED_COMMANDS when command.time_words == len(command.words)",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
+    },
+    {
+      "type": "open-gap",
+      "severity": "low",
+      "file": "hooks/shell_scan.py",
+      "issue": "task 10 review LOW, by trace only, older than task 10: the coarse reading of a quoted here-document delimiter that ends in a backslash joins the body line and hides the command after it. Also LOW: the _join_lines docstring should say that a quoted blank plus hash stops a real join, so coarse records can lose arguments; duplicate local helper coarse in hooks/tests/test_shell_scan_redirects.py lines 579 and 619. shell_scan.py is at 798 of 800 lines, so PRD 00025 needs a module split first",
+      "prd": "00024-add-linear-shell-scanner-v1.md"
     }
   ]
 }
