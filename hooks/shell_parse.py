@@ -95,6 +95,19 @@ _SHELL_OPERAND_FLAGS = frozenset({"--rcfile", "--init-file"})
 # ssh options that always take the next word.
 _SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
 
+# git global options that take the next word. Their `=` forms are one word.
+_GIT_OPERAND_FLAGS = frozenset(
+    {
+        "-C",
+        "-c",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--config-env",
+        "--attr-source",
+    }
+)
+
 # Redirects whose target is the text itself, not a file name.
 _HERE_OPERATORS = frozenset({"<<", "<<-", "<<<"})
 
@@ -302,6 +315,29 @@ def invocations(commands: Sequence[Command], *names: str) -> tuple[Invocation, .
                 found += 1
                 if found == _MAX_CALLS:
                     break
+    return tuple(calls)
+
+
+class GitCall(NamedTuple):
+    """One git call. `subcommand` is as written, `args` the words after it,
+    `command` the index into the commands given."""
+
+    subcommand: str
+    args: tuple[str, ...]
+    command: int
+
+
+def git_calls(commands: Sequence[Command]) -> tuple[GitCall, ...]:
+    """Find every call of git in `commands` that has a subcommand: the first
+    word that is not a global option, the operand of one, or an expansion
+    (`$OPTS`), which may hold options. `invocations` decides what is a call."""
+    calls: list[GitCall] = []
+    for _, args, command in invocations(commands, "git"):
+        i = 0
+        while i < len(args) and args[i].startswith(("-", "$", "`")):
+            i += 2 if args[i] in _GIT_OPERAND_FLAGS else 1
+        if i < len(args):
+            calls.append(GitCall(args[i], args[i + 1 :], command))
     return tuple(calls)
 
 
