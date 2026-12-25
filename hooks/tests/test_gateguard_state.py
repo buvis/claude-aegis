@@ -2,13 +2,16 @@
 GATEGUARD_STATE_DIR resolves, and which directory a hook run prunes.
 """
 
+import contextlib
 import json
 import os
 import pwd
+import signal
 import subprocess
 import sys
 import tempfile
 import time
+import tracemalloc
 import unittest
 
 from pathlib import Path
@@ -156,6 +159,7 @@ def with_last_active(literal) -> bytes:
 
 STATE_CONTENTS = {
     "int last_active": VALID,
+    "zero last_active": with_last_active("0"),
     "float last_active": with_last_active("1700000000.25"),
     "recent last_active": with_last_active("99999999999"),
     "entries and an extra key": json.dumps(
@@ -222,6 +226,25 @@ class StateFilesCase(unittest.TestCase):
         if os.geteuid() == 0:
             self.skipTest("root can read a file of mode 000")
 
+    @contextlib.contextmanager
+    def assertDoesNotBlock(self, seconds=5):
+        """Interrupt the block after `seconds`, and fail even if the code under
+        test swallows the exception that interrupts it."""
+        fired = []
+
+        def interrupt(signum, _frame):
+            fired.append(signum)
+            raise AssertionError(f"blocked for {seconds} seconds")
+
+        previous = signal.signal(signal.SIGALRM, interrupt)
+        signal.alarm(seconds)
+        try:
+            yield
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, previous)
+        self.assertEqual(fired, [], f"blocked for {seconds} seconds")
+
 
 class TestIsGateguardState(StateFilesCase):
     def check(self, path):
@@ -270,6 +293,21 @@ class TestIsGateguardState(StateFilesCase):
         path.chmod(0)
         self.assertIs(self.check(path), False)
 
+    def test_rejects_named_pipe_without_blocking(self):
+        path = self.state_dir / "state-foo.json"
+        os.mkfifo(path)
+        with self.assertDoesNotBlock():
+            self.assertIs(self.check(path), False)
+
+    def test_rejects_huge_file_without_reading_all_of_it(self):
+        path = self.put("state-foo.json", b"")
+        os.truncate(path, 64 * SIZE_LIMIT)
+        tracemalloc.start()
+        self.addCleanup(tracemalloc.stop)
+        self.assertIs(self.check(path), False)
+        _, peak = tracemalloc.get_traced_memory()
+        self.assertLess(peak, 8 * SIZE_LIMIT)
+
 
 class TestPruneDeletesOnlyGateguardState(StateFilesCase):
     def prune(self):
@@ -300,6 +338,23 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
             with self.subTest(label):
                 self.assertGoes("state-foo.json", content)
 
+    def test_old_state_goes_for_every_form_of_session_key(self):
+        for key in (
+            "0b9f2c1e-1111-4222-8333-444455556666",
+            "A-b_9",
+            "k" * 64,
+            "sid-0123456789abcdef01234567",
+        ):
+            with self.subTest(key):
+                self.assertGoes(f"state-{key}.json")
+
+    def test_state_that_is_not_old_is_not_read(self):
+        path = self.put("state-foo.json", age=NOT_OLD)
+        with mock.patch.object(gateguard_fact_force, "is_gateguard_state") as check:
+            self.prune()
+        check.assert_not_called()
+        self.assertTrue(path.exists())
+
     def test_old_file_with_other_content_stays(self):
         for label, content in OTHER_CONTENTS.items():
             with self.subTest(label):
@@ -320,6 +375,7 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
             "state.json",
             "state-foo.txt",
             "state-foo.json.bak",
+            "state-foo.json\n",
         ):
             with self.subTest(name):
                 self.assertStays(name)
@@ -401,12 +457,37 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
                     self.prune()
                     self.assertTrue(path.is_dir())
 
-    def test_old_named_pipe_with_a_temporary_name_stays(self):
-        path = self.state_dir / TEMP_NAME
-        os.mkfifo(path)
-        self.set_age(path, OLD)
+    def test_old_named_pipe_stays_and_does_not_block_the_run(self):
+        for name in ("state-foo.json", TEMP_NAME):
+            with self.subTest(name):
+                path = self.state_dir / name
+                os.mkfifo(path)
+                self.set_age(path, OLD)
+                with self.assertDoesNotBlock():
+                    self.prune()
+                self.assertTrue(path.is_fifo())
+
+    # --- the run survives a directory that changes under it ---
+
+    def test_missing_state_directory_is_not_an_error(self):
+        self.state_dir.rmdir()
         self.prune()
-        self.assertTrue(path.is_fifo())
+
+    def test_file_that_vanishes_before_its_delete_does_not_stop_the_run(self):
+        for name in ("state-a.json", "state-b.json"):
+            self.put(name)
+        real_unlink = os.unlink
+        calls = []
+
+        def fail_first(path, *args, **kwargs):
+            calls.append(path)
+            if len(calls) == 1:
+                raise FileNotFoundError(path)
+            real_unlink(path, *args, **kwargs)
+
+        with mock.patch("os.unlink", fail_first), mock.patch("os.remove", fail_first):
+            self.prune()
+        self.assertEqual(len(os.listdir(self.state_dir)), 1)
 
     # --- one run over a mixed directory ---
 
