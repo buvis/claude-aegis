@@ -15,6 +15,7 @@ import tracemalloc
 import unittest
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
@@ -309,6 +310,21 @@ class TestIsGateguardState(StateFilesCase):
         _, peak = tracemalloc.get_traced_memory()
         self.assertLess(peak, 8 * SIZE_LIMIT)
 
+    def test_rejects_file_that_grew_after_the_size_check(self):
+        content = padded(64 * SIZE_LIMIT)
+        path = self.put("state-foo.json", content)
+        real = path.lstat()
+        small = SimpleNamespace(st_mode=real.st_mode, st_mtime=real.st_mtime, st_size=0)
+        with mock.patch.object(Path, "lstat", return_value=small):
+            tracemalloc.start()
+            self.addCleanup(tracemalloc.stop)
+            self.assertIs(self.check(path), False)
+            _, peak = tracemalloc.get_traced_memory()
+            with mock.patch.object(gateguard_fact_force, "STATE_DIR", self.state_dir):
+                gateguard_fact_force.prune_stale_state_files()
+        self.assertLess(peak, 8 * SIZE_LIMIT)
+        self.assertEqual(path.read_bytes(), content)
+
 
 class TestPruneDeletesOnlyGateguardState(StateFilesCase):
     def prune(self):
@@ -477,7 +493,8 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
     def test_file_that_vanishes_before_its_delete_does_not_stop_the_run(self):
         for name in ("state-a.json", "state-b.json"):
             self.put(name)
-        real_unlink = os.unlink
+        # Patch Path: up to Python 3.10 Path.unlink does not look up os.unlink.
+        real_unlink = Path.unlink
         calls = []
 
         def fail_first(path, *args, **kwargs):
@@ -486,7 +503,7 @@ class TestPruneDeletesOnlyGateguardState(StateFilesCase):
                 raise FileNotFoundError(path)
             real_unlink(path, *args, **kwargs)
 
-        with mock.patch("os.unlink", fail_first), mock.patch("os.remove", fail_first):
+        with mock.patch.object(Path, "unlink", fail_first):
             self.prune()
         self.assertEqual(len(set(os.listdir(self.state_dir)) - {LOCK_NAME}), 1)
 
