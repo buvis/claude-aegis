@@ -726,3 +726,13 @@
 {"id":"970f6b31","kind":"pat","task":"10","queued_at":1798200930,"prompt_bytes":51888}
 {"id":"970f6b31","ended_at":1798201004,"elapsed_s":74,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798201099,"phase":"review","prd":"00024-add-linear-shell-scanner-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798201116,"phase":"review","prd":"00024-add-linear-shell-scanner-v1.md"}
+{"id":"74384155","kind":"ivan","task":"11","queued_at":1798201138,"prompt_bytes":5602}
+{"id":"74384155","ended_at":1798201182,"elapsed_s":44,"outcome":"ok","detail":null}
+{"id":"d11bf9aa","kind":"deslop","task":"11","queued_at":1798201198,"prompt_bytes":1101}
+{"id":"d11bf9aa","ended_at":1798201215,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"fdbdc9e0","kind":"pat","task":"12","queued_at":1798201245,"prompt_bytes":6437}
+{"id":"fdbdc9e0","ended_at":1798201255,"elapsed_s":10,"outcome":"ok","detail":null}
+{"id":"49b9ca94","kind":"pat","task":"13","queued_at":1798201279,"prompt_bytes":5354}
+{"id":"49b9ca94","ended_at":1798201289,"elapsed_s":10,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798201389,"phase":"review","prd":"00024-add-linear-shell-scanner-v1.md"}
