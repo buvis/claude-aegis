@@ -552,3 +552,8 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - `$$` + continuation + `'` starts no ANSI-C quote.
 - A `;;` split by a continuation gives operator `;` in the coarse reading.
 - The check for a bracket directly before a here-document operator (`a[1<<2]=3`) stays.
+
+### 11: ledger restore and design update
+
+- Ivan did not read `hooks/shell_scan.py` or its tests; the design statements rest on the task text and this ledger.
+- The design's 800-line limit stays stated for `shell_parse.py` only, and its review log stays as historical text.
