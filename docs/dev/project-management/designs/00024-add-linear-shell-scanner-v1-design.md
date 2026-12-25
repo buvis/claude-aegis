@@ -2,18 +2,19 @@
 
 ## Architecture fit
 
-`hooks/shell_parse.py` is the shared parsing layer of the PreToolUse checks. The scanner is a new public function there, beside `split_segments` and `tokenize`. No check module changes, so no verdict changes. PRDs 00025-00028 move the checks to it later. Stdlib only; the tested floor is 3.10 and the file must import on 3.9.
+`hooks/shell_parse.py` is the shared parsing layer of the PreToolUse checks. The scanner and coarse reader live in the new module `hooks/shell_scan.py`; `shell_parse.py` re-exports the public names, beside `split_segments` and `tokenize`. No check module changes, so no verdict changes. PRDs 00025-00028 move the checks to it later. Stdlib only; the tested floor is 3.10 and the file must import on 3.9.
 
 ## Module placement
 
 Edits:
-- `hooks/shell_parse.py`: `Redirect`, `Command`, `scan_commands`, private scanner and coarse reader; one-line change in `split_segments`; module docstring names the third reader. Stays below 800 lines.
+- `hooks/shell_parse.py`: re-export of `Redirect`, `Command`, `scan_commands`; one-line change in `split_segments`; module docstring names the third reader. Stays below 800 lines.
 - `hooks/tests/test_shell_parse.py`: one timing test for `split_segments`.
 - `.github/workflows/test.yml`: job `python-3-9`.
 - `CHANGELOG.md`: one `Fixed` line under `[Unreleased]`, for the `split_segments` change only.
 
 New:
-- `hooks/tests/test_shell_scan.py`: `TestScanWords`, `TestScanSeparators`, `TestScanRedirects`, `TestScanSubstitutions`, `TestNotParsed`, `TestScanAgreesWithBash`, `TestScanAgreesWithShlex`, `TestScanIsLinear` (all `unittest.TestCase`).
+- `hooks/shell_scan.py`: `Redirect`, `Command`, `scan_commands`, private scanner and coarse reader.
+- `hooks/tests/test_shell_scan*.py`: `TestScanWords`, `TestScanSeparators`, `TestScanRedirects`, `TestScanSubstitutions`, `TestNotParsed`, `TestScanAgreesWithBash`, `TestScanAgreesWithShlex`, `TestScanIsLinear` (all `unittest.TestCase`).
 
 ## Interfaces & contracts
 
@@ -85,7 +86,9 @@ Private: `class _Unparsed(Exception)`, `class _Scanner`, `def _coarse_commands(c
 
 ### Coarse reading
 
-`_coarse_commands`: first delete every `\`+newline; then replace every `'`, `"` and `\` with a space; split into pieces and separators with one `re.finditer` pattern whose first alternatives are the redirect operators `&>>|&>|>&|<&|>\||<>|>>|<<-|<<<|<<|>|<` (kept in the piece), followed by the separators `&&|\|\||\$\(|[;|&()`\n]`, so `2>&1` and `&>` never split a command; in each piece tokenize with one pattern that matches a redirect operator or a run of characters that are not blank, `<` or `>`. A redirect operator takes the next non-operator token as target (`""` if none); an all-digit token that touches the operator on the left is dropped. Leading keyword tokens move to `keywords`. Pieces with nothing are not returned. `operator` follows the newline rule above (and `{` rule). `previous` is the index of the last returned command when `operator == "|"`, `parent` None, `quoted` all False, `coarse` True.
+`_coarse_commands`: first join a physical line to the next only when it ends in an odd run of backslashes (delete the last one and the newline), and never after a possible comment `#`; then replace every `'`, `"` and `\` with a space; split into pieces and separators with one `re.finditer` pattern whose first alternatives are the redirect operators `&>>|&>|>&|<&|>\||<>|>>|<<-|<<<|<<|>|<` (kept in the piece), followed by the separators `&&|\|\||\$\(|[;|&()`\n]`, so `2>&1` and `&>` never split a command; in each piece tokenize with one pattern that matches a redirect operator or a run of characters that are not blank, `<` or `>`. A redirect operator takes the next non-operator token as target (`""` if none); an all-digit token that touches the operator on the left is dropped. Leading keyword tokens move to `keywords`. Pieces with nothing are not returned. `operator` follows the newline rule above (and `{` rule). `previous` is the index of the last returned command when `operator == "|"`, `parent` None, `quoted` all False, `coarse` True.
+
+An operator split by a `\`+newline, and `for NAME do` / `select NAME do`, are read by the coarse reading; for the loops it ends the command before `do`. The coarse reading can lose arguments.
 
 ### split_segments
 
@@ -127,7 +130,7 @@ Private: `class _Unparsed(Exception)`, `class _Scanner`, `def _coarse_commands(c
 - A misread text: no check uses the scanner yet; bash and `shlex` comparison tests cover it.
 - Speed in CPython: `;`, `>`, `$(a) ` shapes create one iteration per 1-5 characters (up to 300k). Keep per-token work small: no slicing of the remaining text, no tuple concatenation in loops, join word parts once.
 - Recursion: bounded by depth 64 (about 4 frames per level); subshell nesting is an explicit stack.
-- Known differences from bash, accepted: a line continuation inside an operator (`&\<newline>&`) reads as two operators; `for ((;;))` and `if(a)` take the coarse reading.
+- Known differences from bash, accepted: an operator split by a line continuation (`&\<newline>&`), `for ((;;))` and `if(a)` take the coarse reading.
 - Likely next changes (00025-00028): guards read `words` and `redirects`; the gateguard needs `-c` payloads, which callers handle by calling `scan_commands` again on the word (cached). The record shape boxes in source offsets: no field gives the command's position in the text; a later need adds a field at the end of `Command`.
 
 ## Test strategy outline
