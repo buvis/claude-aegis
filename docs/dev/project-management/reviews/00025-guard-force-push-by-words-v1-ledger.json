@@ -1,0 +1,122 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "The cap of 64 calls for each command drops later calls without a signal, so 64 words `git` before `-exec git push --force` hide the push. The base denied it",
+    "file": "hooks/shell_parse.py:316",
+    "reason": "the PRD sets the cap and gives the return type no overflow signal; the input is contrived; a signal belongs with PRD 00026, which consumes `truncated`"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "Grouped parentheses inside `[[ ... ]]` give a coarse reading, although the design of prerequisite B asks for the exact reading also when the test holds parentheses. Handle grouping in the test scanner and move the grouped row from the refused rows to the parsed rows",
+    "file": "hooks/tests/test_shell_scan_bash.py:155",
+    "reason": "the body command is still found, so no push is lost; only a rare false denial remains; not a PRD requirement; recorded in assumptions.md"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A second check runs the earlier token logic on every coarse text and brings back false denials: after `echo \"${X:-$(date)}\";` or `function f { :; };`, a plain push followed by `rm -f build.log`, `echo git push -f` and `git stash push -f` are denied",
+    "file": "hooks/block_force_push.py:69",
+    "reason": "single-voice; the design adds the check on purpose so that no present denial is lost in text that cannot be read exactly"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_payloads` groups calls by program type and loses the first-seen order within a command: `eval bash -c pwd` queues `pwd` before `bash -c pwd`",
+    "file": "hooks/shell_parse.py:428",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The truncation test places the forced payload after 300 fillers, so it never enters `Reading.texts`. The case of an accepted but unscanned payload is missing",
+    "file": "hooks/tests/test_block_force_push.py:455",
+    "reason": "single-voice; the fix of R2 removes the accepted but unscanned state"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The wrapper test derives its expected names from the production `WRAPPERS` table, so removing a wrapper also removes its test case",
+    "file": "hooks/tests/test_shell_read.py:114",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`invocations` wraps a tuple slice in another `tuple()` call",
+    "file": "hooks/shell_parse.py:314",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The shortest mirror-prefix test repeats a command that `assert_every_prefix_denied` already runs",
+    "file": "hooks/tests/test_block_force_push.py:352",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The rule promises that every genuine force push takes a human action, although the design permits incomplete readings. State the detection limits",
+    "file": "rules/development-workflow.md:41",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "[MECH] Eleven tests of the git reader pass in the base replay, although the base has no `git_calls`",
+    "file": "hooks/tests/test_shell_git.py:12",
+    "reason": "single-voice; replay artifact: each assertion sits in a `subTest`, and the base has no `git_calls`, so each subtest raises AttributeError there"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The attached form `su -c'git push -f'` is not read as a payload (same verdict at the base)",
+    "file": "hooks/shell_parse.py:418",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`Reading` has a fourth field, `coarse_texts`, that the PRD does not define",
+    "file": "hooks/shell_parse.py:353",
+    "reason": "single-voice; the design defines it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Here-documents and here-strings are read for `ssh` calls too. The PRD lists them for shells only",
+    "file": "hooks/shell_parse.py:434",
+    "reason": "single-voice; the design records the addition"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`_shell_argument` departs from the flag rules of `_find_shell_c_payload`: it accepts `c` anywhere in a short group and keeps reading flags after `-c`",
+    "file": "hooks/shell_parse.py:367",
+    "reason": "single-voice; a deliberate departure (commit 97ca1e4) that matches bash"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The release result does not name both required Python versions",
+    "file": "hooks/tests/test_shell_git.py:1",
+    "reason": "single-voice; checked: release-checks is green on 3.10, and the 350 shell tests pass on 3.13"
+  }
+]

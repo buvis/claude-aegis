@@ -819,3 +819,13 @@
 {"id":"c2e83d10","kind":"ivan","task":"9","queued_at":1798208693,"prompt_bytes":8161}
 {"id":"c2e83d10","ended_at":1798208719,"elapsed_s":26,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798208795,"phase":"review","prd":"00025-guard-force-push-by-words-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798208812,"phase":"review","prd":"00025-guard-force-push-by-words-v1.md"}
+{"id":"7a043488","kind":"bob","task":"review-00025-c1","queued_at":1798208882,"prompt_bytes":12794}
+{"id":"47e63e07","kind":"carl","task":"review-00025-c1","queued_at":1798208882,"prompt_bytes":6600}
+{"id":"47e63e07","ended_at":1798208941,"elapsed_s":59,"outcome":"error","detail":"exit 1"}
+{"id":"a93e531f","kind":"carl","task":"review-00025-c1","queued_at":1798208942,"detail":"retry of 47e63e07"}
+{"id":"a93e531f","ended_at":1798208953,"elapsed_s":11,"outcome":"error","detail":"retry: exit 1"}
+{"id":"7a043488","ended_at":1798209044,"elapsed_s":162,"outcome":"ok","detail":null}
+{"id":"7a043488","ended_at":1798209243,"elapsed_s":361,"outcome":"ok","detail":null}
+{"id":"a93e531f","ended_at":1798209243,"elapsed_s":301,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798209261,"phase":"review","prd":"00025-guard-force-push-by-words-v1.md"}
