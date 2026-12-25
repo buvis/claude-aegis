@@ -68,12 +68,13 @@ _BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$])")
 _QUOTED_BACKTICK_ESCAPE_RE = re.compile(r"\\([`\\$\"])")
 
 # The coarse reading: quoting characters are blanks, and a `$` that opens no
-# substitution belongs to its word.
+# substitution belongs to its word. `${ a; }` runs a command, `${ a}` does not.
 _QUOTING_TO_BLANKS = str.maketrans("'\"\\", "   ")
+_COARSE_OPENER = r"\(|\{(?=[ \t])(?![ \t]*[^ \t\n;&|()<>`]*\})"
 _COARSE_TOKEN_RE = re.compile(
     rf"(?P<redirect>{_REDIRECT_RE.pattern})"
-    r"|(?P<separator>&&|\|\||\|&|\$\(|[;|&()`\n])"
-    r"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!\())+)"
+    rf"|(?P<separator>&&|\|\||\|&|\$(?:{_COARSE_OPENER})|[;|&()`\n])"
+    rf"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!{_COARSE_OPENER}))+)"
 )
 
 _ANSI_C_RE = re.compile(r"\$'([^'\\]*(?:\\[\s\S][^'\\]*)*)'")
