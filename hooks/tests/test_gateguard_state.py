@@ -135,5 +135,292 @@ class TestResolveStateDir(unittest.TestCase):
         self.assertEqual(remain, {"work": True, "default": False})
 
 
+# The limits are literals, so a changed constant in the module fails the tests.
+SIZE_LIMIT = 1024 * 1024
+AGE_LIMIT = 1800 * 2
+OLD = AGE_LIMIT + 60
+NOT_OLD = AGE_LIMIT - 60
+
+VALID = b'{"checked": [], "last_active": 1}'
+TEMP_NAME = "state-foo.json.tmp.abcd_123"
+
+
+def padded(size) -> bytes:
+    """Valid state of exactly `size` bytes."""
+    return VALID.ljust(size)
+
+
+def with_last_active(literal) -> bytes:
+    return b'{"checked": [], "last_active": ' + literal.encode() + b"}"
+
+
+STATE_CONTENTS = {
+    "int last_active": VALID,
+    "float last_active": with_last_active("1700000000.25"),
+    "recent last_active": with_last_active("99999999999"),
+    "entries and an extra key": json.dumps(
+        {"checked": ["/a/é.py", "b"], "last_active": 5, "other": None}, ensure_ascii=False
+    ).encode("utf-8"),
+    "exactly the size limit": padded(SIZE_LIMIT),
+}
+
+OTHER_CONTENTS = {
+    "unrelated object": b'{"a": 1}',
+    "no last_active": b'{"checked": []}',
+    "no checked": b'{"last_active": 1}',
+    "checked is an object": b'{"checked": {}, "last_active": 1}',
+    "checked is text": b'{"checked": "[]", "last_active": 1}',
+    "checked is null": b'{"checked": null, "last_active": 1}',
+    "last_active is true": with_last_active("true"),
+    "last_active is false": with_last_active("false"),
+    "last_active is null": with_last_active("null"),
+    "last_active is text": with_last_active('"1"'),
+    "last_active is NaN": with_last_active("NaN"),
+    "last_active is Infinity": with_last_active("Infinity"),
+    "last_active is -Infinity": with_last_active("-Infinity"),
+    "last_active is 1e999": with_last_active("1e999"),
+    "last_active is -1e999": with_last_active("-1e999"),
+    "a byte that is not UTF-8": b'{"checked": ["\xff"], "last_active": 1}',
+    # json.loads detects UTF-16 in bytes, so only a real UTF-8 decode rejects it.
+    "UTF-16": VALID.decode().encode("utf-16"),
+    "one byte over the size limit": padded(SIZE_LIMIT + 1),
+    "empty file": b"",
+    "text that is not JSON": b"my notes\n",
+    "cut JSON": VALID[:-1],
+    "text after the JSON": VALID + b" x",
+    "array": b'["checked", "last_active"]',
+    "string": b'"checked last_active"',
+    "number": b"1",
+    "null": b"null",
+    "deeply nested array": b"[" * 200_000 + b"]" * 200_000,
+}
+
+
+class StateFilesCase(unittest.TestCase):
+    """Base: a state directory, and a second directory outside of it."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state_dir = Path(tmp.name) / "state"
+        self.outside = Path(tmp.name) / "outside"
+        self.state_dir.mkdir()
+        self.outside.mkdir()
+
+    def set_age(self, path, seconds):
+        """Age the modification time only, and of a link itself, not its target."""
+        now = time.time()
+        os.utime(path, (now, now - seconds), follow_symlinks=False)
+
+    def put(self, name, content=VALID, age=OLD) -> Path:
+        path = self.state_dir / name
+        path.write_bytes(content)
+        self.set_age(path, age)
+        return path
+
+    def skip_if_root(self):
+        if os.geteuid() == 0:
+            self.skipTest("root can read a file of mode 000")
+
+
+class TestIsGateguardState(StateFilesCase):
+    def check(self, path):
+        return gateguard_fact_force.is_gateguard_state(path)
+
+    def test_size_limit_is_one_mebibyte(self):
+        self.assertEqual(gateguard_fact_force.MAX_STATE_BYTES, SIZE_LIMIT)
+
+    def test_accepts_state_content(self):
+        for label, content in STATE_CONTENTS.items():
+            with self.subTest(label):
+                self.assertIs(self.check(self.put("state-foo.json", content)), True)
+
+    def test_rejects_other_content(self):
+        for label, content in OTHER_CONTENTS.items():
+            with self.subTest(label):
+                self.assertIs(self.check(self.put("state-foo.json", content)), False)
+
+    def test_never_raises_for_extreme_values(self):
+        # The parser may accept or refuse these, so only the type is fixed.
+        nested = b"[" * 200_000 + b"]" * 200_000
+        contents = {
+            "nested checked": b'{"checked": ' + nested + b', "last_active": 1}',
+            "integer above the float range": with_last_active("1" + "0" * 400),
+            "integer with too many digits": with_last_active("1" * 10_000),
+        }
+        for label, content in contents.items():
+            with self.subTest(label):
+                self.assertIsInstance(self.check(self.put("state-foo.json", content)), bool)
+
+    def test_rejects_symbolic_link_to_state(self):
+        target = self.outside / "state-real.json"
+        target.write_bytes(VALID)
+        link = self.state_dir / "state-link.json"
+        link.symlink_to(target)
+        self.assertIs(self.check(target), True)
+        self.assertIs(self.check(link), False)
+
+    def test_rejects_directory_and_missing_path(self):
+        self.assertIs(self.check(self.state_dir), False)
+        self.assertIs(self.check(self.state_dir / "state-none.json"), False)
+
+    def test_rejects_unreadable_file(self):
+        self.skip_if_root()
+        path = self.put("state-foo.json")
+        path.chmod(0)
+        self.assertIs(self.check(path), False)
+
+
+class TestPruneDeletesOnlyGateguardState(StateFilesCase):
+    def prune(self):
+        with mock.patch.object(gateguard_fact_force, "STATE_DIR", self.state_dir):
+            self.assertIsNone(gateguard_fact_force.prune_stale_state_files())
+
+    def assertGoes(self, name, content=VALID):
+        """The file stays while it is not old, and goes when it is old."""
+        path = self.put(name, content, NOT_OLD)
+        self.prune()
+        self.assertTrue(path.exists(), f"{name!r} is not old and must stay")
+        self.set_age(path, OLD)
+        self.prune()
+        self.assertFalse(path.exists(), f"{name!r} is old and must go")
+
+    def assertStays(self, name, content=VALID):
+        """The file stays with its content, old or not."""
+        for age in (NOT_OLD, OLD):
+            path = self.put(name, content, age)
+            self.prune()
+            self.assertTrue(path.exists(), f"{name!r} must stay at age {age}")
+            self.assertEqual(path.read_bytes(), content)
+
+    # --- state-*.json: the content decides ---
+
+    def test_old_state_goes(self):
+        for label, content in STATE_CONTENTS.items():
+            with self.subTest(label):
+                self.assertGoes("state-foo.json", content)
+
+    def test_old_file_with_other_content_stays(self):
+        for label, content in OTHER_CONTENTS.items():
+            with self.subTest(label):
+                self.assertStays("state-foo.json", content)
+
+    def test_old_unreadable_state_file_stays(self):
+        self.skip_if_root()
+        path = self.put("state-foo.json")
+        path.chmod(0)
+        self.prune()
+        self.assertTrue(path.exists())
+
+    def test_valid_state_under_another_name_stays(self):
+        for name in (
+            "foo.json",
+            "session-foo.json",
+            "my-state-foo.json",
+            "state.json",
+            "state-foo.txt",
+            "state-foo.json.bak",
+        ):
+            with self.subTest(name):
+                self.assertStays(name)
+
+    def test_old_state_in_a_subdirectory_stays(self):
+        (self.state_dir / "sub").mkdir()
+        self.assertStays("sub/state-foo.json")
+        self.assertStays(f"sub/{TEMP_NAME}")
+
+    # --- leftover temporary files: the whole name decides ---
+
+    def test_old_file_named_by_mkstemp_goes(self):
+        for key in ("foo", "A-b_9", "k" * 64):
+            with self.subTest(key):
+                fd, made = tempfile.mkstemp(dir=self.state_dir, prefix=f"state-{key}.json.tmp.")
+                os.close(fd)
+                self.assertGoes(Path(made).name, b"")
+
+    def test_old_temporary_file_goes_whatever_it_contains(self):
+        for content in (VALID, VALID[:9], b"\xff\x00", padded(SIZE_LIMIT + 1)):
+            with self.subTest(content[:12]):
+                self.assertGoes(TEMP_NAME, content)
+
+    def test_old_temporary_file_goes_without_a_read(self):
+        self.skip_if_root()
+        path = self.put(TEMP_NAME)
+        path.chmod(0)
+        self.prune()
+        self.assertFalse(path.exists())
+
+    def test_near_miss_of_a_temporary_name_stays(self):
+        for name in (
+            "state-foo.json.tmp",
+            "state-foo.json.tmp.",
+            "state-foo.json.tmp.backup",
+            "state-foo.json.tmp.abcdefg",
+            "state-foo.json.tmp.abcdefghi",
+            "state-foo.json.tmp.ABCDEFGH",
+            "state-foo.json.tmp.abcd-fgh",
+            "state-foo.json.tmp.abcdefgh.bak",
+            "state-foo.json.tmp.abcdefgh\n",
+            "state-foo.json-tmp.abcdefgh",
+            "state-foo.txt.tmp.abcdefgh",
+            "state-.json.tmp.abcdefgh",
+            "state-a.b.json.tmp.abcdefgh",
+            "state-a b.json.tmp.abcdefgh",
+            "state-" + "k" * 65 + ".json.tmp.abcdefgh",
+            "my-state-foo.json.tmp.abcdefgh",
+            "session-foo.json.tmp.abcdefgh",
+            "foo.json.tmp.abcdefgh",
+        ):
+            with self.subTest(name):
+                self.assertStays(name)
+
+    # --- only regular files ---
+
+    def test_old_symbolic_link_and_its_target_stay(self):
+        target = self.outside / "state-real.json"
+        target.write_bytes(VALID)
+        self.set_age(target, OLD)
+        for name in ("state-foo.json", TEMP_NAME):
+            for age in (NOT_OLD, OLD):
+                with self.subTest(name=name, age=age):
+                    link = self.state_dir / name
+                    link.unlink(missing_ok=True)
+                    link.symlink_to(target)
+                    self.set_age(link, age)
+                    self.prune()
+                    self.assertTrue(link.is_symlink())
+                    self.assertEqual(target.read_bytes(), VALID)
+
+    def test_old_empty_directory_stays(self):
+        for name in ("state-x.json", TEMP_NAME):
+            path = self.state_dir / name
+            path.mkdir()
+            for age in (NOT_OLD, OLD):
+                with self.subTest(name=name, age=age):
+                    self.set_age(path, age)
+                    self.prune()
+                    self.assertTrue(path.is_dir())
+
+    def test_old_named_pipe_with_a_temporary_name_stays(self):
+        path = self.state_dir / TEMP_NAME
+        os.mkfifo(path)
+        self.set_age(path, OLD)
+        self.prune()
+        self.assertTrue(path.is_fifo())
+
+    # --- one run over a mixed directory ---
+
+    def test_one_run_removes_all_old_state_and_nothing_else(self):
+        for i, content in enumerate(OTHER_CONTENTS.values()):
+            self.put(f"state-m{i:02}.json", content)
+        self.put("notes.txt")
+        self.put("state-new.json", age=NOT_OLD)
+        keep = set(os.listdir(self.state_dir))
+        for name in ("state-a.json", "state-m05x.json", "state-z.json", TEMP_NAME):
+            self.put(name)
+        self.prune()
+        self.assertEqual(set(os.listdir(self.state_dir)), keep)
+
+
 if __name__ == "__main__":
     unittest.main()
