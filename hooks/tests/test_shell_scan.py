@@ -22,21 +22,41 @@ def _command(*words, operator="", keywords=(), quoted=None, parent=None, previou
     )
 
 
+def _names(tokens) -> list[str]:
+    return re.findall(r"\w+", " ".join(tokens))
+
+
+def _is_subsequence(names, text_names) -> bool:
+    remaining = iter(text_names)
+    return all(name in remaining for name in names)
+
+
 def _is_parsed(command: str) -> bool:
-    """False when the scanner gave the text up: it raised _Unparsed, or it
-    marked its reading as coarse. Every caller passes text with a word in it,
-    so an empty result is a failure, not a pass. A coarse reading must still
-    hold every name of the text, in order."""
-    try:
-        commands = shell_parse.scan_commands(command)
-    except shell_parse._Unparsed:
-        return False
+    """False when the scanner marked its reading as coarse. Every caller passes
+    text with a word in it, so an empty result is a failure, not a pass. A
+    coarse reading is coarse in every command, and it must still hold every
+    name of the text, in order. A Command does not say where a redirect stood
+    between the words, so words and targets are each checked in text order."""
+    commands = shell_parse.scan_commands(command)
     if not commands:
         raise AssertionError(f"no command returned for {command!r}")
     if not any(c.coarse for c in commands):
         return True
-    kept = " ".join(token for c in commands for token in c.keywords + c.words)
-    if re.findall(r"\w+", kept) != re.findall(r"\w+", command):
+    if not all(c.coarse for c in commands):
+        raise AssertionError(f"only a part of {command!r} is coarse: {commands!r}")
+    text_names = _names([command])
+    start = 0
+    for c in commands:
+        words = _names(c.keywords + c.words)
+        targets = _names(redirect.target for redirect in c.redirects)
+        end = start + len(words) + len(targets)
+        piece = text_names[start:end]
+        if sorted(words + targets) != sorted(piece) or not (
+            _is_subsequence(words, piece) and _is_subsequence(targets, piece)
+        ):
+            raise AssertionError(f"coarse reading of {command!r} lost text: {commands!r}")
+        start = end
+    if start != len(text_names):
         raise AssertionError(f"coarse reading of {command!r} lost text: {commands!r}")
     return False
 
