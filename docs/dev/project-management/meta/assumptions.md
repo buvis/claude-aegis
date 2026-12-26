@@ -643,3 +643,11 @@ Tess's assumptions, and how each was adjudicated in the main session:
 ### 5: documentation
 
 - One changelog bullet each for Changed and Fixed. A whole-word unquoted `truncate` argument is still gated.
+
+## PRD 00027 (batch 202612262039)
+
+### 1: compiled Unicode class
+
+- "10 MB" is 10*1024*1024 characters; "under 1 s" is the wall time of one `find_violations` call.
+- Adversarial strengthening replaced the sampled tests and merged duplicates to stay under 800 lines, so "present tests pass without a change" does not hold for the test file.
+- Pat ran as a native Sonnet agent: the `sonnet-run.sh` lane failed on OAuth in the sandbox. Pat's 2 LOW findings (a subsumed range test, the `subprocess_result` wrapper) stay for the review phase.

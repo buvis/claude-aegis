@@ -24,6 +24,14 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 - HEAD d24c534; no open issues or PRs; CodeQL green; latest release v0.5.0, 22 unreleased commits on origin.
 - Related context (topic "Gate destructive commands by their words"): only self-hits in `prds/wip/00026-...:8-12` (0.0328); portfolio gives nothing relevant. `engram status --scope portfolio`: stale/dead rows (prd 12/535, code 188/690).
 
+## Catchup for PRD 00027 (2026-12-26, batch 202612262039, latest)
+
+- 00027 in wip/ (bound Bash scan time; design, plan, work to do). 00028 and 00030 in backlog/ wait on it. 00029 is in backlog/ with an approved design (non-blockers N1-N5 open).
+- HEAD 80f47b2; no open issues or PRs; CodeQL green; latest release v0.5.0, 22 unreleased commits. `test` not checked on HEAD (`[skip ci]`, push is plan step 14).
+- `read_commands`, `git_calls`, `invocations` live in the shell scanner modules (`shell_scan.py`, `shell_records.py`, `shell_parse.py`); gateguard already reads commands through them.
+- Hooks fail closed on internal errors through `dispatch.py` (since 0.5.0); the "fail-open" invariant below covers only empty or malformed stdin.
+- Related context (topic "Bound the scan time of a large command"): `prds/done/00024-...:34-35` 0.0161 (scanner contract); `hooks/tests/test_shell_scan_linear.py:1-27` 0.0159 (existing linear-time tests); portfolio `claude-warden/prds/done/00105-bound-script-scanner-regex-time-v1.md:44-50` 0.0159. `engram status --scope portfolio`: stale/dead rows (prd 13/567, code 166/690).
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.
