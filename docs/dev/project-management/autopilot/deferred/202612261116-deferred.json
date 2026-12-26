@@ -1,0 +1,59 @@
+{
+  "batch_id": "202612261116",
+  "items": [
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R1 50757e5; R2 50757e5 (review cycle 2 of 2: attached SQL behind a grouped flag, git clean behind find -exec; both also pass at the PRD base d24c534)",
+      "op_id": "ab3885e71bba",
+      "prd": "00026-gate-destructive-commands-by-words-v1.md"
+    },
+    {
+      "cycle": 1,
+      "issue": "The file has 960 lines, over the 800-line limit, and this change grew it from about 916. Move the command rules (constants through `_is_destructive`) into their own module",
+      "severity": "\ud83d\udfe1",
+      "file": "hooks/gateguard_fact_force.py:88",
+      "action": "deferred",
+      "reason": "deferred by review-close",
+      "type": "deferred_decision",
+      "prd": "00026-gate-destructive-commands-by-words-v1.md",
+      "op_id": "ab3885e71bba-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "R4 of cycle 1 is only partly fixed. `_SQL_FLAG_RE` cuts a flag group at its first `c`, `e` or `Q`, so `psql -ec'DROP TABLE users'`, `psql -Xec\"drop table users\"` and `sqlcmd -eQ\"drop table users\"` leave `cDROP` and pass. `sqlcmd -q\"drop table x\"` passes too, because `q` is not in the class. The changelog says that SQL attached to a grouped flag asks for facts. Cut up to the SQL word instead, and add a test row for each form",
+      "severity": "high",
+      "consensus": "3/3",
+      "file": "hooks/gateguard_fact_force.py:100",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00026-gate-destructive-commands-by-words-v1.md",
+      "op_id": "ab3885e71bba-dd1"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "R3 of cycle 1 is only partly fixed. `find . -exec git clean -e + -f {} \\; -print` passes: the full argument list reads `-print` as a dry run, and the cut list loses `-f`. Find the real end of the `find -exec` command, and add this case as a test row",
+      "severity": "high",
+      "consensus": "1/3",
+      "file": "hooks/gateguard_fact_force.py:238",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00026-gate-destructive-commands-by-words-v1.md",
+      "op_id": "ab3885e71bba-dd2"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "issue": "The rework reads the text of every `echo` and `printf` as commands when any text holds a pipe sign (also a logical OR) and any shell or runner word appears, even when the text goes to a file or nowhere. `echo \"rm -rf x\" > notes.txt` before `ls` piped into `sh`, and `echo 'git restore .'` before a logical OR with `bash -c 'true'`, now ask; both passed before. Require a real pipe, skip an `echo` that redirects to a file as `shell_parse.written_texts` does, and add negative tests",
+      "severity": "medium",
+      "consensus": "2/3",
+      "file": "hooks/gateguard_fact_force.py:199",
+      "action": "deferred",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00026-gate-destructive-commands-by-words-v1.md",
+      "op_id": "ab3885e71bba-dd3"
+    }
+  ]
+}

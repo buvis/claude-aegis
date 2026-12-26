@@ -964,3 +964,11 @@
 {"id":"62e7f634","kind":"pat","task":"7","queued_at":1798284382,"prompt_bytes":7042}
 {"id":"62e7f634","ended_at":1798284398,"elapsed_s":16,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798284453,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798284470,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"id":"80dcda90","kind":"bob","task":"review-00026-c2-20261226","queued_at":1798284541,"prompt_bytes":28401}
+{"id":"765c5583","kind":"carl","task":"review-00026-c2-20261226","queued_at":1798284541,"prompt_bytes":21405}
+{"id":"765c5583","ended_at":1798284599,"elapsed_s":58,"outcome":"error","detail":"exit 1"}
+{"id":"6042840c","kind":"carl","task":"review-00026-c2-20261226","queued_at":1798284599,"detail":"retry of 765c5583"}
+{"id":"6042840c","ended_at":1798284697,"elapsed_s":98,"outcome":"error","detail":"retry: exit 1"}
+{"id":"80dcda90","ended_at":1798284698,"elapsed_s":157,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798284847,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}

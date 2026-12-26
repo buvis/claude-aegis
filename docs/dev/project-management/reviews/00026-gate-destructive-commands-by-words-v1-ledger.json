@@ -102,5 +102,109 @@
     "issue": "Stale comment: it still names the \"/tmp/\" segment, which this change removed from `_WORKING_DOC_DIR_SEGMENTS`",
     "file": "hooks/tests/test_gateguard_fact_force.py:255",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "R4 of cycle 1 is only partly fixed. `_SQL_FLAG_RE` cuts a flag group at its first `c`, `e` or `Q`, so `psql -ec'DROP TABLE users'`, `psql -Xec\"drop table users\"` and `sqlcmd -eQ\"drop table users\"` leave `cDROP` and pass. `sqlcmd -q\"drop table x\"` passes too, because `q` is not in the class. The changelog says that SQL attached to a grouped flag asks for facts. Cut up to the SQL word instead, and add a test row for each form",
+    "file": "hooks/gateguard_fact_force.py:100",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "R3 of cycle 1 is only partly fixed. `find . -exec git clean -e + -f {} \\; -print` passes: the full argument list reads `-print` as a dry run, and the cut list loses `-f`. Find the real end of the `find -exec` command, and add this case as a test row",
+    "file": "hooks/gateguard_fact_force.py:238",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "The rework reads the text of every `echo` and `printf` as commands when any text holds a pipe sign (also a logical OR) and any shell or runner word appears, even when the text goes to a file or nowhere. `echo \"rm -rf x\" > notes.txt` before `ls` piped into `sh`, and `echo 'git restore .'` before a logical OR with `bash -c 'true'`, now ask; both passed before. Require a real pipe, skip an `echo` that redirects to a file as `shell_parse.written_texts` does, and add negative tests",
+    "file": "hooks/gateguard_fact_force.py:199",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_INPUT_RUNNERS` counts every `crontab` call as a reader of commands, also the read-only `crontab -l`. Limit it to the forms that read job definitions from standard input, and test both forms",
+    "file": "hooks/gateguard_fact_force.py:102",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Neither dry-run test contains a force flag, so both pass even if the dry-run rule is removed. Add `git clean -f -e + -n` and its semicolon form. Both must pass, but the cut reading gates them",
+    "file": "hooks/tests/test_gateguard_commands_bypasses.py:97",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Without a delimiter, a harmless git call runs `_git_args_destroy` twice with the same arguments. Return the full verdict directly when `end == len(args)`",
+    "file": "hooks/gateguard_fact_force.py:239",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_piped_echoes` joins the raw arguments of `printf` and does not apply the format. `printf 'git %s\\n' 'reset --hard'` piped into `su` or `sh` passes (probed; the base passes it too)",
+    "file": "hooks/gateguard_fact_force.py:205",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The PRD says that its list of new allows is complete, but the changelog declares more: `${X:-rm -rf build}` as the command word and `docker exec c \\truncate -s 0 f`",
+    "file": "CHANGELOG.md:25",
+    "reason": "single-voice; the design accepts both losses and the changelog names them"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "[MECH] 15 tests of the new module pass in the replay against the pre-change code",
+    "file": "hooks/tests/test_gateguard_commands_bypasses.py",
+    "reason": "single-voice; the replay tool counts a test whose subtests fail as a pass (probed in cycle 1)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The `\\n` replacement for `printf` works on the shell path only. `printf 'select 1;\\ndrop table x;\\n'` piped into `psql` passes, because `\\ndrop` has no word boundary. It passed before the rework too. Move the replacement into `_piped_echoes`",
+    "file": "hooks/gateguard_fact_force.py:326",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The skill still says that the arguments of `echo` do not count and names no job runner, although text that reaches `su`, `at`, `batch`, `parallel` or `crontab` now asks for facts",
+    "file": "skills/gateguard/SKILL.md:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The table row for an edit of `/repo/tmp/../src/a.py` has no test, although the PRD wants each row as a named test. By reading the code, the path is gated",
+    "file": "hooks/tests/test_gateguard_paths.py:95",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Dispatch IDs `c7ea8606` and `f5b758fd` each have two completion records with different durations. The recorder belongs to the orchestration workflow, outside this PRD",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:953",
+    "reason": "single-voice; outside this PRD"
   }
 ]
