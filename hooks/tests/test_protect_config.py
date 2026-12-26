@@ -542,6 +542,9 @@ class TestRuffSectionOfAProject(unittest.TestCase):
             "  \t[tool.ruff]\n",
             "[project]\r\n[tool.ruff]\r\n",
             "[project]\n[tool.ruff]",
+            "[tool.ruff] # strict\n",
+            "[tool.ruff.format]\n",
+            "[tool.ruff.lint.isort]\n",
         ):
             self.make_project(project)
             for name in ("ruff.toml", ".ruff.toml", "Ruff.TOML"):
@@ -553,9 +556,26 @@ class TestRuffSectionOfAProject(unittest.TestCase):
         (self.root / "src").mkdir()
         for project in (RUFF_SECTION_TEXT, "[tool.ruff.lint]\n"):
             self.make_project(project)
-            for name in ("src/ruff.toml", "src/new/deep/.ruff.toml"):
+            for name in ("src/ruff.toml", "src/new/deep/.ruff.toml", "src/a/b/c/d/e/f/g/ruff.toml"):
                 with self.subTest(project=project, name=name):
                     self.assert_denied(name)
+
+    def test_denies_a_new_ruff_file_that_an_edit_tool_creates(self) -> None:
+        path = str(self.root / "ruff.toml")
+        creation = {"old_string": "", "new_string": VERSION_PIN}
+        payloads = (
+            {"tool_name": "Edit", "tool_input": {"file_path": path, **creation}},
+            {"tool_name": "MultiEdit", "tool_input": {"file_path": path, "edits": [creation]}},
+        )
+        for project, code in (("[project]\n", 0), (RUFF_SECTION_TEXT, 2)):
+            self.make_project(project)
+            for payload in payloads:
+                with self.subTest(tool=payload["tool_name"], project=project):
+                    self.assertEqual(protect_config.run(payload)[0], code)
+
+    def test_finds_a_ruff_section_far_down_the_project_file(self) -> None:
+        self.make_project("# filler\n" * 20_000 + "[tool.ruff]\n")
+        self.assert_denied("ruff.toml")
 
     def test_looks_past_a_nearer_project_without_a_ruff_section(self) -> None:
         self.make_project(RUFF_SECTION_TEXT)
