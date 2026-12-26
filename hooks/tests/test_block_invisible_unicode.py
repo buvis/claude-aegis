@@ -29,6 +29,16 @@ EXPECTED_RANGES = [
     (0x1160, 0x1160),
     (0x3164, 0x3164),
     (0x2061, 0x2064),
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x17B4, 0x17B5),
+    (0x200E, 0x200F),
+    (0x2065, 0x2065),
+    (0x206A, 0x206F),
+    (0xFFA0, 0xFFA0),
+    (0xFFF9, 0xFFFB),
+    (0x1D173, 0x1D17A),
 ]
 
 ZWJ = chr(0x200D)
@@ -45,9 +55,8 @@ CJK = "\u4f60\u597d\u4e16\u754c \u3053\u3093\u306b\u3061\u306f \uc548\ub155"
 
 
 class TestConstants(unittest.TestCase):
-    def test_blocked_ranges_hold_exactly_the_twelve_entries(self) -> None:
-        self.assertEqual(len(biu.BLOCKED_RANGES), 12)
-        self.assertEqual(sorted(biu.BLOCKED_RANGES), sorted(EXPECTED_RANGES))
+    def test_blocked_ranges_hold_exactly_the_expected_entries(self) -> None:
+        self.assertEqual(list(biu.BLOCKED_RANGES), EXPECTED_RANGES)
 
     def test_bom_codepoint_is_feff(self) -> None:
         self.assertEqual(biu.BOM_CODEPOINT, 0xFEFF)
@@ -111,7 +120,7 @@ class TestFindViolationsBlocksEveryRange(unittest.TestCase):
                 self.assertEqual(got, [biu.Violation(start, 0)])
 
     def test_allows_neighbours_outside_each_range(self) -> None:
-        for cp in (0x2029, 0x202F, 0x2065, 0x206A, 0x200A, 0xFEFE, 0xFF00,
+        for cp in (0x2029, 0x202F, 0x2070, 0x200A, 0xFEFE, 0xFF00,
                    0x180D, 0x115E, 0x1161, 0x3163, 0x3165, 0xDFFFF, 0xE0080):
             with self.subTest(cp=hex(cp)):
                 self.assertEqual(biu.find_violations("a" + chr(cp), False), [])
