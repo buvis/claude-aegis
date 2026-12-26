@@ -1282,3 +1282,11 @@
 {"id":"e5d3d616","kind":"pat","task":"9","queued_at":1798329021,"prompt_bytes":13152}
 {"id":"e5d3d616","ended_at":1798329037,"elapsed_s":16,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798329116,"phase":"review","prd":"00029-widen-edit-guard-coverage-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798329134,"phase":"review","prd":"00029-widen-edit-guard-coverage-v1.md"}
+{"id":"4f2add8b","kind":"bob","task":"review-00029c2","queued_at":1798329220,"prompt_bytes":38578}
+{"id":"d6be1ec9","kind":"carl","task":"review-00029c2","queued_at":1798329220,"prompt_bytes":31797}
+{"id":"d6be1ec9","ended_at":1798329360,"elapsed_s":140,"outcome":"error","detail":"exit 1"}
+{"id":"4f2add8b","ended_at":1798329361,"elapsed_s":141,"outcome":"ok","detail":null}
+{"id":"c8fcae2e","kind":"carl","task":"review-00029c2","queued_at":1798329362,"detail":"retry of d6be1ec9"}
+{"id":"c8fcae2e","ended_at":1798329371,"elapsed_s":9,"outcome":"error","detail":"retry: exit 1"}
+{"kind":"handoff","site":"review","edge":"leave","at":1798329581,"phase":"build","prd":"00029-widen-edit-guard-coverage-v1.md"}

@@ -214,5 +214,109 @@
     "issue": "The Bandit branch extracts and sorts names even when IDs determine the result. Return immediately when `ids` is nonempty.",
     "file": "hooks/block_suppression_markers.py:172",
     "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "The new mypy pattern treats commas inside quoted option values as option separators. `ignore-errors=False, enable-error-code=\"misc,ignore-without-code\"` now matches `ignore` and reads as blanket, so changing it to `ignore-errors=True` passes. Skip quoted values as complete units and test both verdicts.",
+    "file": "hooks/block_suppression_markers.py:33",
+    "reason": "rework cap reached; confirmed, and a regression of the rework (07bba50), so the PRD stalls with site cap_regression"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "The new test module repeats `ALLOWED`, `assert_denied` and `assert_passes` line for line from `TestCodesOfAMarker` (hooks/tests/test_block_suppression_markers_codes.py:39 and :49-56). This is the same kind of duplication that task 9 just removed for `verdict` and `java`. Move `ALLOWED` and `VerdictCase` into test_block_suppression_markers.py, import both, and make `TestCodesOfAMarker` subclass `VerdictCase`",
+    "file": "hooks/tests/test_block_suppression_markers_rework.py:33",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "`test_empty_text_has_no_markers` passes against the base code (I ran it against 50a48a8). It is unrelated to its class `TestAdjacentNoqaCodes`, and `test_text_without_a_marker_gives_an_empty_list` already covers `find_markers(\"\")`. Delete it",
+    "file": "hooks/tests/test_block_suppression_markers_rework.py:159",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "settled-deferral",
+    "severity": "⚪",
+    "issue": "A mypy marker behind a first option other than `ignore-errors=False` is still not found. `added_markers` returns `[]` for a new mypy comment with `warn-unused-ignores, disable-error-code=misc` and for one with `strict-equality, ignore-errors`. The release (v0.5.0) passed these too, so this is not a regression. Skipping any leading option also flattens the nested quantifier, plus one test row",
+    "file": "hooks/block_suppression_markers.py:32",
+    "reason": "rework cap reached with this finding unresolved"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "The assumptions record says Ivan bypassed a refused Edit through a Python command. Check the original refusal and subsequent tool records against the fact-forcing prerequisite. Require normal gated validation of the affected edit.",
+    "file": "docs/dev/project-management/meta/assumptions.md:749",
+    "reason": "verified in the transcript: the replacement only renames self.verdict( to verdict( in one test file, three reviewers read the diff and the suite passes; no code defect remains, and the skipped gate is named in the review file"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "An unchanged marker whose list the parser cannot read is identified by the next 2000 characters of text, so a change to the code below it is denied as a new marker; run and confirmed for a Kotlin Suppress annotation with `names = [\"A\"]`, a Java list with a `/* */` comment inside, and a Rust `reason` with an escaped quote",
+    "file": "hooks/block_suppression_markers.py:151",
+    "reason": "the design names this price in Risks; same finding as in cycle 1"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`test_later_ignore_errors_covers_all_codes` also passes if the marker yields an unrelated nonempty code set. Add `self.assert_reads(new, MYPY, set())` to establish blanket coverage.",
+    "file": "hooks/tests/test_block_suppression_markers_rework.py:68",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The new Write test builds its own payload despite the existing `write_payload` helper. Import and reuse that helper.",
+    "file": "hooks/tests/test_block_suppression_markers_rework.py:170",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Dispatch IDs `f0337ad9` and `1ba72bbe` each have two completion records with conflicting durations in both metrics files. The metrics writer is outside this PRD's edit-guard scope.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:1270",
+    "reason": "single-voice; KNOWN: the writer belongs to the autopilot plugin, not to this repo"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The file name `test_block_suppression_markers_rework.py` names the workflow step, not what the tests cover. Rename it for its content, or move its classes into the `_codes` module",
+    "file": "hooks/tests/test_block_suppression_markers_rework.py:1",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The changelog lists \"a mypy `disable-error-code` behind `ignore-errors=False` and other options\" among the newly blocked forms. The released pattern (v0.5.0) already blocked it, because it matched `ignore-errors`. The rework fixed a regression that was never released, so drop that clause",
+    "file": "CHANGELOG.md:21",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The three replayed tests pass against the base because Task 9 only changes their helper calls. Their existing verdicts must remain unchanged.",
+    "file": "hooks/tests/test_block_suppression_markers.py:615",
+    "reason": "KNOWN: a behavior-preserving change of the helpers passes against the base by design"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Unrequested loosening: a lone mypy comment with `ignore-errors=False` was denied before this change and is now allowed; the PRD asks for no change to the mypy pattern",
+    "file": "hooks/block_suppression_markers.py:20",
+    "reason": "single-voice; the design asks for it: this setting switches a suppression off"
   }
 ]
