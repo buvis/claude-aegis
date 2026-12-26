@@ -134,5 +134,61 @@
     "issue": "The dispatcher test module exceeds 800 lines. Its existing size predates the route assertion change.",
     "file": "hooks/tests/test_dispatch.py:1124",
     "reason": "same defect as R20, raised there"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_coarse_refusal` materializes every argument sequence before checking the first one. Use `itertools.chain` to combine the existing calls and recovered arguments lazily, preserving order and allowing `any` to stop immediately.",
+    "file": "hooks/validate_commit_msg.py:248",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_text_commit_args` creates a complete token list and copies it to append a synthetic separator. Iterate with `finditer` and flush the remaining words after the loop.",
+    "file": "hooks/validate_commit_msg.py:217",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The existing large coarse-command fixture repeats identical text, allowing cached reparses. Run `TestLargeCommandsFinish` with equally sized coarse commits containing distinct subjects and confirm the dispatcher meets its existing deadline.",
+    "file": "hooks/validate_commit_msg.py:206",
+    "reason": "check done this cycle: 20000 distinct coarse commits take 0.85 s and the time is linear"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "In a coarsely read command, `f=(a); echo x > \"my dir/docs//dev/tmp/a\"` passes. The coarse redirect target is cut to `my`, and the fallback searches the raw text with no lower-case or normpath step, so only the unaltered spelling is caught. The truncated-reading fallback has the same limit. Found by reading the code, not executed.",
+    "file": "hooks/block_working_document_redirects.py:60",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A reader in a `function f { ... }` body or a `time { ...; }` group is not at a command position. Executed: `function f { cat /etc/hosts; }; f` and `time { cat /etc/hosts; }` pass, while `f() { cat /etc/hosts; }` is denied. rules/tools.md and the changelog say readers in groups are denied.",
+    "file": "hooks/shell_scan.py:739",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The redirect guard is stricter than \"match after `..`, `.` and `//` are resolved\". A path with `$`, a backtick or `{` is also matched unresolved, so `docs/dev/tmp/$x/../../a` is denied although it resolves outside. This is deliberate, tested and in the changelog.",
+    "file": "hooks/block_working_document_redirects.py:47",
+    "reason": "single-voice; deliberate, tested and in the changelog"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Dispatch IDs `ffa85ba3` and `2c247431` each have two completion records with different elapsed times. The metrics producer belongs to Autopilot and falls outside this guard PRD.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:1147",
+    "reason": "single-voice; the autopilot plugin writes these records, not this repo"
   }
 ]

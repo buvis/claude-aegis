@@ -13,6 +13,104 @@
       "action": "Deferred to batch end",
       "status": "deferred",
       "reason": "Settled in cycle 1 as an accepted loss of the design, but the design names only source /dev/stdin and a pipe into a group; the other shapes rest on its general reason (tool convention, not a security boundary)"
+    },
+    {
+      "type": "stall",
+      "site": "cap_regression",
+      "detail": "R1 ff8420c; R3 403e1ac",
+      "op_id": "5b28e1a0fd63",
+      "prd": "00028-widen-bash-guard-coverage-v1.md"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R1",
+      "issue": "Prior R5 is only partly fixed. `_coarse_refusal` passes the outer `command` to `_text_commit_args`, so a coarsely read `bash -c` or `eval` payload is one quoted word and its commit is never seen. The repo row \"-s after an array, parenthesis in the message\" (also the `;` and `--trailer` rows) wrapped in `bash -c` or `eval` is allowed at HEAD. This contradicts CHANGELOG.md:20 and rules/development-workflow.md:26. Fix: run the text walk over each of `read_commands(command).coarse_texts` and add a payload row. I tried this in a /tmp copy: the payload cases were denied and test_bash_guard_forms.py, test_validate_commit_msg.py and test_scan_time.py stayed green",
+      "file": "hooks/validate_commit_msg.py:248",
+      "severity": "high",
+      "consensus": "2/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved; confirmed by execution; the base passes it too",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd0"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R2",
+      "issue": "No test covers line-continuation joining in the new text reader. With the `token.replace` join removed, test_bash_guard_forms.py and test_validate_commit_msg.py stay green, but the parenthesis `-s` row with a backslash-newline before `commit` changes from deny to allow. The same two files also stay green with `\\x` unquoting removed, and with `$\"...\"` handling removed. Add a continuation row and a row for each of the other two",
+      "file": "hooks/validate_commit_msg.py:223",
+      "severity": "medium",
+      "consensus": "2/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd1"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R3",
+      "issue": "`_TEXT_TOKEN_RE` treats the ampersand in descriptor duplication as a command separator. In `a=(1); git commit -m \"fix(core): a\" 2>&1 -s`, both readings lose the sign-off. Preserve descriptor duplication during tokenization and add a regression test.",
+      "file": "hooks/validate_commit_msg.py:71",
+      "severity": "high",
+      "consensus": "1/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved; confirmed by execution; the base passes it too",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd2"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R4",
+      "issue": "Prior R1 is only partly fixed. The row \"coarsely read loop\" does not depend on the coarse branch: with `command.coarse or` deleted, test_bash_guard_forms.py and test_block_poll_loops.py stay green. They also stay green with the `(\"function\",)` alternative deleted. Only the `time` row pins the branch. Add rows that turn red when each of these is removed, or drop a clause that no input can reach",
+      "file": "hooks/tests/test_bash_guard_forms.py:514",
+      "severity": "medium",
+      "consensus": "1/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd3"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R5",
+      "issue": "`_git_commit_args` discards every word before the first Git basename, including text-producing commands. With a coarse commit inside `bash -c`, an unrelated outer `echo git commit -s` becomes a sign-off denial. Restrict recovery to coarse source texts and preserve command context when identifying Git calls.",
+      "file": "hooks/validate_commit_msg.py:204",
+      "severity": "medium",
+      "consensus": "1/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved; confirmed by execution, also without bash -c; the base passes it, so it is a new false denial",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd4"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R12",
+      "issue": "The revised documentation says unquoted messages are unchecked, but `_COARSE_MSG_RE` captures unquoted values after `=`. Specify that space-separated unquoted values are ignored and update the changelog and module docstring consistently.",
+      "file": "rules/development-workflow.md:26",
+      "severity": "low",
+      "consensus": "1/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd5"
+    },
+    {
+      "type": "cap-overflow",
+      "cycle": 2,
+      "ref": "R14",
+      "issue": "Prior R5, second gap: the text walk does not know here-documents, so an apostrophe in a here-document body ahead of the commit (`don't`) opens a quote that runs to the end and hides the commit. The same three rows after such a here-document are allowed at HEAD, and denied when the body has no apostrophe. Fix: skip here-document bodies before tokenizing, and add a row",
+      "file": "hooks/validate_commit_msg.py:217",
+      "severity": "medium",
+      "consensus": "1/3",
+      "action": "deferred at the rework cap",
+      "reason": "rework cap reached with this finding unresolved",
+      "prd": "00028-widen-bash-guard-coverage-v1.md",
+      "op_id": "5b28e1a0fd63-dd6"
     }
   ]
 }
