@@ -27,13 +27,16 @@ from test_block_suppression_markers import (
     RUFF,
     RUST_ALLOW,
     RUST_EXPECT,
+    TS_EXPECT_ERROR,
     TS_IGNORE,
+    TS_NOCHECK,
     TYPE_IGNORE,
     marker,
 )
 
 LIST_LIMIT = 2000
 TAIL = "\nx = 1\n"
+LONG = "long-code-" * 12  # one code of 120 characters
 
 
 def java(arguments: str) -> str:
@@ -99,6 +102,7 @@ class TestFindMarkers(unittest.TestCase):
             [
                 (RUST_ALLOW, marker("[allow(a, clippy::all)]"), {"a", "clippy::all"}),
                 (RUST_ALLOW, marker("![allow (\n  a, // why, not\n  b,\n)]"), {"a", "b"}),
+                (RUST_ALLOW, marker("[allow(\n a, // see (x)\n b\n)]"), {"a", "b"}),
                 (RUST_ALLOW, marker("[allow(a, warnings)]"), set()),
                 (RUST_EXPECT, marker('[expect(a, reason = "b, c",)]'), {"a"}),
                 (CLANG_TIDY, marker(" NOLINT(build/c++11)", "//"), {"build/c++11"}),
@@ -143,6 +147,14 @@ class TestFindMarkers(unittest.TestCase):
                 (JAVA, java(""), ' /* c */ ("a")'),
                 (JAVA, java(""), ' // c\n("a")'),
                 (JAVA, java(""), '({"a", // c\n"b"})'),
+                (TYPE_IGNORE, square, f"[a b, {LONG}, c]"),
+                (PYRIGHT, marker(" pyright: ignore"), f"[a b, {LONG}, c]"),
+                (RUFF, marker(" ruff: ignore"), f"[a b, {LONG}, c]"),
+                (RUST_ALLOW, rust, f"(a b, {LONG}, c)]"),
+                (RUST_EXPECT, marker("[expect"), f"(a b, {LONG}, c)]"),
+                (CLANG_TIDY, marker(" NOLINT", "//"), f"(a b, {LONG}, c)"),
+                (JAVA, java(""), f'("a,b", "{LONG}", "c")'),
+                (KOTLIN, marker("Suppress", "@"), f'("a,b", "{LONG}", "c")'),
             ]
         )
 
@@ -153,6 +165,7 @@ class TestFindMarkers(unittest.TestCase):
                 (NOQA, marker(" noqa: why"), set()),
                 (NOQA, marker(" noqa E501"), set()),
                 (NOQA, marker(" noqa:E501 F401"), {"E501", "F401"}),
+                (NOQA, marker(" noqa: E501, f401"), {"E501", "f401"}),
                 (NOQA, marker(" NoQA : E501,F401  why not"), {"E501", "F401"}),
                 (FILE_NOQA, marker(" flake8: noqa: PLR2004"), {"PLR2004"}),
             ]
@@ -186,6 +199,7 @@ class TestFindMarkers(unittest.TestCase):
                 (MYPY, marker(" mypy: ignore-errors=False, disable-error-code=a"), {"a"}),
                 (MYPY, marker(" mypy: ignore-errors=True, disable-error-code=a"), set()),
                 (GO, marker("nolint", "//"), set()),
+                (GO, marker("nolint:all", "//"), set()),
                 (GO, marker("nolint // a:b", "//"), set()),
                 (GO, marker("nolint:errcheck,gosec // why, not", "//"), {"errcheck", "gosec"}),
             ]
@@ -197,6 +211,11 @@ class TestFindMarkers(unittest.TestCase):
                 (ESLINT_LINE, marker(" eslint-disable-line", "//"), set()),
                 (ESLINT_LINE, marker(" eslint-disable-line -- a, b", "//"), set()),
                 (ESLINT_LINE, marker(" eslint-disable 'a', \"b/c\" -- d", "//"), {"a", "b/c"}),
+                (
+                    ESLINT_LINE,
+                    marker(" eslint-disable-line no-eval, @ts/no-x2", "//"),
+                    {"no-eval", "@ts/no-x2"},
+                ),
                 (ESLINT_BLOCK, marker(" eslint-disable */ f(a, b)", "/*"), set()),
                 (ESLINT_BLOCK, marker(" eslint-disable\n a,\n b */ c", "/*"), {"a", "b"}),
                 (ESLINT_BLOCK, marker(" eslint-disable\n a\n -- b, c */", "/*"), {"a"}),
@@ -208,6 +227,10 @@ class TestFindMarkers(unittest.TestCase):
                 ),
                 (BIOME_BLOCK, marker(" biome-ignore-all lint/a: b */", "/*"), {"lint/a"}),
                 (TS_IGNORE, marker(" @ts-ignore: a, b", "//"), set()),
+                (TS_EXPECT_ERROR, marker(" @ts-expect-error: a, b", "//"), set()),
+                (TS_EXPECT_ERROR, marker(" @ts-expect-error why not", "//"), set()),
+                (TS_NOCHECK, marker(" @ts-nocheck: a, b", "//"), set()),
+                (TS_NOCHECK, marker(" @ts-nocheck why not", "//"), set()),
             ]
         )
 
@@ -232,6 +255,13 @@ class TestFindMarkers(unittest.TestCase):
             (NOQA, marker(" noqa") + ": E501".ljust(LIST_LIMIT) + TAIL),
             (JAVA, java(" " * LIST_LIMIT + '("a")')),
             (ESLINT_BLOCK, marker(" eslint-disable" + " a,\n" * 500 + " b */", "/*")),
+            (PYLINT, marker(" pylint: disable=a," + " " * LIST_LIMIT + "b") + TAIL),
+            (RUST_ALLOW, marker("[allow(a," + " " * LIST_LIMIT + "b)]") + TAIL),
+            (CLANG_TIDY, marker(" NOLINT(a," + " " * LIST_LIMIT + "b)", "//") + TAIL),
+            (NOSEC, marker(" nosec B602," + " " * LIST_LIMIT + "B101") + TAIL),
+            (MYPY, marker(" mypy: disable-error-code=a," + " " * LIST_LIMIT + "b") + TAIL),
+            (GO, marker("nolint:a," + " " * LIST_LIMIT + "b", "//") + TAIL),
+            (BIOME_LINE, marker(" biome-ignore a" + " " * LIST_LIMIT + "b: r", "//") + TAIL),
         ]
         for label, text in rows:
             with self.subTest(label=label):
@@ -288,6 +318,8 @@ class TestAddedMarkers(unittest.TestCase):
     def test_new_marker_takes_the_narrowest_old_marker_that_covers_it(self) -> None:
         # An old marker for all codes is the widest one, not the narrowest.
         self.assert_added([("a,b,c a,b", "a c", 0), ("all a,b", "a c", 0)])
+        # The width is the number of codes, not the length of their names.
+        self.assert_added([("b,longcode b,c,d", "b c", 0)])
 
     def test_equal_widths_pair_in_text_order(self) -> None:
         self.assert_added(
@@ -301,6 +333,7 @@ class TestAddedMarkers(unittest.TestCase):
             (unreadable, java('("a")'), [(JAVA, 1)]),
             (unreadable, java('("c,d")'), [(JAVA, 1)]),
             (java('("all")'), unreadable, [(JAVA, 1)]),
+            (java(f'("a,b", "{LONG}")'), java(f'("a,b", "{LONG}", "c")'), [(JAVA, 1)]),
         ]
         for old, new, expected in rows:
             with self.subTest(old=old, new=new):

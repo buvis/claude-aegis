@@ -139,6 +139,16 @@ class TestCodesOfAMarker(unittest.TestCase):
             TYPE_IGNORE, marker(" type: ignore[arg-type]"), marker(" type: ignore[arg]")
         )
 
+    def test_added_lower_case_noqa_code_is_denied(self) -> None:
+        self.assert_denied(NOQA, marker(" noqa: E501"), marker(" noqa: E501, f401"))
+
+    def test_unreadable_list_that_widens_is_denied(self) -> None:
+        long_list = '("a,b", "' + "long-code-" * 12 + '"'
+        self.assert_denied(JAVA, java(long_list + ")"), java(long_list + ', "c")'))
+        self.assert_denied(
+            KOTLIN, marker('Suppress("a,b")', "@"), marker('Suppress("all")', "@")
+        )
+
     def test_nosec_is_denied_when_it_loses_or_gains_an_id(self) -> None:
         rows = [
             (" B602 - trusted input", " - trusted input"),
@@ -183,7 +193,13 @@ class TestCodesOfAMarker(unittest.TestCase):
         self.assert_denied(MYPY, marker(off), marker(on))
         self.assert_denied(MYPY, marker(off + both), marker(on + both))
         self.assert_denied(MYPY, "", marker(off + both))
-        self.assert_denied(MYPY, marker(misc), marker(misc + ", ignore-errors=True"))
+        for setting in (
+            "ignore-errors=True",
+            "ignore-errors = True",
+            "ignore-errors",
+            "disable-error-code=b",
+        ):
+            self.assert_denied(MYPY, marker(misc), marker(f"{misc}, {setting}"))
         self.assert_passes("", marker(off))
         self.assert_passes(marker(misc), marker(misc + ", ignore-errors=False"))
 
