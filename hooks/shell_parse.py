@@ -61,6 +61,64 @@ WRAPPERS = frozenset(
     {"xargs", "time", "sudo", "command", "env", "nohup", "stdbuf", "doas"},
 )
 
+# The flags of each wrapper that take their value as a separate word
+# (`sudo -u root`). Read by `peel_words`; `peel_command` uses OPERAND_WRAPPERS.
+WRAPPER_VALUE_FLAGS: dict[str, frozenset[str]] = {
+    "sudo": frozenset(
+        {
+            "-C",
+            "-D",
+            "-R",
+            "-T",
+            "-U",
+            "-g",
+            "-h",
+            "-p",
+            "-r",
+            "-t",
+            "-u",
+            "--chdir",
+            "--chroot",
+            "--close-from",
+            "--command-timeout",
+            "--group",
+            "--host",
+            "--other-user",
+            "--prompt",
+            "--role",
+            "--type",
+            "--user",
+        },
+    ),
+    "doas": frozenset({"-C", "-u"}),
+    "xargs": frozenset(
+        {
+            "-E",
+            "-I",
+            "-J",
+            "-L",
+            "-P",
+            "-R",
+            "-S",
+            "-a",
+            "-d",
+            "-n",
+            "-s",
+            "--arg-file",
+            "--delimiter",
+            "--max-args",
+            "--max-chars",
+            "--max-procs",
+            "--process-slot-var",
+        },
+    ),
+    "env": frozenset({"-C", "-P", "-a", "-u", "--argv0", "--chdir", "--unset"}),
+    "timeout": frozenset({"-k", "-s", "--kill-after", "--signal"}),
+    "stdbuf": frozenset({"-e", "-i", "-o", "--error", "--input", "--output"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+    "time": frozenset({"-f", "-o", "--format", "--output"}),
+}
+
 # Wrappers whose own command-selecting form takes a value in a SEPARATE token
 # that is not itself a wrapped command. Maps the wrapper name to the flags
 # whose own value-token must also be skipped (nice's `-n 10`). `nice` has NO
@@ -298,8 +356,8 @@ def peel_words(words: Sequence[str]) -> tuple[int, list[str]]:
 
     Returns `(index, wrappers)`; `index == len(words)` means no command word.
     Same rules as `peel_command`, except that a wrapper is matched by basename
-    (`/usr/bin/sudo` is reported as `sudo`), and a quoted word after a wrapper
-    flag is not skipped: quote characters here are part of the word.
+    (`/usr/bin/sudo` is reported as `sudo`), and the word after a wrapper flag
+    is skipped, quoted or not, only when `WRAPPER_VALUE_FLAGS` lists the flag.
     """
     wrappers: list[str] = []
     i = 0
@@ -310,9 +368,9 @@ def peel_words(words: Sequence[str]) -> tuple[int, list[str]]:
         name = basename(words[i])
         if name in WRAPPERS:
             wrappers.append(name)
-        elif name not in OPERAND_WRAPPERS and name not in BARE_POSITIONAL_WRAPPERS:
+        elif name not in WRAPPER_VALUE_FLAGS and name not in BARE_POSITIONAL_WRAPPERS:
             break
-        value_flags = OPERAND_WRAPPERS.get(name, frozenset())
+        value_flags = WRAPPER_VALUE_FLAGS.get(name, frozenset())
         i += 1
         while i < len(words) and words[i].startswith("-"):
             i += 2 if words[i] in value_flags else 1
