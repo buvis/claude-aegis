@@ -15,8 +15,8 @@ from typing import Optional
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _common import read_input
+from shell_parse import git_calls, read_commands
 
-GIT_COMMIT_RE = re.compile(r"\bgit\b[^|;&]*\bcommit\b")
 COMMIT_LINE_RE = re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
 FIX_SUBJECT_RE = re.compile(r"^fix(\([a-zA-Z0-9_./-]+\))?!?: ")
 
@@ -29,7 +29,10 @@ def is_fix_commit(cmd: Optional[str], output: Optional[str]) -> Optional[str]:
     (`[<branch info> <sha>] <subject>`), which must have a subject that is
     a conventional "fix" commit.
     """
-    if not GIT_COMMIT_RE.search(cmd or ""):
+    if not any(
+        call.subcommand == "commit"
+        for call in git_calls(read_commands(cmd or "").commands)
+    ):
         return None
     match = None
     for line in (output or "").splitlines():

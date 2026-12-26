@@ -18,6 +18,7 @@ import sys
 
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
+from shell_parse import git_calls, read_commands
 
 _HOOK_ID = "validate_commit_msg"
 
@@ -48,9 +49,6 @@ MSG_FLAG_RE = re.compile(
     r"(?:=\s*(\"[^\"]*\"|'[^']*'|[^\s]+)"
     r"|\s*(\"[^\"]*\"|'[^']*'))"
 )
-# A git commit invocation, tolerating env-var and `git -c key=val` prefixes
-# (`GIT_EDITOR=true git commit ...`, `git -c core.editor=true commit ...`).
-GIT_COMMIT_RE = re.compile(r"\bgit\b[^|;&]*\bcommit\b")
 
 NOT_CONVENTIONAL_TEMPLATE = """\
 BLOCKED: commit message does not follow conventional commit format.
@@ -93,7 +91,10 @@ def main() -> None:
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
     ctx = {"tool": "Bash", "target": command}
-    if not GIT_COMMIT_RE.search(command):
+    if not any(
+        call.subcommand == "commit"
+        for call in git_calls(read_commands(command).commands)
+    ):
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if HEREDOC_TRIGGER_RE.search(command):
         emit("block", HEREDOC_MSG, hook_id=_HOOK_ID, ctx=ctx)
