@@ -1,0 +1,86 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612261116",
+    "mode": "autopilot",
+    "completed_prds": [],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_head_sha": "d24c534ad8ea7a25530757a44f462db092a5d32e",
+    "catchup_completed_at": "2026-12-26T10:17:01Z",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00040-triage-r1-50757e5-r2-50757e5-review-cycle-2-of-v1.md",
+      "00041-triage-r4-of-cycle-1-is-only-partly-fixed-sql-f-v1.md",
+      "00042-triage-r3-of-cycle-1-is-only-partly-fixed-find-v1.md"
+    ],
+    "skips": [
+      {
+        "prd": "00027-bound-bash-scan-time-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00026-gate-destructive-commands-by-words-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-26T12:27:03Z"
+      },
+      {
+        "prd": "00028-widen-bash-guard-coverage-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00027-bound-bash-scan-time-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-26T12:27:03Z"
+      },
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-26T12:27:03Z"
+      }
+    ]
+  },
+  "prd": "00026-gate-destructive-commands-by-words-v1.md",
+  "catchup_mode": "force",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612261116",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-26T10:16:27Z"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "cycle": 1,
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00026-gate-destructive-commands-by-words-v1-review-1.md::decision-gate"
+  ],
+  "phases_completed": [],
+  "replan_count": 0,
+  "contract_card": "step: PRD 00026 stalled at the cap (cap_regression, review cycle 2 of 2), moved to prds/hold/; stubs 00040, 00041, 00042 minted | invariants: its code is on local master, and the two open HIGH findings also pass at the PRD base; do not re-select 00026 from hold/; 00027 needs 00026 in done/, 00028 needs 00027, 00030 needs 00028 and 00029 | next: build gate Phase 0 selects an eligible PRD, else drained",
+  "loop_entry": {
+    "entered_by": "loop",
+    "prd": null,
+    "result": {
+      "stop": "drained",
+      "detail": "no selectable PRD in wip/ or backlog/",
+      "prd": null,
+      "source": null,
+      "parked": null,
+      "custody_pending": 0,
+      "lane_effective": null,
+      "catchup": null,
+      "design": null,
+      "resume_target": "build: catchup then planning",
+      "batch": null
+    }
+  }
+}
