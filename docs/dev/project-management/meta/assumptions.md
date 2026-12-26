@@ -723,3 +723,10 @@ Tess's assumptions, and how each was adjudicated in the main session:
 
 - No Devon (docs-only). One changelog line each for new denials and for text that passes now.
 - The docs writer named, but did not add: `git commit -F - <<< "$(cat <<EOF ...)"` and a reader after `;` in a here-document fed to `bash` now pass (design accepts both); for the review phase.
+
+### 9-12: review cycle 1 rework
+
+- 9: the text reading runs for coarse commands only; a word counts as git when its basename is `git`.
+- 9: Pat ran as a native Sonnet worker (nested `claude` cannot refresh its login in the sandbox).
+- 10: any `{` in a path triggers the raw search, not only a well-formed brace expansion.
+- 12: "open quote" added to the documented unreadable constructs.
