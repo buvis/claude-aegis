@@ -372,14 +372,17 @@ class TestFormsOfEachLinter(unittest.TestCase):
     def verdict(self, payload: dict) -> tuple[int, list[tuple[str, int]]]:
         """The exit code, and each (label, count) that the block message lists."""
         code, _, err = block_suppression_markers.run(payload)
-        found = re.findall(r"^  \+ (.+) \(x(\d+), in \w+\)$", err, re.MULTILINE)
+        found = re.findall(r"^  \+ (.+) \(x(\d+), in [^)]+\)$", err, re.MULTILINE)
         return code, [(label, int(count)) for label, count in found]
 
     def assert_blocked(self, label: str, forms: list[str]) -> None:
+        """Each form blocks; a one-line form also blocks indented and after code."""
         for form in forms:
-            with self.subTest(form=form):
-                got = self.verdict(edit("a\nb\n", f"a\n{form}\nb\n"))
-                self.assertEqual(got, (2, [(label, 1)]))
+            leads = [""] if "\n" in form else ["", "    ", "\t", "x = 1  ", "foo(); "]
+            for lead in leads:
+                with self.subTest(form=lead + form):
+                    got = self.verdict(edit("a\nb\n", f"a\n{lead}{form}\nb\n"))
+                    self.assertEqual(got, (2, [(label, 1)]))
 
     def assert_allowed(self, texts: list[str]) -> None:
         for text in texts:
@@ -413,6 +416,9 @@ class TestFormsOfEachLinter(unittest.TestCase):
                 marker(" ruff: file-ignore[F401, E501]"),
                 marker(" ruff: disable[E501]"),
                 marker("ruff:disable[F401]"),
+                marker(" ruff: ignore[B008]"),
+                marker(" ruff: file-ignore[PLR2004]"),
+                marker(" ruff: disable[D, ANN001]"),
             ],
         )
         self.assert_allowed(
@@ -451,6 +457,8 @@ class TestFormsOfEachLinter(unittest.TestCase):
                 marker(" mypy: ignore-errors = True"),
                 marker(' mypy: disable-error-code="misc"'),
                 marker(' mypy: ignore-errors=False, disable-error-code="misc"'),
+                marker(' mypy: ignore-errors = false,disable-error-code="misc"'),
+                marker(" mypy: ignore-errors=False, ignore-errors=True"),
             ],
         )
         self.assert_allowed(
@@ -523,6 +531,8 @@ class TestFormsOfEachLinter(unittest.TestCase):
                     marker(f" {name}", "///"),
                     marker(f" {name} */", "/*"),
                     marker(f" {name} */", "/**"),
+                    "{" + marker(f" {name} */", "/*") + "}",
+                    f"/*\n\t * {name}\n\t */",
                     f"/*\n * The reason.\n * {name}\n */",
                     f"/*\n   The reason.\n   {name}\n*/",
                     f"/*\nThe reason.\n{name} */",
@@ -597,6 +607,15 @@ class TestFormsOfEachLinter(unittest.TestCase):
             (2, [(RUST_EXPECT, 1), (NOQA, 2), (TS_IGNORE, 2), (KOTLIN, 1)]),
         )
         self.assertEqual(self.verdict(edit(text, "")), (0, []))
+
+    def test_multiedit_blocks_a_marker_in_any_of_its_edits(self) -> None:
+        clean = {"old_string": "x = 1", "new_string": "x = 2"}
+        marked = {"old_string": "y = 1", "new_string": "y = 1  " + marker(" noqa")}
+        for edits in ([clean, marked], [marked, clean]):
+            with self.subTest(edits=edits):
+                tool_input = {"file_path": "app.py", "edits": edits}
+                got = self.verdict({"tool_name": "MultiEdit", "tool_input": tool_input})
+                self.assertEqual(got, (2, [(NOQA, 1)]))
 
     def test_write_counts_only_the_markers_that_the_file_did_not_have(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
