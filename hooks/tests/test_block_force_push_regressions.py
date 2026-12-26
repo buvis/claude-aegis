@@ -82,10 +82,17 @@ DENIED.update(
             "cat <<'EOF' | su\ngit push -o \"x=a\nb\" --force\nEOF"
         ),
         "continued_line": "su <<'EOF'\ngit push origin \\\n--force\nEOF",
-        "comment_sign_in_test_expression": (
-            "[[ x =~ (#) ]] ; git push -f\n[[ -n x ]]"
+        "comment_sign_in_test_expression": ("[[ x =~ (#) ]] ; git push -f\n[[ -n x ]]"),
+        "substitution_before_glued_flag": (
+            "git push origin ${B:-$(git branch --show-current)} --force; echo done"
         ),
-    }
+        "nested_substitution_before_glued_flag": (
+            "files=(a b); git push origin $(cat $(ls)) --force-with-lease;git log -1"
+        ),
+        "substitution_before_flag_closing_a_subshell": (
+            "a=(1); (cd r && git push origin $(git branch --show-current) --force)"
+        ),
+    },
 )
 
 ALLOWED = {
@@ -133,7 +140,7 @@ class TestForcePushRegressions(unittest.TestCase):
                 self.assertEqual(run_hook(command).returncode, 0)
 
     def test_many_substitutions_stay_within_the_hook_timeout(self) -> None:
-        command = "git push origin master; x " + "$(cat) " * 5000
+        command = "git push origin master; x " + "$(cat <<<x) " * 5000
         start = time.monotonic()
         self.assertEqual(run_hook(command).returncode, 0)
         self.assertLess(time.monotonic() - start, 2.0)
