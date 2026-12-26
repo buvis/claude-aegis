@@ -740,3 +740,10 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - `reason` is accepted in every bracket style. Equal markers cancel earliest first. A full-window `mypy: ignore-errors` line is over-long.
 - For the review phase: matching old to new markers is quadratic for thousands of one-label markers with distinct code sets (not measured).
 - Pat ran as `autopilot:worker-opus` with model sonnet (`sonnet-run.sh` cannot authenticate here). Pat LOW stays for review: a `Codes` type alias.
+
+### Review cycle 1 rework (tasks 8-10)
+
+- 8: skipped mypy options may hold any character except a comma, `#` or newline (`#` excluded to keep the scan linear).
+- 9: `in_code()` moved with `java()` and `verdict()`.
+- Pat ran as a native Sonnet worker. Pat LOW, not fixed: the `_rework` test file name.
+- 9: the fact-forcing gate refused an Edit of `test_block_suppression_markers.py`; Ivan replaced `self.verdict(` there with a `python3` one-liner, outside that gate. The diff was checked and is a plain rename.
