@@ -103,6 +103,9 @@ def _list_tokens(style: str) -> dict[str, re.Pattern[str]]:
         bare = rf"(?:(?!/[/*]){_CODE_CHAR})+"
     if style == "rust":
         space += r"|//[^\n]*|/\Z"
+        # The comment must take its newline: a match that stops earlier could
+        # read a quoted text inside the comment as the reason.
+        blank = r"(?:\s|//[^\n]*(?:\n|\Z)|/\Z)"
     tokens = {
         "space": space,
         "reason": rf'reason{blank}*={blank}*(?:"[^"\\]*(?:"|\Z)|\Z)',

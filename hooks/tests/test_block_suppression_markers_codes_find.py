@@ -113,6 +113,15 @@ class TestFindMarkers(unittest.TestCase):
             ]
         )
 
+    def test_rust_comment_beside_the_reason_sign_counts_as_whitespace(self) -> None:
+        self.assert_codes(
+            [
+                (RUST_ALLOW, marker('[allow(a, b, reason = // why\n "x")]'), {"a", "b"}),
+                (RUST_ALLOW, marker('[allow(a, reason // why\n = "x")]'), {"a"}),
+                (RUST_ALLOW, marker('[allow(a, reason = // "y", b\n "x")]'), {"a"}),
+            ]
+        )
+
     def test_reads_java_and_kotlin_lists(self) -> None:
         self.assert_codes(
             [
