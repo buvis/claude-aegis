@@ -383,6 +383,114 @@ class TestAllows(unittest.TestCase):
                 self.assertEqual(r.returncode, 0)
 
 
+class TestTextThatOnlyNamesARedirect(unittest.TestCase):
+    """Only a write the shell would do is denied, not text that names one."""
+
+    def assert_allowed(self, cmd: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stderr, "")
+
+    def assert_denied(self, cmd: str, fragment: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(fragment, r.stderr)
+
+    def test_allows_here_document_body_written_to_a_file(self) -> None:
+        for body in (
+            "echo x > docs/dev/tmp/y",
+            "echo x | tee docs/dev/project-management/y.md",
+        ):
+            with self.subTest(body=body):
+                self.assert_allowed(f"cat > a.sh <<'EOF'\n{body}\nEOF")
+
+    def test_denies_here_document_body_fed_to_a_shell(self) -> None:
+        for body, fragment in (
+            ("echo x > docs/dev/tmp/y", "shell redirect"),
+            ("echo x | tee docs/dev/project-management/y.md", "`tee` writes"),
+        ):
+            with self.subTest(body=body):
+                self.assert_denied(f"bash <<'EOF'\n{body}\nEOF", fragment)
+
+    def test_allows_shell_here_document_that_writes_beside_the_trees(self) -> None:
+        self.assert_allowed("bash <<'EOF'\necho x > docs/dev/tmpfile\nEOF")
+
+    def test_allows_write_named_only_in_a_comment(self) -> None:
+        for cmd in (
+            "echo a # > docs/dev/tmp/y",
+            "echo a # | tee docs/dev/project-management/y.md",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_denies_redirect_after_a_hash_that_starts_no_comment(self) -> None:
+        for cmd in (
+            "echo a#b > docs/dev/tmp/y",
+            "echo '#' > docs/dev/project-management/y.md",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "shell redirect")
+
+    def test_denies_real_redirect_that_follows_text_naming_one(self) -> None:
+        for cmd in (
+            "cat > a.sh <<'EOF'\necho x > docs/dev/tmp/y\nEOF\necho x > docs/dev/tmp/y",
+            "echo a # > docs/dev/tmp/y\necho a > docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "shell redirect")
+
+    def test_allows_tee_as_an_argument_of_another_command(self) -> None:
+        self.assert_allowed("echo tee docs/dev/tmp/y")
+
+    def test_denies_tee_with_a_tree_path_among_several_targets(self) -> None:
+        self.assert_denied(
+            "echo a | tee /tmp/a docs/dev/tmp/y /tmp/b", "`tee` writes"
+        )
+
+    def test_reports_the_redirect_when_a_tee_applies_too(self) -> None:
+        # The $"..." commands cannot be read exactly; the others can.
+        for cmd in (
+            'echo $"a" > $(pwd)/docs/dev/tmp/y; tee docs/dev/tmp/z',
+            "echo a > docs/dev/tmp/y; tee docs/dev/tmp/z",
+            "tee docs/dev/tmp/z; echo a > docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                r = run_hook(cmd)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn("shell redirect", r.stderr)
+                self.assertNotIn("`tee` writes", r.stderr)
+
+    def test_denies_unreadable_command_that_names_a_tree_and_a_write(self) -> None:
+        for cmd, fragment in (
+            ('echo $"a" > $(pwd)/docs/dev/tmp/y', "shell redirect"),
+            (
+                'echo $"a" | tee $(pwd)/docs/dev/project-management/y.md',
+                "`tee` writes",
+            ),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, fragment)
+
+    def test_allows_unreadable_command_without_both_a_tree_and_a_write(self) -> None:
+        for cmd in (
+            'echo $"a" > $(pwd)/docs/dev/tmpfile',
+            'echo $"a" $(pwd)/docs/dev/tmp/y',
+            'echo $"a" committee $(pwd)/docs/dev/tmp/y',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_denies_write_that_follows_too_many_payloads_to_read(self) -> None:
+        harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
+        self.assert_denied(
+            f"{harmless}; bash -c 'echo x > docs/dev/tmp/y'", "shell redirect"
+        )
+
+    def test_allows_too_many_payloads_that_name_no_tree(self) -> None:
+        harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
+        self.assert_allowed(f"{harmless}; bash -c 'echo x > docs/dev/tmpfile'")
+
+
 class TestDisabled(unittest.TestCase):
     def test_disabled_via_env_allows_blockable_redirect(self) -> None:
         env = dict(os.environ, BUVIS_DISABLED_HOOKS="block_working_document_redirects")
