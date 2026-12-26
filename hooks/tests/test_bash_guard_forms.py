@@ -9,6 +9,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import prefer_tools
+import validate_commit_msg
 
 NO_LOOP_ENV = {k: v for k, v in os.environ.items() if k != "_AUTOPILOT_LOOP"}
 
@@ -89,6 +90,158 @@ class TestReaderPositions(unittest.TestCase):
                 self.assertIn("Blocked bash `grep`.", err)
                 self.assertIn(expected, err)
                 self.assertNotIn(other, err)
+
+
+class TestCommitForms(unittest.TestCase):
+    """validate_commit_msg reads the words of `git commit` as git does."""
+
+    # (subtest name, command, subject that the refusal must quote)
+    BAD_SUBJECT = [
+        ("unquoted word", "git commit -m wip", "wip"),
+        ("ANSI-C quotes", "git commit -m $'Bad subject'", "Bad subject"),
+        ("quoted ; in a git option", "git -c 'a=b;c' commit -m \"Bad\"", "Bad"),
+        ("-am group", 'git commit -am "Bad"', "Bad"),
+        ("--mess prefix", 'git commit --mess "Bad"', "Bad"),
+        ("-m=x keeps the equals sign", "git commit -m=x", "=x"),
+        ("bad subject after -S", 'git commit -S -m "Bad"', "Bad"),
+        ("unquoted prefix that is no type", "git commit -m Bad: ok", "Bad:"),
+        ("first of two messages", 'git commit -m "Bad" -m "fix: a"', "Bad"),
+        ("second commit", 'git commit -m "fix: a" && git commit -m wip', "wip"),
+    ]
+
+    FORBIDDEN_TRAILER = [
+        ("--trailer", 'git commit -m "fix: a" --trailer "Co-Authored-By: x"'),
+        ("--signoff", 'git commit -m "fix: a" --signoff'),
+        ("-s", 'git commit -m "fix: a" -s'),
+        ("-sm group", 'git commit -sm "fix: a"'),
+        ("trailer in the second -m", 'git commit -m "fix: a" -m "Co-Authored-By: x"'),
+        ("open quote in the message", 'git commit -m "fix: a\n\nCo-Authored-By: x'),
+        (
+            "open quote in --trailer",
+            'git commit -m "fix: a" --trailer "Co-Authored-By: x',
+        ),
+    ]
+
+    PASSED = [
+        ("-S before -m", 'git commit -S -m "fix: a"'),
+        ("unquoted type prefix", "git commit -m fix: ok"),
+        ("message file", "git commit -F msg.txt"),
+        ("coarse unquoted type and scope", "git commit -m feat(x): y"),
+        # Near-misses: the shape of a denied row, without a denied message.
+        ("ANSI-C quotes, good subject", "git commit -m $'fix: a'"),
+        ("quoted ; and good subject", "git -c 'a=b;c' commit -m \"fix: a\""),
+        ("-am group, good subject", 'git commit -am "fix: a"'),
+        ("--mess prefix, good subject", 'git commit --mess "fix: a"'),
+        ("harmless trailer", 'git commit -m "fix: a" --trailer "Refs: 12"'),
+        ("body in the second -m", 'git commit -m "fix: a" -m "Body text"'),
+        ("no message", "git commit --amend"),
+        ("other git command", "git stash push -m wip"),
+        ("commit as a name prefix", "git commit-tree -m wip HEAD"),
+        ("commit in quoted text", "echo 'git commit -m wip'"),
+        ("empty command", ""),
+    ]
+
+    # (subtest name, words after `commit`, message values)
+    MESSAGES = [
+        ("no words", [], []),
+        ("no message option", ["--amend", "f"], []),
+        ("attached value", ["-mwip"], ["wip"]),
+        ("equals sign after -m", ["-m=x"], ["=x"]),
+        ("group with m last", ["-am", "Bad"], ["Bad"]),
+        ("m takes the rest of the group", ["-ams", "f"], ["s"]),
+        (
+            "every spelling, in order",
+            ["-m", "a", "--message", "b", "--message=c", "--mess", "d", "--me=e"],
+            ["a", "b", "c", "d", "e"],
+        ),
+        ("longer than --message", ["--messages", "x"], []),
+        ("stops at --", ["-m", "a", "--", "-m", "b"], ["a"]),
+        ("S has no separate value", ["-S", "-m", "a"], ["a"]),
+        ("u has no separate value", ["-u", "-m", "b"], ["b"]),
+        ("S ends the group", ["-Sm", "x"], []),
+        ("u ends the group", ["-um", "x"], []),
+        *(
+            (f"{letter} ends the group", [f"-{letter}m", "x"], [])
+            for letter in "CcFt"
+        ),
+        *(
+            (f"{letter} takes the next word", [f"-a{letter}", "-m", "-m", "y"], ["y"])
+            for letter in "CcFt"
+        ),
+    ]
+
+    # (subtest name, words after `commit`)
+    TRAILER_WORDS = [
+        ("-s", ["-s"]),
+        ("s inside a group", ["-asm", "fix: a"]),
+        ("--signoff", ["-m", "fix: a", "--signoff"]),
+        ("shortest --signoff prefix", ["--si"]),
+        ("--trailer with next word", ["--trailer", "Co-Authored-By: x"]),
+        ("--trailer with equals sign", ["--trailer=Signed-off-by: x"]),
+        ("shortest --trailer prefix", ["--tr", "Co-Authored-By: x"]),
+        ("shortest prefix with equals sign", ["--tr=Co-Authored-By: x"]),
+        (
+            "second of three trailers",
+            [
+                *("--trailer", "Refs: 1"),
+                *("--trailer", "Co-Authored-By: x"),
+                *("--trailer", "Refs: 2"),
+            ],
+        ),
+    ]
+
+    NO_TRAILER_WORDS = [
+        ("no words", []),
+        ("-S", ["-S"]),
+        ("s as the key of -S", ["-Ss"]),
+        ("s as the value of -u", ["-us"]),
+        ("s as the message", ["-ms"]),
+        ("-s as the message", ["-m", "-s"]),
+        ("-s as the file", ["-F", "-s"]),
+        ("--no-signoff", ["--no-signoff"]),
+        ("harmless trailers", ["--trailer", "Refs: 1", "--trailer=Refs: 2"]),
+        ("trailer text in a message", ["-m", "Co-Authored-By: x"]),
+        ("path after --", ["--", "-s"]),
+    ]
+
+    def run_hook(self, cmd: str) -> tuple[int, str, str]:
+        return validate_commit_msg.run({"tool_input": {"command": cmd}})
+
+    def test_denies_and_quotes_a_bad_subject(self) -> None:
+        for name, cmd, subject in self.BAD_SUBJECT:
+            with self.subTest(name, cmd=cmd):
+                code, out, err = self.run_hook(cmd)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("conventional commit format", err)
+                self.assertIn(f'Got: "{subject}"', err)
+
+    def test_denies_a_forbidden_trailer_or_sign_off(self) -> None:
+        for name, cmd in self.FORBIDDEN_TRAILER:
+            with self.subTest(name, cmd=cmd):
+                code, out, err = self.run_hook(cmd)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("boilerplate", err)
+                self.assertNotIn("conventional commit format", err)
+
+    def test_passes_a_good_commit_and_text_that_is_not_a_commit(self) -> None:
+        for name, cmd in self.PASSED:
+            with self.subTest(name, cmd=cmd):
+                self.assertEqual(self.run_hook(cmd), (0, "", ""))
+
+    def test_reads_every_message_value_as_git_does(self) -> None:
+        for name, args, expected in self.MESSAGES:
+            with self.subTest(name, args=args):
+                self.assertEqual(validate_commit_msg.commit_messages(args), expected)
+
+    def test_finds_sign_off_and_boilerplate_trailers(self) -> None:
+        for name, args in self.TRAILER_WORDS:
+            with self.subTest(name, args=args):
+                self.assertIs(validate_commit_msg.has_forbidden_trailer(args), True)
+
+    def test_ignores_words_that_only_look_like_sign_off_or_trailers(self) -> None:
+        for name, args in self.NO_TRAILER_WORDS:
+            with self.subTest(name, args=args):
+                self.assertIs(validate_commit_msg.has_forbidden_trailer(args), False)
 
 
 if __name__ == "__main__":

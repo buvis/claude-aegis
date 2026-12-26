@@ -64,7 +64,12 @@ def large_commands() -> "list[tuple[str, str, Optional[str]]]":
         ("heredoc body", "cat <<'EOF'\n" + fill("a line of text\n") + "EOF", "`cat`"),
         ("nested eval", "eval " * 60 + fill("a "), DESTRUCTIVE),
         *((f"repeated {unit!r}", fill(unit), why) for unit, why in REPEATED_UNITS),
-        ("git commit with repeated -m", "git commit " + fill("-m "), None),
+        (
+            "git commit with repeated -m",
+            "git commit " + fill("-m "),
+            "conventional commit format",
+        ),
+        ("many coarse commits", fill("git commit -m feat(x): y\n"), None),
     ]
 
 
