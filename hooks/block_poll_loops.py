@@ -20,7 +20,8 @@ What counts as the antipattern (all must hold):
   `tasks/` path) that carries a completion exit (a `break`, an `until` loop, or
   a conditional `while` header such as `while [ ! -s out ]`).
 
-Only commands that bash runs count, not quoted text or arguments of `echo`.
+For command names and loop keywords only those that bash runs count, not
+quoted text or arguments of `echo`.
 
 The completion-exit requirement is what keeps the scope tight: a `while true;
 do du -sh /var; sleep 60; done` style metric/monitor loop never breaks on the

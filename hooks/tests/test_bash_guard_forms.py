@@ -510,6 +510,8 @@ class TestPollLoopCommands(unittest.TestCase):
         ("pgrep by path", "while /usr/bin/pgrep x; do sleep 1; done"),
         ("kill -0 after sudo", "while sudo kill -0 42; do sleep 5; done"),
         ("ps -p after another flag", "while ps -o stat= -p 1; do sleep 1; done"),
+        ("loop behind time", "time while pgrep x; do sleep 1; done"),
+        ("coarsely read loop", "a=(1); while pgrep x; do sleep 1; done"),
     ]
 
     DENIED_FILE_CHECKS = [
