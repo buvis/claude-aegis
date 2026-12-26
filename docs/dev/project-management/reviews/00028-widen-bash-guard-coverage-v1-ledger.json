@@ -1,0 +1,138 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Coarse commits are still read by the old regex over the whole text (`MSG_FLAG_RE`/`extract_messages` renamed to `_COARSE_MSG_RE`/`_coarse_messages`), not from the `GitCall` args. So `x=(1); git commit -m wip`, `-am wip`, `--mess \"Bad\"`, `f() { git commit -m wip; }; f` and `git commit -m wip && echo \"${x:-\"y\"}\"` all pass, against the table row for `-m wip`. CHANGELOG.md:20 says these unreadable commands are \"stricter\"; for commit messages they are weaker. Found by code trace, not run.",
+    "file": "hooks/validate_commit_msg.py:185",
+    "reason": "accepted by the approved design (a coarse reading blanks quotes, so its words cannot give the message; no weaker than the base); the false document claim is fixed under R6"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`peel_words` skips a value only when the whole word is in the table, so a grouped short flag whose last letter takes a value hides the command. `sudo -iu postgres cat f`, `sudo -Eu root cat f`, `env -iu FOO cat f`, `xargs -0n 1 cat` and `timeout -vk 1 5 grep x` all pass `prefer_tools`, because the value (or the duration) is read as the command word. `rules/tools.md` says a reader behind a wrapper and its flags is denied. Found by code trace, not run.",
+    "file": "hooks/shell_parse.py:250",
+    "reason": "single-voice; confirmed by execution, but the PRD fixes the rule to whole words of the flag table; no verdict got weaker"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Tests inherit `BUVIS_DISABLED_HOOKS`, which can disable the checks under test. Clear that variable for in-process checks and dispatcher subprocesses.",
+    "file": "hooks/tests/test_bash_guard_forms.py:21",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`run_monitor` collects and concatenates state filenames for every call although only one test uses them. Return the dispatcher result directly and inspect the temporary directory inside the state test.",
+    "file": "hooks/tests/test_bash_guard_forms.py:594",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Mechanical replay reports 21 passing tests against the base, including changed reader and commit verdicts. Repeat the overlay with unittest discovery, confirm imported hook paths belong to the base worktree and capture individual subtest failures.",
+    "file": "hooks/tests/test_bash_guard_forms.py:75",
+    "reason": "check done this cycle: run with unittest, 20 of the 24 tests fail on the base; the other 4 pin verdicts that must not change"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Mechanical replay reports six passing tests against the base, including the assertion that removed readers are absent. Run `TestRemovedReaders` alone against the base and confirm which `shell_parse` module loads. The other five tests preserve existing behavior.",
+    "file": "hooks/tests/test_shell_parse.py:29",
+    "reason": "check done this cycle: run with unittest, the removed-reader test fails on the base for all 5 names"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Coarse commit handling checks only the first combined subject and omits space-separated unquoted values. The approved design explicitly retains this limitation because coarse records lose message boundaries. This departs from the PRD's per-commit requirement.",
+    "file": "hooks/validate_commit_msg.py:180",
+    "reason": "accepted by the approved design; the false document claim is fixed under R6"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The changelog line for text that passes now leaves out two commands that base denied and HEAD allows: `git commit -F - <<< \"$(cat <<EOF ...)\"`, and a reader after `;` in a here-document fed to `bash`. The design accepts both, but neither is \"harmless text\", and rules/development-workflow.md:28 still says heredoc commit construction is blocked outright",
+    "file": "CHANGELOG.md:21",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Touched files exceed 800 lines: gateguard_fact_force.py has 1011 and tests/test_dispatch.py has 1160. Both were over before this diff (the gateguard split is already deferred), and the diff adds a few lines to each",
+    "file": "hooks/gateguard_fact_force.py:896",
+    "reason": "size of both files predates the change; the gateguard split is already deferred"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The process check needs an argument that starts with `-p` or `--pid`, so a grouped `while ps -fp 123; do sleep 1; done` passes.",
+    "file": "hooks/block_poll_loops.py:86",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A header that opens with `(`, or a newline right after `while`, leaves the header as the bare word `while`, which `EXIT_RE` rejects. `while (test ! -f done); do sleep 1; stat done; done` therefore passes. This follows the PRD wording (\"words of that command\"), but it is a real wait loop. Found by code trace, not run.",
+    "file": "hooks/block_poll_loops.py:72",
+    "reason": "single-voice; confirmed by execution, but it follows the PRD wording (the words of that command)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A here-document body is stored as a redirect target and is matched against `TASK_OUTPUT_RE`. An `until curl ...; do sleep 1; done` followed by `cat <<EOF` text that mentions `/tasks/` is denied, although the text is harmless.",
+    "file": "hooks/block_poll_loops.py:98",
+    "reason": "single-voice; the base denied it too"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The exported `commit_messages` has no caller outside the tests. The hook reads `_walk_args` directly, so the `commit_messages` rows do not test the path the hook takes for the verdict.",
+    "file": "hooks/validate_commit_msg.py:155",
+    "reason": "single-voice; the PRD names the export, and R4 covers the double walk"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The documented completion exits omit conditional `while` headers. Add the supported header form and its example.",
+    "file": "rules/tools.md:37",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`run_with_deadline` spans 62 lines. The function predates this change and the Monitor routing task does not modify it.",
+    "file": "hooks/dispatch.py:206",
+    "reason": "single-voice; predates the change"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The GateGuard module exceeds 800 lines. The existing module already exceeded the limit and this task changes only its tool mapping.",
+    "file": "hooks/gateguard_fact_force.py:1001",
+    "reason": "same defect as R20, raised there"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The dispatcher test module exceeds 800 lines. Its existing size predates the route assertion change.",
+    "file": "hooks/tests/test_dispatch.py:1124",
+    "reason": "same defect as R20, raised there"
+  }
+]

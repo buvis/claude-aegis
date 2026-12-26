@@ -1138,3 +1138,13 @@
 {"id":"c6095989","kind":"ivan","task":"8","queued_at":1798323122,"prompt_bytes":5276}
 {"id":"c6095989","ended_at":1798323256,"elapsed_s":134,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798323328,"phase":"review","prd":"00028-widen-bash-guard-coverage-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798323343,"phase":"review","prd":"00028-widen-bash-guard-coverage-v1.md"}
+{"id":"ffa85ba3","kind":"bob","task":"review-00028c1","queued_at":1798323447,"prompt_bytes":13218}
+{"id":"815aa258","kind":"carl","task":"review-00028c1","queued_at":1798323447,"prompt_bytes":6597}
+{"id":"815aa258","ended_at":1798323496,"elapsed_s":49,"outcome":"error","detail":"exit 1"}
+{"id":"2c247431","kind":"carl","task":"review-00028c1","queued_at":1798323497,"detail":"retry of 815aa258"}
+{"id":"2c247431","ended_at":1798323508,"elapsed_s":11,"outcome":"error","detail":"retry: exit 1"}
+{"id":"ffa85ba3","ended_at":1798323584,"elapsed_s":137,"outcome":"ok","detail":null}
+{"id":"ffa85ba3","ended_at":1798323934,"elapsed_s":487,"outcome":"ok","detail":null}
+{"id":"2c247431","ended_at":1798323934,"elapsed_s":437,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798323954,"phase":"review","prd":"00028-widen-bash-guard-coverage-v1.md"}
