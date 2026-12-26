@@ -730,3 +730,13 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - 9: Pat ran as a native Sonnet worker (nested `claude` cannot refresh its login in the sandbox).
 - 10: any `{` in a path triggers the raw search, not only a well-formed brace expansion.
 - 12: "open quote" added to the documented unreadable constructs.
+
+## PRD 00029 (batch 202612262039)
+
+### 6: compare marker codes
+
+- A syntax error inside a full 2000-character window is unreadable (the window); over-long applies only when a full window runs out while the gap, list or line is unfinished.
+- `noqa` codes keep their letter case. A comment inside a Rust, Java or Kotlin list is never part of a code.
+- `reason` is accepted in every bracket style. Equal markers cancel earliest first. A full-window `mypy: ignore-errors` line is over-long.
+- For the review phase: matching old to new markers is quadratic for thousands of one-label markers with distinct code sets (not measured).
+- Pat ran as `autopilot:worker-opus` with model sonnet (`sonnet-run.sh` cannot authenticate here). Pat LOW stays for review: a `Codes` type alias.

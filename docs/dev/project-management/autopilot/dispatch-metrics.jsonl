@@ -1238,3 +1238,25 @@
 {"id":"0dab165d","kind":"pat","task":"5","queued_at":1798326909,"prompt_bytes":26828}
 {"id":"0dab165d","ended_at":1798326954,"elapsed_s":45,"outcome":"ok","detail":"native sonnet subagent review"}
 {"kind":"handoff","site":"build","edge":"leave","at":1798326976,"phase":"build","prd":"00029-widen-edit-guard-coverage-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798326981,"phase":"build","prd":"00029-widen-edit-guard-coverage-v1.md"}
+{"id":"4f31b39f","kind":"tess","task":"6","queued_at":1798327012,"prompt_bytes":43622}
+{"id":"4f31b39f","ended_at":1798327017,"elapsed_s":5,"outcome":"killed","detail":"not dispatched: stale description input"}
+{"id":"a23fd3b8","kind":"tess","task":"6","queued_at":1798327020,"prompt_bytes":43407}
+{"id":"a23fd3b8","ended_at":1798327314,"elapsed_s":294,"outcome":"ok","detail":null}
+{"id":"a354ae35","kind":"devon","task":"6","queued_at":1798327331,"prompt_bytes":1959}
+{"id":"a354ae35","ended_at":1798327512,"elapsed_s":181,"outcome":"ok","detail":null}
+{"id":"6b9cf7af","kind":"tess","task":"6","queued_at":1798327519,"prompt_bytes":2255}
+{"id":"6b9cf7af","ended_at":1798327577,"elapsed_s":58,"outcome":"ok","detail":null}
+{"id":"c2e8c686","kind":"ivan","task":"6","queued_at":1798327586,"prompt_bytes":34607}
+{"id":"c2e8c686","ended_at":1798327785,"elapsed_s":199,"outcome":"ok","detail":null}
+{"id":"502195fe","kind":"deslop","task":"6","queued_at":1798327806,"prompt_bytes":1691}
+{"id":"502195fe","ended_at":1798327835,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"b65bb04b","kind":"pat","task":"6","queued_at":1798327846,"prompt_bytes":32068}
+{"id":"b65bb04b","ended_at":1798327959,"elapsed_s":113,"outcome":"ok","detail":"Agent worker-opus model sonnet, not sonnet-run.sh (cannot authenticate)"}
+{"id":"0a3c3476","kind":"ivan","task":"6","queued_at":1798327962,"prompt_bytes":1011}
+{"id":"0a3c3476","ended_at":1798327994,"elapsed_s":32,"outcome":"ok","detail":null}
+{"id":"6dd9712a","kind":"pat","task":"6","queued_at":1798327999,"prompt_bytes":3370}
+{"id":"6dd9712a","ended_at":1798328027,"elapsed_s":28,"outcome":"ok","detail":null}
+{"id":"d9c76be4","kind":"ivan","task":"7","queued_at":1798328057,"prompt_bytes":5338}
+{"id":"d9c76be4","ended_at":1798328086,"elapsed_s":29,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798328157,"phase":"review","prd":"00029-widen-edit-guard-coverage-v1.md"}
