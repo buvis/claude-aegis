@@ -672,3 +672,33 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - On Python 3.9 the slowest shape is nested `eval` at 1.70 s of 2.0 s.
 - Seen, not in this PRD: `cat` after a newline or a comment line passes `prefer_tools`.
 - Pat's LOW finding stays for the review phase (`calling` reassigned).
+
+## PRD 00028 (batch 202612262039)
+
+### 1: wrapper value flags
+
+- When a value flag is the last word, the index is clamped to the word count.
+- The word after a value flag is skipped even when it starts with `-` or names a wrapper.
+- Value flags match whole words, case-sensitively, only for their own wrapper.
+- Pat ran as a native Sonnet agent: the `sonnet-run.sh` lane could not save to the Keychain.
+
+### 2: prefer_tools on the scanner
+
+- `sudo -u cat rg x f` and `(a | head -5)` pass.
+- "The next command" in the coarse check is the next `scan_commands` record; none means the operand was not cut off.
+- `_COUNT_RE` still accepts a literal quoted count.
+- Pat ran as a native Sonnet agent for every later task of this PRD too.
+
+### 3: commit messages
+
+- Long options that take a separate value match by exact name only (`--fil x` consumes nothing).
+- A message option at the end with no value gives no message.
+- The coarse path does not repeat the `HEREDOC_TRIGGER_RE` check of step 2.
+- Pat's 3 LOW findings stay for the review phase (nesting in `_walk_args`, a second walk, a docstring sentence).
+
+### 4: redirect spellings
+
+- A bare folder as a target (`> docs/dev/tmp/`) no longer matches after `normpath`; bash cannot write to a directory.
+- A path with `$` or a backtick is searched with `//` and `/./` collapsed and `..` kept, beside the contract's normalized match.
+- For the review phase (guard bypass to judge, Pat re-run MEDIUM): `..` inside an unexpanded brace word (`tee docs/dev/tmp/f{x,/../../y}`) may be normalized out of the folder and pass; not run.
+- Pat LOW for review: `path.lower()` is redundant beside `re.IGNORECASE`.
