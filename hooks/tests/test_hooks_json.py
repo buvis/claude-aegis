@@ -77,24 +77,26 @@ class TestHooksJson(unittest.TestCase):
         # A PreToolUse script bypassing the dispatcher, or the dispatcher
         # moved off PreToolUse, must fail here rather than slip through the
         # looser "registered under some event" check below.
-        data = _load_hooks_json()
-        pretooluse_commands = [
-            entry["command"]
-            for block in data["hooks"]["PreToolUse"]
-            for entry in block["hooks"]
-        ]
+        blocks = _load_hooks_json()["hooks"]["PreToolUse"]
         self.assertEqual(
-            pretooluse_commands,
-            ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"'] * 3,
+            [block["matcher"] for block in blocks],
+            ["Edit|Write|MultiEdit", "Bash", "Monitor"],
+        )
+        # One list per block: each matcher holds exactly one dispatcher entry.
+        self.assertEqual(
+            [[entry["command"] for entry in block["hooks"]] for block in blocks],
+            [['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"']] * 3,
         )
 
     def test_every_pretooluse_entry_blocks_the_call_when_the_hook_fails(self):
         # Without `onFailure` the host runs the call when the dispatcher times
-        # out, exits with an error or cannot start.
+        # out, exits with an error or cannot start. An extra key such as `async`
+        # or `if` can also let the call run unchecked, so the key set is exact.
         data = _load_hooks_json()
         for block in data["hooks"]["PreToolUse"]:
             for entry in block["hooks"]:
-                self.assertEqual(entry.get("onFailure"), "block", entry)
+                self.assertEqual(set(entry), {"type", "command", "timeout", "onFailure"})
+                self.assertEqual(entry["onFailure"], "block", entry)
 
     def test_every_pretooluse_check_is_a_dispatcher_route(self):
         routed = {name for names in dispatch.ROUTES.values() for name in names}
@@ -107,11 +109,10 @@ class TestHooksJson(unittest.TestCase):
             assert script in routed, f"PreToolUse script not in dispatch.ROUTES: {script}"
 
     def test_nag_sweep_fix_is_registered_under_posttooluse(self):
-        data = _load_hooks_json()
+        blocks = _load_hooks_json()["hooks"]["PostToolUse"]
+        self.assertEqual([block["matcher"] for block in blocks], ["Bash"])
         posttooluse_commands = [
-            entry["command"]
-            for block in data["hooks"]["PostToolUse"]
-            for entry in block["hooks"]
+            entry["command"] for block in blocks for entry in block["hooks"]
         ]
         self.assertIn(
             'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py"',
@@ -124,10 +125,7 @@ class TestHooksJson(unittest.TestCase):
             assert entry.get("type") == "command", (
                 f"entry missing type=command: {entry}"
             )
-            timeout = entry.get("timeout")
-            assert isinstance(timeout, int) and not isinstance(timeout, bool), (
-                f"entry missing numeric timeout: {entry}"
-            )
+            self.assertEqual(entry.get("timeout"), 5, entry)
 
     def test_union_annotations_are_deferred_for_python_39(self):
         # hooks.json runs a bare `python3`, and the stock macOS one is 3.9.
