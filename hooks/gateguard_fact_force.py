@@ -32,7 +32,6 @@ import json
 import math
 import os
 import re
-import shlex
 import stat
 import sys
 import tempfile
@@ -49,13 +48,18 @@ from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
 from _common import capture_main, read_input
 from block_force_push import is_forced_push
 from shell_parse import (
+    SHELL_NAMES,
+    TEXT_COMMANDS,
     Command,
     GitCall,
+    Reading,
+    cuts_off_calls,
+    git_calls,
     here_texts,
     invocations,
     peel_words,
+    read_commands,
     strip_quoted,
-    tokenize,
 )
 
 
@@ -88,20 +92,14 @@ _CHECKOUT_SAFE_LONG = frozenset({
     "--guess", "--no-guess", "--progress", "--no-progress",
 })
 
-DESTRUCTIVE_BASH = re.compile(
-    r"\b(rm\s+-rf|git\s+reset\s+--hard|git\s+clean\s+-f|"
-    r"git\s+checkout\s+--(?!(?:"
-    + "|".join(sorted(opt[2:] for opt in _CHECKOUT_SAFE_LONG))
-    + r")\b)|"
-    r"drop\s+table|delete\s+from|truncate|git\s+push\s+--force|"
-    r"find\s[^|;&]*\s-delete)\b"
-    r"|dd\s+if=\S",
-    re.IGNORECASE,
-)
-
 SQL_CLIENTS = ("psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd", "clickhouse-client")
 _FILE_PROGRAMS = ("rm", "find", "truncate", "dd", "gdd")  # `gdd` takes the `dd` rule
 _SQL_RE = re.compile(r"\b(drop\s+table|delete\s+from|truncate)\b", re.IGNORECASE)
+# Programs that are read again when their name is quoted. Not `truncate`: as a
+# quoted argument it is most often plain text, such as a commit message.
+_QUOTED_PROGRAMS = frozenset({"rm", "find", "dd", "git", *SHELL_NAMES, *SQL_CLIENTS})
+# Most quoted program names in one command, and most extra texts in one call.
+_MAX_REREADS = 64
 
 _EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
 
@@ -110,8 +108,8 @@ def _extra_destructive_pattern() -> re.Pattern[str] | None:
     """Compile GATEGUARD_BASH_EXTRA_DESTRUCTIVE, or None if unset or empty.
 
     Memoized in `_EXTRA_PATTERN_CACHE`, keyed on the raw env string, for the
-    lifetime of the process: `_is_destructive` scans once per `<shell> -c` or
-    `eval` payload. An invalid pattern is an error, not a verdict: it
+    lifetime of the process: `_is_destructive` asks for it once per text that
+    it judges. An invalid pattern is an error, not a verdict: it
     propagates, and the dispatcher blocks the call and names this check. The
     operator asked for a guard that cannot run, so a call that passes would
     turn that guard off with no visible sign.
@@ -132,190 +130,7 @@ def _extra_destructive_pattern() -> re.Pattern[str] | None:
     return _EXTRA_PATTERN_CACHE[raw]
 
 
-_SHELL_C_NAMES = {"bash", "sh", "zsh", "dash", "ksh"}
-
-
-# Invocation flags that take a separate-token operand. Their operand must not
-# be mistaken for the script positional that ends the option scan, or a later
-# `-c` payload slips through (e.g. `bash -O extglob -c "rm -rf /"`).
-_OPERAND_FLAGS = frozenset({"-O", "+O", "--rcfile", "--init-file"})
-
-
-def _find_shell_c_payload(tokens: list[str], start: int) -> str | None:
-    """Return the argument to a `-c` flag after a shell token at tokens[start], or None.
-
-    Handles a combined short-flag group ending in `c` (e.g. `-xc`), an explicit
-    `--` end-of-options token before the payload, and option flags that take a
-    separate operand (`-O extglob`, `--rcfile FILE`) whose operand would
-    otherwise look like the script positional that ends the scan.
-    """
-    j = start + 1
-    n = len(tokens)
-    while j < n:
-        tok = tokens[j]
-        is_c = tok == "-c" or (tok.startswith("-") and not tok.startswith("--") and tok.endswith("c"))
-        if is_c:
-            k = j + 1
-            if k < n and tokens[k] == "--":
-                k += 1
-            return tokens[k] if k < n else None
-        if tok in _OPERAND_FLAGS and j + 1 < n and not tokens[j + 1].startswith("-"):
-            j += 2  # skip the flag and its operand
-            continue
-        if not tok.startswith("-"):
-            return None
-        j += 1
-    return None
-
-
-# Most distinct `<shell> -c` / `eval` payloads one command may unpack, at all
-# depths together. Each `eval` word of an `eval eval eval ...` chain yields one
-# more payload, so the scan needs a bound: a command past it is gated without
-# more parsing. The command itself and a repeated payload do not count.
-_MAX_NESTED_PAYLOADS = 64
-
-
-def _nested_payloads(command: str) -> list[str] | None:
-    """Return the distinct `<shell> -c <payload>` and `eval <args>` bodies in the command.
-
-    None means that the command holds more than `_MAX_NESTED_PAYLOADS` of them.
-    """
-    tokens = tokenize(command) or []
-    payloads: dict[str, None] = {}
-    for i, tok in enumerate(tokens):
-        if len(payloads) > _MAX_NESTED_PAYLOADS:
-            return None
-        base = os.path.basename(tok)
-        if base in _SHELL_C_NAMES:
-            payload = _find_shell_c_payload(tokens, i)
-            if payload is not None:
-                payloads[payload] = None
-        if base == "eval":
-            eval_args = tokens[i + 1:]
-            # A single argument is the whole code string `eval` runs - pass it
-            # through unquoted (it is not "data" quoted inside a larger
-            # command). Multiple arguments form their own command line; real
-            # `eval` concatenates them with a plain space and re-parses the
-            # result as a brand-new command line - the original quoting is
-            # already gone by the time eval sees its arguments (the shell's
-            # first pass removed it), so eval's own re-parse sees none of it
-            # either. Mirror that loss by joining with a plain space rather
-            # than re-quoting with shlex.join, which would invent quoting
-            # `eval` itself never has and hide a destructive payload inside
-            # one individually-quoted operand.
-            payload = eval_args[0] if len(eval_args) == 1 else " ".join(eval_args)
-            if payload:
-                payloads[payload] = None
-    return None if len(payloads) > _MAX_NESTED_PAYLOADS else list(payloads)
-
-
-def _is_flat_destructive(command: str) -> bool:
-    """True if the command text itself is destructive (payloads not unpacked)."""
-    if _is_git_discard(command):
-        return True
-    stripped = strip_quoted(command)
-    extra = _extra_destructive_pattern()
-    if extra is not None and extra.search(stripped):
-        return True
-    return bool(DESTRUCTIVE_BASH.search(stripped))
-
-
-def _is_destructive(command: str) -> bool:
-    """True if the command, or a `<shell> -c` / `eval` payload within it, is destructive.
-
-    A worklist, not recursion: each distinct payload is scanned once, so a
-    chain of `eval` words costs one scan per word (not one per path through
-    the chain) and no Python stack. A command that holds more than
-    `_MAX_NESTED_PAYLOADS` distinct payloads counts as destructive: the gate
-    asks for facts instead of parsing without bound.
-    """
-    found = {command}  # the command itself and each distinct payload
-    pending = [command]
-    while pending:
-        current = pending.pop()
-        if _is_flat_destructive(current):
-            return True
-        nested = _nested_payloads(current)
-        if nested is None:
-            return True
-        fresh = [p for p in nested if p not in found]
-        found.update(fresh)
-        if len(found) - 1 > _MAX_NESTED_PAYLOADS:
-            return True
-        pending.extend(fresh)
-    return False
-
-
 _DISCARD_ARGS = {"checkout": {"--force", "--", "."}, "switch": {"--force", "--discard-changes"}}
-_SHELL_PUNCTUATION_CHARS = ";&|\n"
-
-
-def _split_newlines_quote_aware(command: str) -> list[str]:
-    """Split on real newlines, but not on one inside a quoted string.
-
-    A quoted operand may contain a literal newline as data (`"a\\nb"`); that
-    newline is not a shell command separator, so it must stay attached to its
-    segment for `shlex` to re-parse as part of the quoted token.
-    """
-    lines: list[str] = []
-    current: list[str] = []
-    quote: str | None = None
-    for ch in command:
-        if quote:
-            current.append(ch)
-            if ch == quote:
-                quote = None
-            continue
-        if ch in ("'", '"'):
-            quote = ch
-            current.append(ch)
-            continue
-        if ch == "\n":
-            lines.append("".join(current))
-            current = []
-            continue
-        current.append(ch)
-    lines.append("".join(current))
-    return lines
-
-
-def _punctuation_aware_tokens(command: str) -> list[list[str]]:
-    """Tokenize command into shell-separator-delimited segments, quote-aware.
-
-    Uses `shlex` (not `str.split`) so a quoted operand (`git checkout "-f"`)
-    is kept as one token rather than silently dropped, and splits on
-    `;`/`&`/`|`/newline so a flag of a later, unrelated command
-    (`git checkout x;ls -f`) is not attributed to the checkout.
-
-    A backslash-newline sequence is a shell line continuation, not a
-    separator: it is removed so the next line joins the current logical
-    command. The remaining newlines are split quote-aware, so one embedded
-    inside a quoted operand (data, not a separator) does not split its
-    segment apart.
-    """
-    # shlex.shlex still treats "\n" as a plain whitespace character even when
-    # it's listed in punctuation_chars, so it is consumed before it can ever
-    # become a punctuation token below. Split on real newlines ourselves
-    # first, then let shlex handle ;/&/| within each line.
-    command = command.replace("\\\n", "")
-    segments: list[list[str]] = []
-    for line in _split_newlines_quote_aware(command):
-        try:
-            lexer = shlex.shlex(line, posix=True, punctuation_chars=_SHELL_PUNCTUATION_CHARS)
-            lexer.whitespace_split = True
-            tokens = list(lexer)
-        except ValueError:
-            segments.append(line.split())
-            continue
-        current: list[str] = []
-        for tok in tokens:
-            if tok and all(ch in _SHELL_PUNCTUATION_CHARS for ch in tok):
-                segments.append(current)
-                current = []
-            else:
-                current.append(tok)
-        segments.append(current)
-    return [s for s in segments if s]
 
 
 def _has_discard_checkout_or_switch(tokens: list[str]) -> bool:
@@ -334,19 +149,6 @@ def _has_discard_checkout_or_switch(tokens: list[str]) -> bool:
                 and arg.split("=", 1)[0] not in _CHECKOUT_SAFE_LONG
             ):
                 return True
-    return False
-
-
-def _is_git_discard(command: str) -> bool:
-    """True if a `git checkout`/`git switch` segment discards working-tree changes.
-
-    Matches git by basename (`/usr/bin/git` counts) and tokenizes with
-    `_punctuation_aware_tokens`, so a quoted operand is not stripped out
-    before the scan runs.
-    """
-    for tokens in _punctuation_aware_tokens(command):
-        if _has_discard_checkout_or_switch(tokens):
-            return True
     return False
 
 
@@ -417,6 +219,9 @@ def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -
 def is_destructive_git(call: GitCall) -> bool:
     """True if a git call destroys uncommitted work, stash entries or remote history."""
     args = call.args
+    for end in (";", "+"):  # the end of a `find -exec` command
+        if end in args:
+            args = args[:args.index(end)]
     if call.subcommand == "clean":
         flags: list[str] = []
         words = iter(args)
@@ -440,6 +245,105 @@ def is_destructive_git(call: GitCall) -> bool:
     if call.subcommand == "stash":
         return args[:1] in (("drop",), ("clear",))
     return call.subcommand == "push" and is_forced_push(call)
+
+
+def _quoted_runs(commands: Sequence[Command]) -> list[Command] | None:
+    """Return a command for each quoted program name behind an unknown runner.
+
+    In `docker exec c "rm" -rf x` the quoted word is not a call for
+    `invocations`. None means that one command holds more than `_MAX_REREADS`
+    such words.
+    """
+    runs: list[Command] = []
+    for command in commands:
+        words = command.words
+        index, _ = peel_words(words)
+        if index >= len(words) or os.path.basename(words[index]).lower() in TEXT_COMMANDS:
+            continue
+        starts = [
+            i
+            for i, word in enumerate(words)
+            if command.quoted[i]
+            and i != index
+            and os.path.basename(word).lower() in _QUOTED_PROGRAMS
+        ]
+        if len(starts) > _MAX_REREADS:
+            return None
+        for i in starts:
+            quoted = (False, *(True,) * (len(words) - i - 1))
+            runs.append(command._replace(words=words[i:], quoted=quoted, redirects=()))
+    return runs
+
+
+def _runs_a_shell(commands: Sequence[Command]) -> bool:
+    """True if a command starts a shell, which can read a here-document."""
+    if any(invocations(commands, name) for name in (*SHELL_NAMES, "su", "at")):
+        return True
+    for command in commands:
+        words = command.words
+        index, _ = peel_words(words)
+        if index < len(words) and words[index] in ("eval", "source", "."):
+            return True
+        if any(os.path.basename(word) in ("sudo", "doas") for word in words) and any(
+            word in ("--shell", "--login") or re.match(r"-(?!-).*[si]", word) for word in words
+        ):
+            return True
+    return False
+
+
+def _extra_texts(reading: Reading, reread: Sequence[Command]) -> Iterator[str]:
+    """Yield the texts that a shell can run and that `read_commands` leaves out."""
+    for command in reread:
+        words = command.words
+        if os.path.basename(words[0]).lower() not in SHELL_NAMES:
+            continue
+        flag = next((i for i, word in enumerate(words) if re.match(r"-(?!-).*c", word)), len(words))
+        yield from (word for word in words[flag + 1:] if not word.startswith("-"))
+    if _runs_a_shell([*reading.commands, *reread]):
+        for command in reading.commands:
+            yield from here_texts(command)
+
+
+def _is_destructive_reading(reading: Reading, reread: Sequence[Command]) -> bool:
+    """True if a command of the reading is destructive, or a limit hides a part of it."""
+    if reading.truncated:
+        return True
+    extra = _extra_destructive_pattern()
+    if extra is not None and any(extra.search(strip_quoted(text)) for text in reading.texts):
+        return True
+    commands = [*reading.commands, *reread]
+    for name in _FILE_PROGRAMS:
+        if any(is_destructive_call(call.name, call.args) for call in invocations(commands, name)):
+            return True
+    if any(is_destructive_git(call) for call in git_calls(commands)):
+        return True
+    if is_destructive_sql(commands, reading.texts):
+        return True
+    return any(
+        cuts_off_calls(reading.commands, name) for name in (*_FILE_PROGRAMS, "git", *SQL_CLIENTS)
+    )
+
+
+def _is_destructive(command: str) -> bool:
+    """True if the command, or a text that it runs, is destructive.
+
+    A worklist, not recursion: each distinct text is judged once. A command
+    with more than `_MAX_REREADS` extra texts counts as destructive: the gate
+    asks for facts instead of reading without bound.
+    """
+    found = {command}  # the command itself and each distinct extra text
+    pending = [command]
+    while pending:
+        reading = read_commands(pending.pop())
+        reread = _quoted_runs(reading.commands)
+        if reread is None or _is_destructive_reading(reading, reread):
+            return True
+        fresh = set(_extra_texts(reading, reread)) - found
+        found |= fresh
+        if len(found) - 1 > _MAX_REREADS:
+            return True
+        pending.extend(fresh)
+    return False
 
 
 CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
