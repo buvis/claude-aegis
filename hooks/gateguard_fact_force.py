@@ -37,7 +37,7 @@ import stat
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 try:
@@ -47,7 +47,7 @@ except ImportError:  # Windows: no lock
 
 from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
 from _common import capture_main, read_input
-from shell_parse import strip_quoted, tokenize
+from shell_parse import Command, here_texts, invocations, peel_words, strip_quoted, tokenize
 
 
 def resolve_state_dir() -> Path:
@@ -89,6 +89,10 @@ DESTRUCTIVE_BASH = re.compile(
     r"|dd\s+if=\S",
     re.IGNORECASE,
 )
+
+SQL_CLIENTS = ("psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd", "clickhouse-client")
+_FILE_PROGRAMS = ("rm", "find", "truncate", "dd", "gdd")  # `gdd` takes the `dd` rule
+_SQL_RE = re.compile(r"\b(drop\s+table|delete\s+from|truncate)\b", re.IGNORECASE)
 
 _EXTRA_PATTERN_CACHE: dict[str, re.Pattern[str]] = {}
 
@@ -335,6 +339,71 @@ def _is_git_discard(command: str) -> bool:
         if _has_discard_checkout_or_switch(tokens):
             return True
     return False
+
+
+def _has_flag(
+    args: Sequence[str], letters: str, long: str, shortest: int, value_letter: str = ""
+) -> bool:
+    """True if an argument before `--` is the flag, in its short or its long form.
+
+    Short: a group such as `-rf` that holds one of `letters`. The text behind
+    `value_letter` is the value of that flag, not more letters. Long: a prefix
+    of `long` with at least `shortest` characters.
+    """
+    for arg in args:
+        if arg == "--":
+            return False
+        if arg.startswith("--"):
+            if len(arg) >= shortest and long.startswith(arg):
+                return True
+        elif arg.startswith("-"):
+            group = arg.split(value_letter, 1)[0] if value_letter else arg
+            if any(letter in group for letter in letters):
+                return True
+    return False
+
+
+def is_destructive_call(name: str, args: Sequence[str]) -> bool:
+    """True if a call of the program `name` (lower-case basename) destroys files."""
+    if name == "rm":
+        return _has_flag(args, "rR", "--recursive", 3) and _has_flag(args, "f", "--force", 3)
+    if name == "find":
+        return "-delete" in args
+    if name in ("dd", "gdd"):
+        return any(arg.startswith("if=") for arg in args)
+    return name == "truncate"
+
+
+def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -> bool:
+    """True if a command is destructive SQL, or an SQL client can read such SQL.
+
+    `texts` are the command texts of the reading: only they show a pipe into a
+    subshell, because no record links the two sides of that pipe.
+    """
+    for command in commands:
+        index, _ = peel_words(command.words)
+        if " ".join(command.words[index:index + 2]).lower() in ("drop table", "delete from"):
+            return True
+        if command.coarse and _SQL_RE.search(" ".join(command.words)):
+            return True
+
+    calls = [call for name in SQL_CLIENTS for call in invocations(commands, name)]
+    if not calls:
+        return False
+    # `-c'DROP TABLE u'` is one word: cut the flag, or `\b` misses the SQL.
+    sql = [
+        " ".join(arg[2:] if arg.startswith(("-c", "-e")) else arg for arg in call.args)
+        for call in calls
+    ]
+    has_pipe = any(command.previous for command in commands) or any("|" in t for t in texts)
+    for command in commands:
+        sql.extend(here_texts(command))
+        index, _ = peel_words(command.words)
+        words = command.words[index:]
+        if has_pipe and words and os.path.basename(words[0]).lower() in ("echo", "printf"):
+            sql.append(" ".join(words[1:]))
+    return any(_SQL_RE.search(text) for text in sql)
+
 
 CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
 
