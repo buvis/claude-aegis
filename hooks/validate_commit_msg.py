@@ -4,21 +4,28 @@ Enforces conventional commit format (`<type>(<scope>): <description>`),
 rejects Co-Authored-By and other generated-by boilerplate, and refuses
 heredoc commit construction (policy is a plain, single-line `-m`).
 
-Message extraction covers every `-m` / `--message` value git accepts:
-multiple `-m` flags, `--message=`, no-space `-m"x"`, and grouped short
-flags like `-am`. When no message can be parsed (e.g. `-F file`, an editor
-commit, a complex construction), the hook allows rather than blocking on
-ambiguity.
+The words of each `git commit` come from `shell_parse` and are read as git
+reads them: every `-m` / `--message` value (repeated, attached, grouped as in
+`-am`, a shortened long option), quoted or not. A sign-off (`-s`, `--signoff`)
+and a boilerplate `--trailer` are refused too. Each commit of a command is
+checked on its own. A commit with no message in its words (`-F file`, an editor
+commit) is allowed. An unquoted type prefix (`-m fix: ok`) is allowed as well:
+git takes only `fix:` as the message there.
+
+Text that the shell scanner cannot parse gets a coarse reading, whose words do
+not give the message. There a regex over the whole text finds the quoted
+messages, and boilerplate or a heredoc anywhere in the text is refused.
 
 Policy: aegis/rules/development-workflow.md (Commit Messages section).
 """
 
 import re
 import sys
+from collections.abc import Sequence
 
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
-from shell_parse import git_calls, read_commands
+from shell_parse import Command, GitCall, git_calls, read_commands
 
 _HOOK_ID = "validate_commit_msg"
 
@@ -40,14 +47,33 @@ BOILERPLATE_RE = re.compile(
 # is not parsed. The `$(` requirement avoids firing on a literal "cat <<" that
 # merely appears inside a quoted message.
 HEREDOC_TRIGGER_RE = re.compile(r"\$\(\s*cat\s*<<")
-# Every `-m` / `--message` value git accepts: -m "x", -m 'x', -m"x", -am "x",
-# --message "x", -m=x, --message=x. A bare (unquoted) value is only taken after
-# `=`; a space-separated bare token is NOT captured, so a malformed `-m fix: ok`
-# (which git itself rejects) is left alone instead of mis-parsed as the message.
-MSG_FLAG_RE = re.compile(
+# The `-m` / `--message` values of a text with a coarse reading: -m "x", -m 'x',
+# -m"x", -am "x", --message "x", -m=x, --message=x. A bare (unquoted) value is
+# only taken after `=`; a space-separated bare token is NOT captured.
+_COARSE_MSG_RE = re.compile(
     r"(?<![\w=-])(?:--message|-[a-zA-Z]*m)"
     r"(?:=\s*(\"[^\"]*\"|'[^']*'|[^\s]+)"
     r"|\s*(\"[^\"]*\"|'[^']*'))"
+)
+# A whole unquoted message that is only a type prefix, as in `-m fix: ok`.
+PREFIX_ONLY_RE = re.compile(
+    r"(fix|feat|perf|refactor|style|test|docs|build|ops|chore)!?:"
+)
+# Long options of `git commit`, besides --message and --trailer, that take the
+# next word as their value. Their `=` forms are one word.
+_LONG_VALUE_OPTIONS = frozenset(
+    {
+        "--author",
+        "--cleanup",
+        "--date",
+        "--file",
+        "--fixup",
+        "--pathspec-from-file",
+        "--reedit-message",
+        "--reuse-message",
+        "--squash",
+        "--template",
+    }
 )
 
 NOT_CONVENTIONAL_TEMPLATE = """\
@@ -74,10 +100,10 @@ HEREDOC_MSG = (
 )
 
 
-def extract_messages(command: str) -> list[str]:
+def _coarse_messages(command: str) -> list[str]:
     """All `-m` / `--message` values in order; empty when none are present."""
     out = []
-    for eq_val, quoted_val in MSG_FLAG_RE.findall(command):
+    for eq_val, quoted_val in _COARSE_MSG_RE.findall(command):
         val = eq_val or quoted_val
         if len(val) >= 2 and val[0] in "\"'" and val[-1] == val[0]:
             val = val[1:-1]
@@ -85,46 +111,132 @@ def extract_messages(command: str) -> list[str]:
     return out
 
 
+def _walk_args(
+    args: Sequence[str],
+) -> tuple[list[tuple[str, int]], list[str], bool]:
+    """Read the words after `git commit` up to `--`. Returns the messages, each
+    with the index of the word that holds it, the `--trailer` values, and
+    whether a sign-off is asked for."""
+    messages: list[tuple[str, int]] = []
+    trailers: list[str] = []
+    signoff = False
+    i = 0
+    while i < len(args) and args[i] != "--":
+        arg = args[i]
+        if arg.startswith("--"):
+            name, equals, value = arg.partition("=")
+            is_message = name.startswith("--me") and "--message".startswith(name)
+            is_trailer = name.startswith("--tr") and "--trailer".startswith(name)
+            if name.startswith("--si") and "--signoff".startswith(name):
+                signoff = True
+            if not equals and (is_message or is_trailer or name in _LONG_VALUE_OPTIONS):
+                i += 1
+                value = args[i] if i < len(args) else ""
+            if is_message and i < len(args):
+                messages.append((value, i))
+            elif is_trailer:
+                trailers.append(value)
+        elif arg.startswith("-"):
+            for position, letter in enumerate(arg[1:], start=2):
+                if letter == "s":
+                    signoff = True
+                elif letter in "mCcFtuS":
+                    value = arg[position:]
+                    if not value and letter in "mCcFt":
+                        i += 1
+                        value = args[i] if i < len(args) else ""
+                    if letter == "m" and i < len(args):
+                        messages.append((value, i))
+                    break
+        i += 1
+    return messages, trailers, signoff
+
+
+def commit_messages(args: Sequence[str]) -> list[str]:
+    """Every message value in `args`, the words after `git commit`, in order."""
+    return [message for message, _ in _walk_args(args)[0]]
+
+
+def has_forbidden_trailer(args: Sequence[str]) -> bool:
+    """Whether `args`, the words after `git commit`, ask for a sign-off or add a
+    boilerplate trailer."""
+    _, trailers, signoff = _walk_args(args)
+    return signoff or any(BOILERPLATE_RE.search(trailer) for trailer in trailers)
+
+
+def _first_line(text: str) -> str:
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
+
+
+def _subject_refusal(subject: str) -> str:
+    """Why `subject` is refused, or "" when it is good or empty."""
+    if subject and not CONVENTIONAL_RE.match(subject):
+        return NOT_CONVENTIONAL_TEMPLATE.format(subject=subject)
+    if subject.endswith("."):
+        return TRAILING_PERIOD_TEMPLATE.format(subject=subject)
+    return ""
+
+
+def _coarse_refusal(command: str, calls: Sequence[GitCall]) -> str:
+    """Why the commits `calls`, all with a coarse reading, are refused, or "".
+    The text is read once for all of them, so the time stays linear."""
+    if any(has_forbidden_trailer(call.args) for call in calls):
+        return BOILERPLATE_MSG
+    text = "\n".join(_coarse_messages(command))
+    if BOILERPLATE_RE.search(text):
+        return BOILERPLATE_MSG
+    return _subject_refusal(_first_line(text))
+
+
+def _call_refusal(call: GitCall, cmd: Command) -> str:
+    """Why the commit `call`, found in `cmd`, is refused, or ""."""
+    messages, _, _ = _walk_args(call.args)
+    if any(HEREDOC_TRIGGER_RE.search(message) for message, _ in messages):
+        return HEREDOC_MSG
+    text = "\n\n".join(message for message, _ in messages)
+    if has_forbidden_trailer(call.args) or BOILERPLATE_RE.search(text):
+        return BOILERPLATE_MSG
+    subject = _first_line(text)
+    if PREFIX_ONLY_RE.fullmatch(subject):
+        start = len(cmd.words) - len(call.args)
+        if not cmd.quoted[start + messages[0][1]]:
+            return ""
+    return _subject_refusal(subject)
+
+
+def _refusal(command: str) -> str:
+    """Why `command` is refused, or "" when it is allowed."""
+    commands = read_commands(command).commands
+    calls = [call for call in git_calls(commands) if call.subcommand == "commit"]
+    if not calls:
+        return ""
+    if any(cmd.coarse for cmd in commands):
+        if HEREDOC_TRIGGER_RE.search(command):
+            return HEREDOC_MSG
+        if BOILERPLATE_RE.search(command):
+            return BOILERPLATE_MSG
+    coarse_calls = [call for call in calls if commands[call.command].coarse]
+    if coarse_calls and (refusal := _coarse_refusal(command, coarse_calls)):
+        return refusal
+    for call in calls:
+        cmd = commands[call.command]
+        if not cmd.coarse and (refusal := _call_refusal(call, cmd)):
+            return refusal
+    return ""
+
+
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
     data = read_input()
     command = (data.get("tool_input") or {}).get("command") or ""
-    ctx = {"tool": "Bash", "target": command}
-    if not any(
-        call.subcommand == "commit"
-        for call in git_calls(read_commands(command).commands)
-    ):
-        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    if HEREDOC_TRIGGER_RE.search(command):
-        emit("block", HEREDOC_MSG, hook_id=_HOOK_ID, ctx=ctx)
-    msgs = extract_messages(command)
-    if not msgs:
-        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    full = "\n".join(msgs)
-    if BOILERPLATE_RE.search(full):
-        emit("block", BOILERPLATE_MSG, hook_id=_HOOK_ID, ctx=ctx)
-    subject = next(
-        (line.strip() for line in full.splitlines() if line.strip()),
-        "",
+    refusal = _refusal(command)
+    emit(
+        "block" if refusal else "allow",
+        refusal,
+        hook_id=_HOOK_ID,
+        ctx={"tool": "Bash", "target": command},
     )
-    if not subject:
-        emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    if not CONVENTIONAL_RE.match(subject):
-        emit(
-            "block",
-            NOT_CONVENTIONAL_TEMPLATE.format(subject=subject),
-            hook_id=_HOOK_ID,
-            ctx=ctx,
-        )
-    if subject.endswith("."):
-        emit(
-            "block",
-            TRAILING_PERIOD_TEMPLATE.format(subject=subject),
-            hook_id=_HOOK_ID,
-            ctx=ctx,
-        )
-    emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 
 def run(payload: dict) -> tuple[int, str, str]:
