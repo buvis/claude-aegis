@@ -31,6 +31,7 @@ import hashlib
 import json
 import math
 import os
+import posixpath
 import re
 import stat
 import sys
@@ -351,7 +352,7 @@ CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
 # Working-doc exemptions: paths where the gate's questions ("list importers",
 # "public functions affected") are inapplicable, so gating just trains the
 # model to fabricate empty answers.
-# Temp/scratch segments (tmp, var/folders, session scratchpads) are throwaway
+# Temp/scratch places (`temp_roots`, session scratchpads) are throwaway
 # by definition; gating them produced consecutive-deny retry storms (14x Write
 # in one observed session) with zero investigative signal.
 _WORKING_DOC_DIR_SEGMENTS = (
@@ -365,10 +366,10 @@ _WORKING_DOC_DIR_SEGMENTS = (
     "/prds/backlog/",
     "/prds/wip/",
     "/prds/done/",
-    "/tmp/",
-    "/var/folders/",
     "/scratchpad/",
 )
+
+_TEMP_ROOTS = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/")
 
 _WORKING_DOC_FILENAMES = frozenset({".gitignore", ".env.example"})
 
@@ -611,8 +612,38 @@ def sanitize_path(file_path: str | None) -> str:
     return "".join(out_chars).strip()[:500]
 
 
+def _normalize_path(file_path: str) -> str:
+    """Return the place that the path text names: `/` separators, no `.` or `..` detour.
+
+    Text only: symlinks are not followed, and a relative path stays relative.
+    """
+    if not file_path:
+        return ""
+    # normpath keeps exactly two leading slashes, so collapse them here.
+    return re.sub(r"^/+", "/", posixpath.normpath(file_path.replace("\\", "/")))
+
+
+def temp_roots() -> tuple[str, ...]:
+    """Return the temp directories, each with a final slash.
+
+    $TMPDIR counts only if it is absolute and is not `/`, the home directory,
+    the project directory or a parent of the project: such a value would exempt
+    the files that the gate guards.
+    """
+    tmpdir = _normalize_path(os.environ.get("TMPDIR", ""))
+    if not tmpdir.startswith("/") or tmpdir == "/":
+        return _TEMP_ROOTS
+    if tmpdir == _normalize_path(os.path.expanduser("~")):
+        return _TEMP_ROOTS
+    root = tmpdir + "/"
+    project = _normalize_path(os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+    if (project + "/").startswith(root):
+        return _TEMP_ROOTS
+    return (*_TEMP_ROOTS, root)
+
+
 def is_claude_settings_path(file_path: str) -> bool:
-    normalized = file_path.replace("\\", "/").lower()
+    normalized = _normalize_path(file_path).lower()
     return bool(CLAUDE_SETTINGS_PATH.search(normalized))
 
 
@@ -624,20 +655,23 @@ def is_working_doc_path(file_path: str) -> bool:
       ~/.claude/plans, prds/{backlog,wip,done})
     - filename extensions listed in _WORKING_DOC_EXTENSIONS (.md, .txt, .rst, ...)
     - exact filenames listed in _WORKING_DOC_FILENAMES (.gitignore, .env.example)
+    - paths below one of `temp_roots()`
 
     Substring-only matches do not count: "/docs/dev/project-management.backup/" must not match
     "/docs/dev/project-management/", and "cmd.py" must not match the ".md" extension.
     """
     if not file_path:
         return False
-    normalized = file_path.replace("\\", "/")
+    normalized = _normalize_path(file_path)
     name = normalized.rsplit("/", 1)[-1]
     if name in _WORKING_DOC_FILENAMES:
         return True
     if normalized.lower().endswith(_WORKING_DOC_EXTENSIONS):
         return True
     padded = "/" + normalized.lstrip("/")
-    return any(seg in padded for seg in _WORKING_DOC_DIR_SEGMENTS)
+    if any(seg in padded for seg in _WORKING_DOC_DIR_SEGMENTS):
+        return True
+    return normalized.startswith(temp_roots())
 
 
 def _exempt_globs() -> tuple[str, ...]:
@@ -648,7 +682,7 @@ def _exempt_globs() -> tuple[str, ...]:
 def is_exempt_path(file_path: str) -> bool:
     """Return True when GATEGUARD_EXEMPT_GLOBS exempts this path.
 
-    Comma-separated fnmatch patterns matched against the forward-slash form of
+    Comma-separated fnmatch patterns matched against the normalized form of
     the path, for trees where the gate's questions carry no signal (generated
     code, vendored deps). fnmatch's `*` also crosses directory separators, so
     `*/generated/*` matches at any depth, and fnmatch never raises on a
@@ -657,7 +691,7 @@ def is_exempt_path(file_path: str) -> bool:
     """
     if not file_path:
         return False
-    normalized = file_path.replace("\\", "/")
+    normalized = _normalize_path(file_path)
     return any(fnmatch.fnmatch(normalized, pattern) for pattern in _exempt_globs())
 
 
