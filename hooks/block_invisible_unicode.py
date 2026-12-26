@@ -31,6 +31,16 @@ BLOCKED_RANGES: list[tuple[int, int]] = [
     (0x1160, 0x1160),    # Hangul middle dot filler
     (0x3164, 0x3164),    # Hangul filler
     (0x2061, 0x2064),    # invisible math operators
+    (0x00AD, 0x00AD),    # soft hyphen
+    (0x034F, 0x034F),    # combining grapheme joiner
+    (0x061C, 0x061C),    # Arabic letter mark
+    (0x17B4, 0x17B5),    # Khmer inherent vowels
+    (0x200E, 0x200F),    # left-to-right / right-to-left marks
+    (0x2065, 0x2065),    # unassigned, default-ignorable
+    (0x206A, 0x206F),    # deprecated format controls
+    (0xFFA0, 0xFFA0),    # halfwidth Hangul filler
+    (0xFFF9, 0xFFFB),    # interlinear annotation controls
+    (0x1D173, 0x1D17A),  # musical symbol format controls
 ]
 
 BLOCKED_RE = re.compile(
