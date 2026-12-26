@@ -62,7 +62,12 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and `prds/backlog/` is empty or the report names why a PRD stayed. Step 9 handles a stalled PRD, step 11 checks CI.
    Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
->>> 9. Triage the batch of step 8b and its QA report (waiting for step 8)
+>>> 8b. Run the rest of the batch: PRDs 00026, 00027 and 00028
+   Why: they waited for PRD 00025, which is done since 2026-12-26 (`7b7d4fb`). Step 8 ended without them.
+   Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
+   Check: the loop has ended, and the three PRDs are in `prds/done/` or the report names why one stayed.
+   Order: 00030 cannot run in this batch. It also waits for 00029, which is in `prds/hold/`: step 9 decides on it.
+9. Triage the batch of step 8b and its QA report (waiting for step 8b)
    Why: the two earlier batches each needed this by hand (steps 1 and 6), and a stalled PRD left its code on master each time. The loop also runs agoge when the backlog is empty (`autopilot/wrapper.log`, end of the second batch).
    Do: read the batch report in `autopilot/reports/`, the new file in `autopilot/deferred/` and the new report in `audit-results/`. Give each deferred item and each finding a disposition in `reviews/<batch>-triage.md`. Fix, or write an intake item.
    Check: `prds/hold/` and `prds/wip/` are empty. The new QA report repeats no finding of intake 00023, or the triage says why.
