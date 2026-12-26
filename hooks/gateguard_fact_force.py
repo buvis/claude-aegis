@@ -893,7 +893,13 @@ def deny(reason: str) -> str:
 
 # --- main routing ---
 
-TOOL_MAP = {"edit": "Edit", "write": "Write", "multiedit": "MultiEdit", "bash": "Bash"}
+TOOL_MAP = {
+    "edit": "Edit",
+    "write": "Write",
+    "multiedit": "MultiEdit",
+    "bash": "Bash",
+    "monitor": "Bash",
+}
 
 
 def _eval_edit_write(tool: str, tool_input: dict, state_file: Path, transcript_path: str) -> str | None:

@@ -42,7 +42,12 @@ ROUTES: dict[str, list[str]] = {
         "block_invisible_unicode",
         "gateguard_fact_force",
     ],
-    "Monitor": ["block_poll_loops"],
+    "Monitor": [
+        "block_working_document_redirects",
+        "block_poll_loops",
+        "block_force_push",
+        "gateguard_fact_force",
+    ],
 }
 
 
