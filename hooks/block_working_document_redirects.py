@@ -4,7 +4,7 @@ Files in docs/dev/project-management/ and docs/dev/tmp/ must use Write.
 Only a write that the shell would do counts, also in a nested shell command.
 Text that names one (in quotes, in a comment, in a here-document that no shell
 reads) does not. A command that cannot be read exactly is blocked when its text
-holds both a path in these directories and a `>` or `tee`.
+holds both a path in these directories and a `>` that can write a file, or `tee`.
 Policy: aegis/rules/working-documents.md.
 """
 
@@ -22,6 +22,11 @@ _HOOK_ID = "block_working_document_redirects"
 WORKING_DIR_RE = r"docs/dev/(?:project-management|tmp)/"
 _WORKING_DIR = re.compile(WORKING_DIR_RE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
+# A `>` in unread text that writes no file: a descriptor copy, /dev/null, `-> word`.
+_NO_FILE_WRITE = re.compile(
+    r"(?:>&(?:\d+|-)|>>?\|?[ \t]*/dev/null)(?![^\s;&|()<>`])"
+    r"|->(?=[ \t]*[A-Za-z_]\w*:?(?:\s|$))"
+)
 
 REDIRECT_MSG = """\
 Use the Write tool for development artifacts instead.
@@ -47,7 +52,7 @@ def _verdict(reading: Reading) -> str | None:
         for redirect in command.redirects
     ):
         return REDIRECT_MSG
-    if any(">" in text for text in texts):
+    if any(">" in _NO_FILE_WRITE.sub(" ", text) for text in texts):
         return REDIRECT_MSG
     if any(
         _WORKING_DIR.search(arg)

@@ -480,6 +480,33 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assert_allowed(cmd)
 
+    def test_allows_unreadable_read_whose_redirects_write_no_file(self) -> None:
+        for cmd in (
+            "a=(1 2); ls docs/dev/tmp/ 2>/dev/null",
+            "f() { ls docs/dev/tmp/ 2>&1; }; f",
+            "a=(1 2); ls docs/dev/tmp/ >&2",
+            "f() { ls docs/dev/tmp/ >/dev/null 2>&1; }; f",
+            "a=(1); ls docs/dev/tmp/ &>/dev/null; ls >> /dev/null",
+            "a=(1); ls docs/dev/tmp/ 3>&-",
+            "f() { python3 -c 'def g() -> int: 1' docs/dev/tmp/y; }; f",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_denies_unreadable_write_beside_harmless_redirects(self) -> None:
+        for cmd in (
+            "f() { echo x > docs/dev/tmp/y; }; f",
+            'a=(1); echo x > "$(git rev-parse --show-toplevel)/docs/dev/tmp/y"',
+            "f() { ls 2>&1; echo x > docs/dev/tmp/y 2>/dev/null; }; f",
+            "a=(1); echo x >&2docs/dev/tmp/y",
+            "a=(1); echo x > /dev/null/../../docs/dev/tmp/y",
+            'a=(1); echo x >/dev/null"$p" docs/dev/tmp/y',
+            "a=(1); echo x -> docs/dev/tmp/y",
+            'a=(1); echo x -> "$(pwd)/docs/dev/tmp/y"',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "shell redirect")
+
     def test_denies_write_that_follows_too_many_payloads_to_read(self) -> None:
         harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
         self.assert_denied(
