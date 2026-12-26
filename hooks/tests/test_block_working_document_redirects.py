@@ -486,6 +486,58 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             f"{harmless}; bash -c 'echo x > docs/dev/tmp/y'", "shell redirect"
         )
 
+    def test_denies_tee_that_follows_too_many_payloads_to_read(self) -> None:
+        harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
+        self.assert_denied(
+            f"{harmless}; bash -c 'echo x | tee docs/dev/tmp/y'", "`tee` writes"
+        )
+
+    def test_denies_unreadable_payload_that_names_a_tree_and_a_write(self) -> None:
+        # The outer command reads fine; only the payload does not.
+        for cmd, fragment in (
+            ("bash -c 'echo $\"a\" > $(pwd)/docs/dev/tmp/y'", "shell redirect"),
+            ("bash -c 'echo $\"a\" | tee $(pwd)/docs/dev/tmp/y'", "`tee` writes"),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, fragment)
+
+    def test_denies_tree_path_that_does_not_start_the_target(self) -> None:
+        for cmd, fragment in (
+            ("echo x > /repo/docs/dev/tmp/y", "shell redirect"),
+            ("echo x > ./docs/dev/tmp/y", "shell redirect"),
+            ("echo x | tee /repo/docs/dev/tmp/y", "`tee` writes"),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, fragment)
+
+    def test_denies_second_redirect_of_a_command(self) -> None:
+        self.assert_denied("make > /tmp/out 2> docs/dev/tmp/err.log", "shell redirect")
+
+    def test_denies_less_common_write_operators(self) -> None:
+        for cmd in (
+            "echo x &>> docs/dev/tmp/y",
+            "echo x >& docs/dev/tmp/y",
+            "echo x 1<> docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "shell redirect")
+
+    def test_allows_here_string_that_names_a_tree(self) -> None:
+        self.assert_allowed('cat <<< "docs/dev/tmp/y"')
+
+    def test_denies_second_tee_of_a_command(self) -> None:
+        self.assert_denied(
+            "echo a | tee /tmp/a; echo b | tee docs/dev/tmp/y", "`tee` writes"
+        )
+
+    def test_denies_tee_run_by_sudo_or_by_full_path(self) -> None:
+        for cmd in (
+            "echo a | sudo tee docs/dev/tmp/y",
+            "echo a | /usr/bin/tee docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "`tee` writes")
+
     def test_allows_too_many_payloads_that_name_no_tree(self) -> None:
         harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
         self.assert_allowed(f"{harmless}; bash -c 'echo x > docs/dev/tmpfile'")
