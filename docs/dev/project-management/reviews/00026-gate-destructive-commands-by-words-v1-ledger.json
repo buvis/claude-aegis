@@ -1,0 +1,106 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Printed SQL is not tied to the pipe of the client. Any pipe sign in any text makes every `echo` argument count, also a quoted one or a logical OR, so `echo \"drop table x\"; ls` piped into `wc -l`, then `psql -l`, is gated. Any client also makes every here-document count, as in `cat > m.txt <<EOF` with `delete from t`, followed by `psql -l`",
+    "file": "hooks/gateguard_fact_force.py:210",
+    "reason": "discarded: the reviewed design (rule 3 of is_destructive_sql) chose this wider reading on purpose, because no record links a redirect on a group or a pipe into a subshell to the client; it asks more, never less"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A shell word anywhere makes every here-document run as shell code. `tee n.txt <<EOF` with `rm -rf x`, followed by `ls sh` or `source .venv/bin/activate`, is gated, and `sudo -u bob cat -s <<EOF` is read as a sudo shell because the options of `cat` count as options of sudo",
+    "file": "hooks/gateguard_fact_force.py:288",
+    "reason": "discarded: the examples are gated at the base too, and the design section Risks accepts them: a command that runs a shell and also writes such a here-document asks more, never less"
+  },
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟡",
+    "issue": "The file has 960 lines, over the 800-line limit, and this change grew it from about 916. Move the command rules (constants through `_is_destructive`) into their own module",
+    "file": "hooks/gateguard_fact_force.py:88",
+    "reason": "the PRD names this file as the location of the rules; the size exception predates the PRD (916 lines) and is already recorded as deferred"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`docker exec c \\truncate -s 0 f` and `sudo -u bob \\truncate -s 0 f` were gated before and now pass. An escaped word counts as quoted, and `_QUOTED_PROGRAMS` leaves out `truncate`",
+    "file": "hooks/gateguard_fact_force.py:101",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`gdd` was added to the file-program rules. The PRD names only `rm`, `find`, `truncate` and `dd`, and the old pattern did not match `gdd`",
+    "file": "hooks/gateguard_fact_force.py:97",
+    "reason": "contradicts a probe: `gdd if=a of=b` is gated at the base too, and the design names it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Simplification: the loop over single names in `_runs_a_shell` only tests existence. Replace it with one call `invocations(commands, *SHELL_NAMES, \"su\", \"at\")`",
+    "file": "hooks/gateguard_fact_force.py:281",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The retry test verifies repeated identical commands but never checks that a second distinct destructive command requests facts in the same session. Add that assertion",
+    "file": "hooks/tests/test_gateguard_commands.py:776",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The unset-HOME test uses unrelated temporary directories. It would pass if home-directory detection stopped working without HOME. Supply a controlled home lookup and assert that its directory is rejected",
+    "file": "hooks/tests/test_gateguard_paths.py:284",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Two tests duplicate the entire working-directory fallback matrix for absent and empty `CLAUDE_PROJECT_DIR`. Parameterize those two environment states in one test",
+    "file": "hooks/tests/test_gateguard_paths.py:262",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The SQL predicate materializes every client call and joined SQL string before checking for matches. Check client arguments as they are visited and return immediately on a match",
+    "file": "hooks/gateguard_fact_force.py:202",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The nested test module repeats the seven SQL client names already enumerated in the command tests. Define one expected-client tuple in the shared test module and reuse it",
+    "file": "hooks/tests/test_gateguard_commands_nested.py:24",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "[MECH] 46 command tests, 13 nested-command tests and 22 path tests pass in the base replay, although the base has none of the new symbols",
+    "file": "hooks/tests/test_gateguard_commands.py:43",
+    "reason": "contradicts a probe: the tests fail on an export of the base commit (missing symbols); the replay tool counts a test whose subtests fail as a pass"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Stale comment: it still names the \"/tmp/\" segment, which this change removed from `_WORKING_DOC_DIR_SEGMENTS`",
+    "file": "hooks/tests/test_gateguard_fact_force.py:255",
+    "reason": "single-voice"
+  }
+]

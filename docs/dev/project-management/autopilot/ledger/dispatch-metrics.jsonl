@@ -944,3 +944,13 @@
 {"id":"d0536a09","kind":"ivan","task":"5","queued_at":1798283313,"prompt_bytes":5029}
 {"id":"d0536a09","ended_at":1798283437,"elapsed_s":124,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798283487,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798283511,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"id":"c7ea8606","kind":"bob","task":"review-00026-c1","queued_at":1798283629,"prompt_bytes":12900}
+{"id":"0cf311a2","kind":"carl","task":"review-00026-c1","queued_at":1798283629,"prompt_bytes":6600}
+{"id":"0cf311a2","ended_at":1798283674,"elapsed_s":45,"outcome":"error","detail":"exit 1"}
+{"id":"f5b758fd","kind":"carl","task":"review-00026-c1","queued_at":1798283674,"detail":"retry of 0cf311a2"}
+{"id":"f5b758fd","ended_at":1798283773,"elapsed_s":99,"outcome":"error","detail":"retry: exit 1"}
+{"id":"c7ea8606","ended_at":1798283900,"elapsed_s":271,"outcome":"ok","detail":null}
+{"id":"c7ea8606","ended_at":1798284015,"elapsed_s":386,"outcome":"ok","detail":null}
+{"id":"f5b758fd","ended_at":1798284015,"elapsed_s":341,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798284036,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
