@@ -89,6 +89,9 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Do: run `/autopilot:review-work-completion` on PRD 00026 with `--since 21581c6`. Code to read: `e820a7a` (gateguard), `ceac3f6` (dispatcher) and `c45b469` (`eval`).
    No critical or high: `git mv` PRD 00026 to `prds/done/`.
    Do: review `deac2ac`, the design change of PRD 00029. No blocker: `git mv` PRD 00029 to `prds/backlog/`.
+   - [x] Part 1, 2026-12-26: `reviews/00026-gate-destructive-commands-by-words-v1-review-3.md`. No critical or high finding, so PRD 00026 is in `prds/done/`.
+   - [ ] Part 2, 2026-12-26: two blockers with one cause, so PRD 00029 stays in `prds/hold/` and this step stays open. Record: the review log of `designs/00029-widen-edit-guard-coverage-v1-design.md`, dispatch 4, with a rule that closes the class.
+   Open: put that rule into the design, get it reviewed, then move PRD 00029 to `prds/backlog/`. PRDs 00027 and 00028 do not wait for it; 00030 does.
 13. Run the rest of the batch: PRDs 00027, 00028, 00029 and 00030
    Why: 00027 waits for 00026 in `prds/done/`, 00028 for 00027, and 00030 for 00028 and 00029.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
