@@ -8,6 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import block_poll_loops
 import block_working_document_redirects
 import prefer_tools
 import validate_commit_msg
@@ -397,6 +398,101 @@ class TestRedirectSpellings(unittest.TestCase):
         for name, cmd in self.PASSED_COMMANDS:
             with self.subTest(name, cmd=cmd):
                 self.assertEqual(self.run_hook(cmd), (0, "", ""))
+
+
+class TestPollLoopCommands(unittest.TestCase):
+    """block_poll_loops judges the commands that bash runs, not their text."""
+
+    # A process check needs no completion exit.
+    DENIED_PROCESS_CHECKS = [
+        ("ps -p", "while ps -p 1; do sleep 1; done"),
+        ("ps --pid", "while ps --pid 1; do sleep 1; done"),
+        ("ps --pid=", "while ps --pid=1; do sleep 1; done"),
+        ("kill -0", "while kill -0 42; do sleep 5; done"),
+        ("pgrep after until", "until ! pgrep x; do sleep 1; done"),
+        ("pgrep in an endless loop", "while true; do pgrep x; sleep 5; done"),
+        ("loop inside bash -c", "bash -c 'while ps -p 1; do sleep 1; done'"),
+        (
+            "second loop",
+            "while read -r l; do echo a; done < f; while pgrep x; do sleep 1; done",
+        ),
+        (
+            "first loop",
+            "while pgrep x; do sleep 1; done; while read -r l; do echo a; done < f",
+        ),
+    ]
+
+    DENIED_FILE_CHECKS = [
+        (
+            "wc flag and break",
+            "while true; do wc -c f; sleep 5; test -s g && break; done",
+        ),
+        ("stat after until", "until stat f; do sleep 1; done"),
+        (
+            "du in a header that can end",
+            'while [ "$(du -k f)" != "$n" ]; do sleep 1; done',
+        ),
+        ("*.output word", "until rg -q ok a.output; do sleep 2; done"),
+        ("tasks/ word", "while ! rg -q ok /tmp/tasks/1.log; do sleep 2; done"),
+        ("*.output redirect", "until read -r l < build.output; do sleep 1; done"),
+    ]
+
+    PASSED_TEXT = [
+        ("loop in double quotes", 'echo "while pgrep x; do sleep 1; done"'),
+        (
+            "loop in a quoted here-document",
+            "cat > a.sh <<'EOF'\nwhile pgrep x; do sleep 1; done\nEOF",
+        ),
+        ("quoted pgrep", "while true; do echo 'pgrep x'; sleep 1; done"),
+        ("pgrep as an argument", "while true; do echo pgrep; sleep 1; done"),
+        ("quoted sleep", "while pgrep x; do echo 'sleep 1'; done"),
+        ("quoted break", "while true; do wc -c f; echo 'break'; sleep 5; done"),
+    ]
+
+    # Near-misses: the shape of a denied row, with one part of the rule absent.
+    PASSED_COMMANDS = [
+        ("ps without -p", "while true; do ps aux; sleep 1; done"),
+        ("ps with a pid column", "while true; do ps -o pid; sleep 1; done"),
+        ("ps without -p inside bash -c", "bash -c 'while ps aux; do sleep 1; done'"),
+        ("kill with another signal", "while kill -9 42; do sleep 5; done"),
+        ("pgrep as a name prefix", "while pgrep-all x; do sleep 1; done"),
+        ("no sleep", "while pgrep x; do echo a; done"),
+        ("no loop", "pgrep x; sleep 1"),
+        ("for loop", "for i in 1 2; do pgrep x; sleep 1; done"),
+        ("size check with no exit", "while true; do stat f; sleep 5; done"),
+        ("output file with no exit", "while true; do wc a.output; sleep 5; done"),
+        ("wc without a flag", "until wc f; do sleep 1; done"),
+        ("longer suffix than .output", "until rg -q ok a.outputs; do sleep 2; done"),
+        ("no process or file check", "until curl -sf localhost; do sleep 1; done"),
+        ("empty command", ""),
+    ]
+
+    def run_hook(self, cmd: str) -> tuple[int, str, str]:
+        return block_poll_loops.run({"tool_input": {"command": cmd}})
+
+    def assert_all_denied(self, rows: list[tuple[str, str]]) -> None:
+        for name, cmd in rows:
+            with self.subTest(name, cmd=cmd):
+                code, out, err = self.run_hook(cmd)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("poll loop", err)
+
+    def assert_all_passed(self, rows: list[tuple[str, str]]) -> None:
+        for name, cmd in rows:
+            with self.subTest(name, cmd=cmd):
+                self.assertEqual(self.run_hook(cmd), (0, "", ""))
+
+    def test_denies_a_loop_that_sleeps_and_checks_a_process(self) -> None:
+        self.assert_all_denied(self.DENIED_PROCESS_CHECKS)
+
+    def test_denies_a_loop_that_sleeps_until_a_file_check_ends_it(self) -> None:
+        self.assert_all_denied(self.DENIED_FILE_CHECKS)
+
+    def test_passes_loop_words_that_are_only_text(self) -> None:
+        self.assert_all_passed(self.PASSED_TEXT)
+
+    def test_passes_a_command_without_every_part_of_a_poll_loop(self) -> None:
+        self.assert_all_passed(self.PASSED_COMMANDS)
 
 
 if __name__ == "__main__":
