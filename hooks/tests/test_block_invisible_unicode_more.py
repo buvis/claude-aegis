@@ -6,7 +6,17 @@ contains a literal invisible character.
 
 import unittest
 
-from test_block_invisible_unicode import biu, edit, multi_edit, run_hook, write
+from test_block_invisible_unicode import (
+    BOM,
+    EXPECTED_RANGES,
+    ZWSP,
+    biu,
+    edit,
+    multi_edit,
+    run_hook,
+    with_path,
+    write,
+)
 
 NEW_ENDPOINTS = (
     0x00AD,
@@ -54,6 +64,61 @@ class TestMoreInvisibleCharacters(unittest.TestCase):
         self.assertIn("  U+00AD SOFT HYPHEN at line 1", r.stderr.split("\n"))
         self.assertIn("  U+200F RIGHT-TO-LEFT MARK at line 3", r.stderr.split("\n"))
         self.assertNotIn("U+200D", r.stderr)
+
+
+class TestHookScansTheWholeText(unittest.TestCase):
+    def test_denies_every_blocked_code_point_end_to_end(self) -> None:
+        for start, end in EXPECTED_RANGES:
+            for cp in range(start, end + 1):
+                with self.subTest(cp=hex(cp)):
+                    code, _out, err = biu.run(write("a" + chr(cp)))
+                    self.assertEqual(code, 2)
+                    self.assertIn(f"  U+{cp:04X} ", err)
+
+    def test_denies_invisible_char_after_a_million_clean_characters(self) -> None:
+        text = "a" * 1_000_000 + ZWSP
+        for payload in (write(text), edit(text), multi_edit(text)):
+            with self.subTest(tool=payload["tool_name"]):
+                self.assertEqual(biu.run(payload)[0], 2)
+
+
+class TestHookIgnoresTheFileExtension(unittest.TestCase):
+    def test_denies_every_tool_for_common_and_unknown_extensions(self) -> None:
+        text = "x" + ZWSP
+        for ext in ("json", "yml", "js", "sh", "toml", "qqzz"):
+            for payload in (write(text), edit(text), multi_edit("clean", text)):
+                with self.subTest(ext=ext, tool=payload["tool_name"]):
+                    code, _out, _err = biu.run(with_path(payload, "/x/a." + ext))
+                    self.assertEqual(code, 2)
+
+
+class TestEditFieldsGiveNoExemption(unittest.TestCase):
+    def test_denies_dirty_new_string_when_old_string_is_dirty_too(self) -> None:
+        dirty = {"old_string": "a" + ZWSP, "new_string": "b" + ZWSP}
+        for tool, tool_input in (("Edit", dirty), ("MultiEdit", {"edits": [dirty]})):
+            with self.subTest(tool=tool):
+                payload = {"tool_name": tool, "tool_input": {"file_path": "/x", **tool_input}}
+                self.assertEqual(biu.run(payload)[0], 2)
+
+    def test_denies_dirty_new_string_when_replace_all_is_true(self) -> None:
+        dirty = {"old_string": "a", "new_string": "b" + ZWSP, "replace_all": True}
+        for tool, tool_input in (("Edit", dirty), ("MultiEdit", {"edits": [dirty]})):
+            with self.subTest(tool=tool):
+                payload = {"tool_name": tool, "tool_input": {"file_path": "/x", **tool_input}}
+                self.assertEqual(biu.run(payload)[0], 2)
+
+
+class TestMultiEditScansEveryEdit(unittest.TestCase):
+    def test_denies_dirty_edit_after_an_edit_with_non_string_new_string(self) -> None:
+        for value in (5, None):
+            with self.subTest(value=value):
+                self.assertEqual(biu.run(multi_edit(value, "b" + ZWSP))[0], 2)
+
+    def test_denies_leading_bom_in_the_first_edit(self) -> None:
+        self.assertEqual(biu.run(multi_edit(BOM + "x", "clean"))[0], 2)
+
+    def test_denies_dirty_edit_after_five_hundred_clean_edits(self) -> None:
+        self.assertEqual(biu.run(multi_edit(*["clean"] * 500, "b" + ZWSP))[0], 2)
 
 
 if __name__ == "__main__":
