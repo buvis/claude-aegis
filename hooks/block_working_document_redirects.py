@@ -10,6 +10,7 @@ Policy: aegis/rules/working-documents.md.
 
 from __future__ import annotations
 
+import posixpath
 import re
 import sys
 
@@ -20,7 +21,7 @@ from shell_parse import Reading, invocations, read_commands
 _HOOK_ID = "block_working_document_redirects"
 
 WORKING_DIR_RE = r"docs/dev/(?:project-management|tmp)/"
-_WORKING_DIR = re.compile(WORKING_DIR_RE)
+_WORKING_DIR = re.compile(WORKING_DIR_RE, re.IGNORECASE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
 # A `>` in unread text that writes no file: a descriptor copy, /dev/null, `) -> type:`.
 _NO_FILE_WRITE = re.compile(
@@ -39,6 +40,14 @@ BLOCKED: `tee` writes into `docs/dev/project-management/` or `docs/dev/tmp/` are
 Policy: aegis/rules/working-documents.md."""
 
 
+def _names_working_dir(path: str) -> bool:
+    """True if a write to `path` lands in these directories, however it is spelled."""
+    # normpath would resolve `..` through a substitution, so the raw text counts too.
+    if ("$" in path or "`" in path) and _WORKING_DIR.search(path):
+        return True
+    return bool(_WORKING_DIR.search(posixpath.normpath(path.lower())))
+
+
 def _verdict(reading: Reading) -> str | None:
     """The block message for the command read, or None."""
     # Texts whose commands may be wrong or missing: only their text is checked.
@@ -47,7 +56,7 @@ def _verdict(reading: Reading) -> str | None:
         texts.append(reading.texts[0])
     texts = [text for text in texts if _WORKING_DIR.search(text)]
     if any(
-        redirect.operator in WRITE_OPERATORS and _WORKING_DIR.search(redirect.target)
+        redirect.operator in WRITE_OPERATORS and _names_working_dir(redirect.target)
         for command in reading.commands
         for redirect in command.redirects
     ):
@@ -55,7 +64,7 @@ def _verdict(reading: Reading) -> str | None:
     if any(">" in _NO_FILE_WRITE.sub(" ", text) for text in texts):
         return REDIRECT_MSG
     if any(
-        _WORKING_DIR.search(arg)
+        _names_working_dir(arg)
         for call in invocations(reading.commands, "tee")
         for arg in call.args
     ):
