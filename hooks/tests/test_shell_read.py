@@ -10,6 +10,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import shell_parse
 from test_shell_scan import _command
 
+# The flags of each wrapper that take their value as a separate word.
+VALUE_FLAGS = {
+    "sudo": "-C -D -R -T -U -g -h -p -r -t -u --chdir --chroot --close-from"
+    " --command-timeout --group --host --other-user --prompt --role --type --user",
+    "doas": "-C -u",
+    "xargs": "-E -I -J -L -P -R -S -a -d -n -s --arg-file --delimiter --max-args"
+    " --max-chars --max-procs --process-slot-var",
+    "env": "-C -P -a -u --argv0 --chdir --unset",
+    "timeout": "-k -s --kill-after --signal",
+    "stdbuf": "-e -i -o --error --input --output",
+    "nice": "-n --adjustment",
+    "time": "-f -o --format --output",
+}
+
 
 class TestPeelWords(unittest.TestCase):
     def assert_peels(self, rows: list[tuple[list[str], int, str, list[str]]]) -> None:
@@ -93,13 +107,60 @@ class TestPeelWords(unittest.TestCase):
             ]
         )
 
-    def test_word_after_a_wrapper_flag_is_not_skipped_for_its_quote(self) -> None:
+    def test_value_of_a_wrapper_flag_is_skipped_quoted_or_not(self) -> None:
         self.assert_peels(
             [
-                (["sudo", "-u", '"a b"', "cat", "f"], 2, '"a b"', ["sudo"]),
-                (["sudo", "-u", "a b", "cat", "f"], 2, "a b", ["sudo"]),
-                (["xargs", "-I", "'{}'", "rm"], 2, "'{}'", ["xargs"]),
-                (["/usr/bin/sudo", "-u", '"a', "cat"], 2, '"a', ["sudo"]),
+                (["sudo", "-u", '"a b"', "cat", "f"], 3, "cat", ["sudo"]),
+                (["sudo", "-u", "a b", "cat", "f"], 3, "cat", ["sudo"]),
+                (["xargs", "-I", "'{}'", "rm"], 3, "rm", ["xargs"]),
+                (["/usr/bin/sudo", "-u", '"a', "cat"], 3, "cat", ["sudo"]),
+            ]
+        )
+
+    def test_command_word_is_found_behind_the_separate_value_of_a_flag(self) -> None:
+        self.assert_peels(
+            [
+                ("sudo -u root cat f".split(), 3, "cat", ["sudo"]),
+                ("xargs -n 1 cat".split(), 3, "cat", ["xargs"]),
+                ("env -u FOO cat f".split(), 3, "cat", ["env"]),
+                ("timeout -k 1 5 grep x".split(), 4, "grep", []),
+                ("timeout -s KILL 5 grep x".split(), 4, "grep", []),
+                # Flags with and without a value, and one wrapper after another.
+                ("sudo -E -u root -g wheel rm x".split(), 6, "rm", ["sudo"]),
+                ("sudo -u root env -u FOO A=b rm".split(), 7, "rm", ["sudo", "env"]),
+                # A value that looks like a wrapper or a flag is still a value.
+                ("sudo -u env cat f".split(), 3, "cat", ["sudo"]),
+                ("nice -n -5 cat f".split(), 3, "cat", []),
+            ]
+        )
+
+    def test_value_flags_of_each_wrapper_are_the_agreed_ones(self) -> None:
+        self.assertEqual(
+            shell_parse.WRAPPER_VALUE_FLAGS,
+            {name: frozenset(flags.split()) for name, flags in VALUE_FLAGS.items()},
+        )
+
+    def test_every_value_flag_of_a_wrapper_skips_the_flag_and_its_value(self) -> None:
+        for name, flags in VALUE_FLAGS.items():
+            wrappers = [] if name in ("nice", "timeout") else [name]
+            duration = ["5"] if name == "timeout" else []
+            for flag in flags.split():
+                words = [name, flag, "value", *duration, "cat", "f"]
+                self.assert_peels([(words, len(words) - 2, "cat", wrappers)])
+
+    def test_flag_without_a_separate_value_skips_only_itself(self) -> None:
+        self.assert_peels(
+            [
+                ("xargs -n1 cat".split(), 2, "cat", ["xargs"]),
+                ("sudo -uroot cat f".split(), 2, "cat", ["sudo"]),
+                ("sudo --user=root cat f".split(), 2, "cat", ["sudo"]),
+                ("timeout --signal=KILL 5 grep x".split(), 3, "grep", []),
+                # The flag takes a value only after another wrapper.
+                ("sudo -n cat f".split(), 2, "cat", ["sudo"]),
+                ("xargs -p cat".split(), 2, "cat", ["xargs"]),
+                ("command -p cat f".split(), 2, "cat", ["command"]),
+                # Only the case of the letter differs from a value flag.
+                ("doas -U cat f".split(), 2, "cat", ["doas"]),
             ]
         )
 
@@ -143,6 +204,10 @@ class TestPeelWords(unittest.TestCase):
         for words, expected in (
             (["timeout"], (1, [])),
             (["nice", "-n"], (2, [])),
+            (["sudo", "-u"], (2, ["sudo"])),
+            (["sudo", "-u", "root"], (3, ["sudo"])),
+            (["timeout", "-k"], (2, [])),
+            (["timeout", "-k", "1"], (3, [])),
         ):
             with self.subTest(words=words):
                 self.assertEqual(shell_parse.peel_words(words), expected)
