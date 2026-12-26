@@ -883,3 +883,9 @@
 {"id":"3589afb1","ended_at":1798276894,"elapsed_s":486,"outcome":"ok","detail":null}
 {"id":"f80ea5f4","kind":"bob","task":"review-00025-c7","queued_at":1798276964,"prompt_bytes":93795}
 {"id":"f80ea5f4","ended_at":1798278210,"elapsed_s":1246,"outcome":"ok","detail":null}
+{"id":"5786d80a","kind":"bob","task":"review-00025-c8","queued_at":1798278476,"prompt_bytes":139340}
+{"id":"ac2fc4f5","kind":"carl","task":"review-00025-c8","queued_at":1798278477,"prompt_bytes":22869}
+{"id":"ac2fc4f5","ended_at":1798278503,"elapsed_s":26,"outcome":"error","detail":"exit 1"}
+{"id":"aec4bce7","kind":"carl","task":"review-00025-c8","queued_at":1798278504,"detail":"retry of ac2fc4f5"}
+{"id":"aec4bce7","ended_at":1798278511,"elapsed_s":7,"outcome":"error","detail":"retry: exit 1"}
+{"id":"5786d80a","ended_at":1798278563,"elapsed_s":87,"outcome":"ok","detail":null}
