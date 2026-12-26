@@ -47,7 +47,16 @@ except ImportError:  # Windows: no lock
 
 from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
 from _common import capture_main, read_input
-from shell_parse import Command, here_texts, invocations, peel_words, strip_quoted, tokenize
+from block_force_push import is_forced_push
+from shell_parse import (
+    Command,
+    GitCall,
+    here_texts,
+    invocations,
+    peel_words,
+    strip_quoted,
+    tokenize,
+)
 
 
 def resolve_state_dir() -> Path:
@@ -403,6 +412,34 @@ def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -
         if has_pipe and words and os.path.basename(words[0]).lower() in ("echo", "printf"):
             sql.append(" ".join(words[1:]))
     return any(_SQL_RE.search(text) for text in sql)
+
+
+def is_destructive_git(call: GitCall) -> bool:
+    """True if a git call destroys uncommitted work, stash entries or remote history."""
+    args = call.args
+    if call.subcommand == "clean":
+        flags: list[str] = []
+        words = iter(args)
+        for word in words:
+            flags.append(word)
+            # The next word is an exclude pattern, not a flag. In `-ecache` the
+            # pattern is attached, so only a group that ends at its first `e` counts.
+            if word == "--exclude" or re.fullmatch(r"-(?!-)[^e]*e", word):
+                next(words, None)
+        return _has_flag(flags, "f", "--force", 3, "e") and not _has_flag(
+            flags, "n", "--dry-run", 4, "e"
+        )
+    if call.subcommand == "reset":
+        return _has_flag(args, "", "--hard", 3)  # `--hard` has no short form
+    if call.subcommand in _DISCARD_ARGS:
+        return _has_discard_checkout_or_switch(["git", call.subcommand, *args])
+    if call.subcommand == "restore":
+        staged = _has_flag(args, "S", "--staged", 4, "s")
+        worktree = _has_flag(args, "W", "--worktree", 3, "s")
+        return worktree or not staged
+    if call.subcommand == "stash":
+        return args[:1] in (("drop",), ("clear",))
+    return call.subcommand == "push" and is_forced_push(call)
 
 
 CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
