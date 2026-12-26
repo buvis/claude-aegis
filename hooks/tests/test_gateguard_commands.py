@@ -13,11 +13,13 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import gateguard_fact_force as gate
 
 from shell_parse import git_calls, invocations, read_commands
+from test_gateguard_fact_force import GateGuardTestCase
 
 
 class CommandRuleTestCase(unittest.TestCase):
@@ -525,6 +527,261 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             with self.subTest(command=command):
                 calls = git_calls(read_commands(command).commands)
                 self.assertEqual([gate.is_destructive_git(call) for call in calls], wanted)
+
+
+def heredoc(command: str, body: str = "rm -rf x") -> str:
+    return f"{command}\n{body}\nEOF"
+
+
+class GateVerdictTestCase(CommandRuleTestCase):
+    """Judges whole commands with the function that the hook calls."""
+
+    def assertGated(self, *rows):
+        self.assertVerdicts(gate._is_destructive, True, rows)
+
+    def assertPassed(self, *rows):
+        self.assertVerdicts(gate._is_destructive, False, rows)
+
+
+class TestQuotesAndComments(GateVerdictTestCase):
+    def test_gates_a_command_between_comments_with_an_apostrophe(self):
+        self.assertGated(
+            "# don't keep it\nrm -rf build\n# it's old",
+            "# don't keep it\ngit reset --hard\n# it's old",
+        )
+        self.assertPassed(
+            "# don't keep it\nrm -r build\n# it's old",
+            "# rm -rf x",
+            "ls # rm -rf x",
+            "# don't\n# git reset --hard\n# it's old",
+        )
+
+    def test_gates_a_substitution_inside_quotes(self):
+        self.assertGated(
+            'echo "$(rm -rf build)"',
+            'echo "`git stash drop`"',
+        )
+        self.assertPassed(
+            'echo "$(rm -r build)"',
+            "echo '$(rm -rf build)'",
+        )
+
+    def test_gates_destructive_text_behind_an_open_quote(self):
+        self.assertGated('echo "rm -rf x')
+        self.assertPassed('echo "rm -rf x"')
+
+    def test_reads_a_quoted_argument_as_the_shell_passes_it(self):
+        self.assertGated(
+            "git clean -f -e '-name'",
+            "psql -c'DROP TABLE u'",
+            'rm "-rf" x',
+        )
+        self.assertPassed(
+            "git clean -f '-n'",
+            "psql -c'SELECT 1'",
+            'rm "-r" x',
+        )
+
+    def test_gates_a_quoted_or_escaped_program_behind_a_runner(self):
+        self.assertGated(
+            "docker exec c \\rm -rf x",
+            'docker exec c "rm" -rf x',
+            'sudo -u bob "git" checkout .',
+            'docker exec c "find" . -delete',
+            'docker exec c "dd" if=a of=b',
+            "docker exec c \"bash\" -c 'rm -rf x'",
+            heredoc('docker exec -i db "psql" <<EOF', "drop table x"),
+            heredoc('docker exec -i db "mysql" <<EOF', "delete from t"),
+        )
+        self.assertPassed(
+            "docker exec c \\rm -r x",
+            'docker exec c "rmdir" -rf x',
+            'sudo -u bob "git" checkout main',
+            'docker exec c "find" . -print',
+            "docker exec c \"bash\" -c 'rm -r x'",
+            heredoc('docker exec -i db "psql" <<EOF', "select 1"),
+            # `truncate` is a common word, so in quotes it is only text.
+            'git commit -m "truncate"',
+        )
+
+    def test_gates_more_than_64_quoted_program_words_in_one_command(self):
+        self.assertPassed("docker exec c" + ' "git"' * 64)
+        self.assertGated("docker exec c" + ' "git"' * 65)
+
+    def test_the_operator_pattern_sees_each_command_text_without_its_quoted_parts(self):
+        gated = ("terraform destroy", 'ls; terraform destroy "a b"', 'bash -c "terraform destroy"')
+        passed = ("", "terraform plan", 'echo "terraform destroy"', "echo 'terraform destroy'")
+        self.assertPassed(*gated, *passed)
+        with mock.patch.dict(
+            os.environ, {"GATEGUARD_BASH_EXTRA_DESTRUCTIVE": r"terraform\s+destroy"}
+        ):
+            self.assertGated(*gated, "rm -rf x")
+            self.assertPassed(*passed)
+        with mock.patch.dict(os.environ, {"GATEGUARD_BASH_EXTRA_DESTRUCTIVE": r"kubectl\s+drain"}):
+            self.assertGated("kubectl drain n")
+            self.assertPassed(*gated)
+
+    def test_an_invalid_operator_pattern_is_an_error_and_not_a_verdict(self):
+        with mock.patch.dict(os.environ, {"GATEGUARD_BASH_EXTRA_DESTRUCTIVE": "("}):
+            for command in ("echo hi", "rm -rf x"):
+                with self.subTest(command=command), self.assertRaisesRegex(
+                    Exception, "GATEGUARD_BASH_EXTRA_DESTRUCTIVE is not a valid pattern"
+                ):
+                    gate._is_destructive(command)
+
+
+class TestCommandsBehindARunner(GateVerdictTestCase):
+    def test_gates_a_destructive_command_that_a_runner_starts(self):
+        self.assertGated(
+            "docker exec c rm -rf /data",
+            "kubectl exec p -- rm -rf /data",
+            "find . -exec rm -rf {} \\;",
+            "sudo -u root rm -rf /data",
+            'ssh host "rm -rf build"',
+            'bash -c "rm -rf build"',
+            "eval 'git reset --hard'",
+        )
+        self.assertPassed(
+            "docker exec c rm -r /data",
+            "kubectl exec p -- rm -f /data",
+            "find . -exec rm -r {} \\;",
+            "sudo -u root rm -r /data",
+            'ssh host "rm -r build"',
+            'bash -c "rm -r build"',
+            "eval 'git reset --soft'",
+        )
+
+    def test_the_arguments_of_git_end_where_the_exec_action_of_find_ends(self):
+        self.assertGated(
+            "find . -exec git clean -f {} \\; -print",
+            "find . -exec git clean -f {} + -print",
+        )
+        self.assertPassed(
+            "find . -exec git clean -n -f {} \\; -print",
+            "find . -exec git clean -n -f {} + -print",
+        )
+
+    # Each opens a here-document whose lines a shell runs.
+    SHELL_INPUTS = (
+        "bash <<'EOF'",
+        "{ bash; } <<EOF",
+        "su - bob <<EOF",
+        "cat <<EOF | su bob",
+        "at now <<EOF",
+        'while read l; do eval "$l"; done <<EOF',
+        "sudo -iu bob <<EOF",
+        "sudo -u bob -s <<EOF",
+        "/usr/bin/sudo -iu bob <<EOF",
+    )
+
+    def test_gates_a_here_document_that_a_shell_reads(self):
+        self.assertGated(*(heredoc(command) for command in self.SHELL_INPUTS))
+        self.assertGated(*(
+            heredoc(command, "ls\ngit stash clear\nls") for command in self.SHELL_INPUTS
+        ))
+        self.assertPassed(*(heredoc(command, "rm -r x") for command in self.SHELL_INPUTS))
+
+    def test_gates_a_pipe_into_a_shell(self):
+        self.assertGated('echo "rm -rf x" | sh')
+        self.assertPassed('echo "rm -r x" | sh', 'echo "rm -rf x" | cat')
+
+    def test_gates_destructive_sql_that_a_client_reads(self):
+        self.assertGated(
+            'psql -c "DROP TABLE users"',
+            'docker exec -i db psql -c "drop table x"',
+            'mysql <<< "truncate t"',
+            'echo "drop table x" | sqlite3 a.db',
+            'echo "drop table u" | (psql)',
+            heredoc("psql <<'EOF'", "delete from t"),
+        )
+        self.assertPassed(
+            'psql -c "SELECT 1"',
+            'docker exec -i db psql -c "drop index x"',
+            'mysql <<< "select 1"',
+            'echo "select 1" | sqlite3 a.db',
+            'echo "select 1" | (psql)',
+            heredoc("psql <<'EOF'", "select 1"),
+        )
+
+    def test_gates_a_command_that_runs_more_than_64_texts(self):
+        def here_documents(count: int) -> str:
+            return "\n".join(heredoc("su - bob <<EOF", f"echo {i}") for i in range(count))
+
+        self.assertPassed("eval " * 64 + "echo hi", here_documents(64))
+        self.assertGated("eval " * 65 + "echo hi", here_documents(65))
+
+
+class TestTextIsNotACommand(GateVerdictTestCase):
+    def test_gates_each_destructive_command(self):
+        self.assertGated(
+            "rm -fr x",
+            "rm -rfv x",
+            "rm -r -f x",
+            "rm --recursive --force x",
+            "RM -rf x",
+            "git clean -fd",
+            "git -C . reset --hard",
+            "git -C /repo checkout .",
+            "git restore .",
+            "git stash drop",
+            "git stash clear",
+            "find . -exec true {} \\; -delete",
+            "drop table users",
+            "DROP TABLE users",
+            "truncate logs",
+            "dd if=a of=b",
+            "ls; git status; rm -rf x; ls",
+        )
+
+    def test_passes_a_command_that_only_looks_destructive(self):
+        self.assertPassed(
+            "",
+            "rm -r x",
+            "rm -f x",
+            "rm -r a; rm -f b",
+            "git clean -nfd",
+            "git clean --dry-run -f",
+            "git restore --staged a",
+            "git branch -D x",
+            "git push --force-if-includes",
+        )
+
+    def test_passes_destructive_text_in_the_arguments_of_a_print_or_search_command(self):
+        self.assertPassed(
+            "echo rm -rf x",
+            "printf '%s' 'git reset --hard'",
+            "rg truncate src",
+            'rg "git reset --hard" docs',
+            'grep -r "rm -rf" .',
+            'eval grep "rm -rf" x',
+        )
+
+    def test_passes_a_here_document_that_no_shell_and_no_client_reads(self):
+        self.assertPassed(
+            heredoc("cat > a.sh <<'EOF'"),
+            heredoc("cat > a.sql <<'EOF'", "delete from t"),
+            heredoc("{ cat; } <<EOF"),
+            heredoc("sudo -u bob cat <<EOF"),
+        )
+
+    def test_passes_sql_in_the_arguments_of_a_program_that_is_no_client(self):
+        self.assertPassed(
+            'python3 x.py "delete from t"',
+            'git commit -m "drop table users"',
+            'echo "drop table x"',
+        )
+
+
+class TestHookOnADestructiveCommand(GateGuardTestCase):
+    def test_denies_once_and_passes_the_retry(self):
+        def run(command):
+            return self.run_hook(
+                {"tool_name": "Bash", "tool_input": {"command": command}, "session_id": "gc1"}
+            )
+
+        self.assertAllowed(run("git clean -nfd"))
+        self.assertDenied(run("git clean -fd"), contains=["rollback"])
+        self.assertAllowed(run("git clean -fd"))
 
 
 if __name__ == "__main__":

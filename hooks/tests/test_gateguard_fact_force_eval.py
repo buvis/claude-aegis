@@ -102,19 +102,9 @@ class TestEvalDestructive(GateGuardTestCase):
         r = self._run_timed("sh -c " + json.dumps(body), "ev13")
         self.assertDenied(r, contains=["rollback"])
 
-    def test_eval_multi_arg_search_pattern_denies(self):
-        # Real `eval` concatenates its arguments with a plain space and
-        # re-parses the result as a brand-new command line - the quoting
-        # around "rm -rf" is already gone by the time eval receives its
-        # arguments (the shell's first pass removed it), so eval's own
-        # re-parse never sees it as one quoted word either; "rm -rf" lands
-        # in the re-parsed command text exactly like it would if the user
-        # had typed `grep rm -rf x` directly (no quotes), which this hook
-        # already denies (see TestDestructiveBash). This replaces the old
-        # test_eval_quoted_search_pattern_allows, which asserted the
-        # opposite on the mistaken assumption that eval preserves each
-        # argument's original quoting on re-execution - it does not, and
-        # that assumption was the root cause of the eval space-join bypass
-        # this task closes.
+    def test_eval_multi_arg_search_pattern_allows(self):
+        # `eval` joins its arguments with a space and parses the result again,
+        # so the shell runs `grep rm -rf x`. The quotes are gone, but `rm` is
+        # still an argument of `grep` and not a program.
         r = self.run_hook(self.bash('eval grep "rm -rf" x', session="ev7"))
-        self.assertDenied(r)
+        self.assertAllowed(r)
