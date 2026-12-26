@@ -232,6 +232,57 @@ class TestHeredoc(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+class TestTextThatOnlyNamesACommit(unittest.TestCase):
+    """Only a commit the shell would run is validated, not text naming one."""
+
+    def assert_allowed(self, cmd: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stderr, "")
+
+    def assert_denied(self, cmd: str) -> None:
+        r = run_hook(cmd)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("BLOCKED", r.stderr)
+        self.assertIn("conventional commit format", r.stderr)
+
+    def test_allows_echo_of_quoted_commit(self) -> None:
+        self.assert_allowed("echo 'git commit -m \"wip\"'")
+
+    def test_allows_search_for_quoted_commit(self) -> None:
+        self.assert_allowed('rg "git commit -m wip" src')
+
+    def test_allows_heredoc_body_written_to_file(self) -> None:
+        self.assert_allowed("cat > t.py <<'EOF'\ngit commit -m \"wip\"\nEOF")
+
+    def test_allows_tag_message_holding_the_word_commit(self) -> None:
+        self.assert_allowed('git tag -m "Mark the last commit" v1.0')
+
+    def test_denies_commit_inside_bash_c(self) -> None:
+        self.assert_denied("bash -c 'git commit -m \"wip\"'")
+
+    def test_denies_commit_after_semicolon_without_space(self) -> None:
+        self.assert_denied('git add a;git commit -m "wip"')
+
+    def test_allows_valid_commit_inside_bash_c_and_after_semicolon(self) -> None:
+        # Same shapes as the two denials; only the message differs.
+        for cmd in (
+            "bash -c 'git commit -m \"fix: a\"'",
+            'git add a;git commit -m "feat: b"',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_denies_real_commit_that_follows_text_naming_one(self) -> None:
+        # Text naming a commit must not exempt the rest of the command.
+        for cmd in (
+            "echo 'git commit -m \"wip\"'; git commit -m \"wip\"",
+            "cat > t.py <<'EOF'\ngit commit -m \"wip\"\nEOF\ngit commit -m \"wip\"",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+
 class TestDisable(unittest.TestCase):
     def test_disabled_via_env_allows_otherwise_blocked_payload(self) -> None:
         # Co-Authored-By trailer would normally block (see

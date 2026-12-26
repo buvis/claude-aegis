@@ -120,6 +120,24 @@ class TestIsFixCommitRequiresAGitCommitCommand(unittest.TestCase):
         cmd = "cat captured_output.txt"
         self.assertIsNone(is_fix_commit(cmd, matching_line))
 
+    def test_returns_none_when_echo_only_names_a_commit_even_if_output_matches(self) -> None:
+        cmd = 'echo "git commit"'
+        self.assertIsNone(is_fix_commit(cmd, "[master abc1234] fix: a\n"))
+
+    def test_returns_sha_for_commit_that_follows_an_echo_naming_one(self) -> None:
+        cmd = 'echo "git commit"; git commit -m "fix: b"'
+        out = "git commit\n[master 9f3e2d1] fix: b\n"
+        self.assertEqual(is_fix_commit(cmd, out), "9f3e2d1")
+
+    def test_returns_sha_for_fix_commit_inside_subshell(self) -> None:
+        cmd = '(git commit -m "fix: a")'
+        self.assertEqual(is_fix_commit(cmd, "[master abc1234] fix: a\n"), "abc1234")
+        self.assertEqual(is_fix_commit(cmd, "[master 5566778] fix: a\n"), "5566778")
+
+    def test_returns_none_for_feat_commit_inside_subshell(self) -> None:
+        cmd = '(git commit -m "feat: a")'
+        self.assertIsNone(is_fix_commit(cmd, "[master abc1234] feat: a\n"))
+
 
 class TestIsFixCommitUsesOnlyTheLastSummaryLine(unittest.TestCase):
     def test_last_line_wins_when_fix_follows_feat(self) -> None:
