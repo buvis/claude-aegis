@@ -122,6 +122,36 @@ class TestTempPathIsAPlace(PathCase):
         self.assertExempt("/repo/.claude/x/../settings.json", "/repo/.CLAUDE/x/../Settings.json")
         self.assertGated("/repo/.claude/../settings.json", "/repo/.claude/settings.json/../../a.py")
 
+    def test_operator_globs_match_the_real_place(self):
+        os.environ["GATEGUARD_EXEMPT_GLOBS"] = "*/generated/*,/repo/vendor/*"
+        self.module = _load_gateguard_module()
+        self.assertExempt(
+            "/repo/generated/a.py",
+            "/repo/src/../generated/a.py",
+            "/repo/vendor/a.py",
+            "/repo//vendor/a.py",
+        )
+        self.assertGated(
+            "/repo/generated/../src/a.py",
+            "/repo/vendor/../src/a.py",
+            "/repo/vendored/a.py",
+        )
+
+    def test_relative_working_doc_path_is_exempt(self):
+        self.assertExempt(
+            "scratchpad/a.py",
+            "docs/dev/tmp/a.py",
+            "prds/wip/a.py",
+            "./scratchpad/a.py",
+            "src/../prds/wip/a.py",
+        )
+        self.assertGated(
+            "myscratchpad/a.py",
+            "docs/dev/tmp2/a.py",
+            "prds/wip2/a.py",
+            "scratchpad/../src/a.py",
+        )
+
     def test_deny_message_and_state_key_keep_the_path_as_given(self):
         for number, given in enumerate(("/tmp/../repo/src/a.py", "/repo//src/./b.py")):
             with self.subTest(given):
@@ -239,6 +269,25 @@ class TestTmpdirValue(PathCase):
                 self.assertTmpdirIgnored(cwd, f"{cwd}/a.py")
                 self.assertTmpdirIgnored(parent, f"{cwd}/a.py")
                 self.assertTmpdirAdds(other, f"{other}/")
+
+    def test_working_directory_is_the_project_with_an_empty_project_variable(self):
+        os.environ["CLAUDE_PROJECT_DIR"] = ""
+        for cwd, parent, other in (
+            ("/work/team/proj", "/work/team", "/srv"),
+            ("/srv/app", "/srv", "/work/team"),
+        ):
+            with self.subTest(cwd=cwd), mock.patch("os.getcwd", return_value=cwd):
+                self.assertTmpdirIgnored(cwd, f"{cwd}/a.py")
+                self.assertTmpdirIgnored(parent, f"{cwd}/a.py")
+                self.assertTmpdirAdds(other, f"{other}/")
+
+    def test_valid_directory_is_a_root_without_the_home_variable(self):
+        del os.environ["HOME"]
+        for tmpdir in ("/scratch/u/T", "/scratch/v/S"):
+            with self.subTest(tmpdir=tmpdir):
+                self.assertTmpdirAdds(tmpdir, f"{tmpdir}/")
+                self.assertExempt(f"{tmpdir}/a.py")
+                self.assertGated(f"{tmpdir}2/a.py", "/repo/src/a.py")
 
     def test_project_variable_wins_over_the_working_directory(self):
         with mock.patch("os.getcwd", return_value="/srv/app"):
