@@ -34,7 +34,7 @@ BLOCKED_RANGES: list[tuple[int, int]] = [
 ]
 
 BLOCKED_RE = re.compile(
-    "[" + "".join(f"{chr(start)}-{chr(end)}" for start, end in BLOCKED_RANGES) + "]"
+    "[" + "".join(f"\\U{start:08x}-\\U{end:08x}" for start, end in BLOCKED_RANGES) + "]"
 )
 
 BOM_CODEPOINT = 0xFEFF
