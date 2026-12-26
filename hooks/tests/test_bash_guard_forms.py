@@ -8,6 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import block_working_document_redirects
 import prefer_tools
 import validate_commit_msg
 
@@ -273,6 +274,98 @@ class TestCommitForms(unittest.TestCase):
         for name, args in self.NO_TRAILER_WORDS:
             with self.subTest(name, args=args):
                 self.assertIs(validate_commit_msg.has_forbidden_trailer(args), False)
+
+
+class TestRedirectSpellings(unittest.TestCase):
+    """block_working_document_redirects compares the path that bash writes to."""
+
+    # (subtest name, path as the command spells it)
+    DENIED_PATHS = [
+        ("double slash", "docs//dev/tmp/a"),
+        ("dot segment", "docs/dev/./tmp/a"),
+        ("capitals", "Docs/Dev/Tmp/a"),
+        ("quoted path with a space", '"my dir/docs/dev/tmp/a"'),
+        ("dot-dot into the folder", "docs/x/../dev/project-management/a"),
+        ("dot-dot after a substitution", "docs/dev/tmp/$(date)/../a"),
+        ("dot-dot out after a variable", "docs/dev/tmp/$x/../../a"),
+        ("dot-dot out after backticks", "docs/dev/tmp/`date`/../../a"),
+        ("capitals in project-management", "docs/dev/Project-Management/a"),
+        ("dot-dot that stays in the folder", "docs/dev/tmp/b/../a"),
+    ]
+
+    PASSED_PATHS = [
+        ("dot-dot out of the folder", "docs/dev/tmp/../guide.md"),
+        ("dot-dot out of project-management", "docs/dev/project-management/../a"),
+        ("other docs file", "docs/guide.md"),
+        ("folder name with a longer tail", "docs/dev/tmpfiles/a"),
+        ("capitals and a longer tail", "Docs//Dev/./Tmpfiles/a"),
+    ]
+
+    # (subtest name, command, message)
+    DENIED_COMMANDS = [
+        (
+            "second redirect",
+            "echo x > docs/guide.md; echo y > docs//dev/tmp/a",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+        (
+            "first redirect",
+            "echo y > docs//dev/tmp/a; echo x > docs/guide.md",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+        (
+            "second tee file",
+            "echo x | tee docs/guide.md Docs/Dev/Tmp/a",
+            block_working_document_redirects.TEE_MSG,
+        ),
+        (
+            "case that the scanner cannot read",
+            "case x in a) echo x > Docs/Dev/Tmp/a ;& b) ls ;; esac",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+    ]
+
+    PASSED_COMMANDS = [
+        ("unread case, other file", "case x in a) echo x > Docs/a ;& b) ls ;; esac"),
+        ("folder is only read", "wc -l Docs/Dev/Tmp/a > out.txt"),
+        ("empty command", ""),
+    ]
+
+    def run_hook(self, cmd: str) -> tuple[int, str, str]:
+        return block_working_document_redirects.run({"tool_input": {"command": cmd}})
+
+    def assert_denied(self, cmd: str, message: str) -> None:
+        code, out, err = self.run_hook(cmd)
+        self.assertEqual((code, out), (2, ""))
+        self.assertEqual(err.strip(), message)
+
+    def test_denies_a_redirect_to_every_spelling_of_the_folders(self) -> None:
+        for name, path in self.DENIED_PATHS:
+            cmd = f"echo x > {path}"
+            with self.subTest(name, cmd=cmd):
+                self.assert_denied(cmd, block_working_document_redirects.REDIRECT_MSG)
+
+    def test_denies_tee_to_every_spelling_of_the_folders(self) -> None:
+        for name, path in self.DENIED_PATHS:
+            cmd = f"echo x | tee {path}"
+            with self.subTest(name, cmd=cmd):
+                self.assert_denied(cmd, block_working_document_redirects.TEE_MSG)
+
+    def test_denies_a_write_anywhere_in_the_command(self) -> None:
+        for name, cmd, message in self.DENIED_COMMANDS:
+            with self.subTest(name, cmd=cmd):
+                self.assert_denied(cmd, message)
+
+    def test_passes_a_write_that_ends_outside_the_folders(self) -> None:
+        for name, path in self.PASSED_PATHS:
+            for cmd in (f"echo x > {path}", f"echo x | tee {path}"):
+                with self.subTest(name, cmd=cmd):
+                    self.assertEqual(self.run_hook(cmd), (0, "", ""))
+
+    def test_passes_a_command_that_writes_no_file_in_the_folders(self) -> None:
+        for name, cmd in self.PASSED_COMMANDS:
+            with self.subTest(name, cmd=cmd):
+                self.assertEqual(self.run_hook(cmd), (0, "", ""))
 
 
 if __name__ == "__main__":
