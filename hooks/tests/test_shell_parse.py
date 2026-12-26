@@ -56,6 +56,10 @@ class TestStripQuoted(unittest.TestCase):
     def test_dangling_quote_is_not_removed(self) -> None:
         self.assertEqual(shell_parse.strip_quoted('echo "a;b'), 'echo "a;b')
         self.assertEqual(shell_parse.strip_quoted('echo "a" "b;c'), 'echo  "b;c')
+        self.assertEqual(shell_parse.strip_quoted("echo 'a;b"), "echo 'a;b")
+
+    def test_backslash_before_a_quote_is_not_an_escape(self) -> None:
+        self.assertEqual(shell_parse.strip_quoted('echo \\" a "b c"'), 'echo \\b c"')
 
     def test_removes_only_the_quoted_text_of_each_command(self) -> None:
         cases = (

@@ -1,5 +1,6 @@
 """Tests for the readers in hooks/shell_parse.py that take scanned words."""
 
+import itertools
 import shlex
 import sys
 import time
@@ -38,7 +39,9 @@ class TestPeelWords(unittest.TestCase):
             [
                 (["tail", "-5", "file"], 0, "tail", []),
                 (["sudo", "xargs", "tail", "-5"], 2, "tail", ["sudo", "xargs"]),
+                (["sudo", "env", "xargs", "rm"], 3, "rm", ["sudo", "env", "xargs"]),
                 (["LC_ALL=C", "grep", "x"], 1, "grep", []),
+                (["sudo", "FOO=1", "rm"], 2, "rm", ["sudo"]),
                 # The words of `$(/bin/cat file)`: the word keeps its path.
                 (["/bin/cat", "file"], 0, "/bin/cat", []),
             ]
@@ -53,12 +56,8 @@ class TestPeelWords(unittest.TestCase):
                 (["timeout", "5", "tail", "-5"], 2, "tail", []),
                 (["timeout", "5", "grep", "pat"], 2, "grep", []),
                 (["nice", "-n", "5", "xargs", "tail", "-5"], 4, "tail", ["xargs"]),
-                (
-                    ["sudo", "env", "A=b", "nice", "-n", "5", "rm", "-rf", "/"],
-                    6,
-                    "rm",
-                    ["sudo", "env"],
-                ),
+                ("sudo env A=b nice -n 5 rm -rf /".split(), 6, "rm", ["sudo", "env"]),
+                ("sudo timeout 5 nice -n 5 rm".split(), 6, "rm", ["sudo"]),
             ]
         )
 
@@ -185,11 +184,11 @@ class TestPeelWords(unittest.TestCase):
             ]
         )
 
-    def test_every_plain_wrapper_is_peeled_and_reported(self) -> None:
+    def test_every_plain_wrapper_and_every_pair_is_peeled_and_reported(self) -> None:
         self.assertTrue(shell_parse.WRAPPERS)
-        self.assert_peels(
-            [([w, "rm"], 1, "rm", [w]) for w in sorted(shell_parse.WRAPPERS)]
-        )
+        for count in (1, 2):
+            for names in itertools.product(sorted(shell_parse.WRAPPERS), repeat=count):
+                self.assert_peels([([*names, "rm"], count, "rm", [*names])])
 
     def test_nice_skips_a_value_only_after_its_n_flag(self) -> None:
         self.assert_peels(
