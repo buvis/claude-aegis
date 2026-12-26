@@ -8,6 +8,7 @@ import importlib
 import json
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -63,7 +64,7 @@ class TestIsBlocked(unittest.TestCase):
         for start, end in EXPECTED_RANGES:
             for cp in sample_points(start, end):
                 with self.subTest(cp=hex(cp)):
-                    self.assertTrue(biu._is_blocked(cp))
+                    self.assertIsNotNone(biu.BLOCKED_RE.match(chr(cp)))
 
     def test_allows_code_points_just_outside_every_range(self) -> None:
         for start, end in EXPECTED_RANGES:
@@ -71,17 +72,17 @@ class TestIsBlocked(unittest.TestCase):
                 if any(s <= cp <= e for s, e in EXPECTED_RANGES):
                     continue  # adjacent ranges (0x115F/0x1160, 0x2060/0x2061)
                 with self.subTest(cp=hex(cp)):
-                    self.assertFalse(biu._is_blocked(cp))
+                    self.assertIsNone(biu.BLOCKED_RE.match(chr(cp)))
 
     def test_allows_zwj_and_variation_selectors(self) -> None:
         for cp in (0x200D, 0xFE00, 0xFE0F, 0xE0100, 0xE01EF):
             with self.subTest(cp=hex(cp)):
-                self.assertFalse(biu._is_blocked(cp))
+                self.assertIsNone(biu.BLOCKED_RE.match(chr(cp)))
 
     def test_allows_plain_ascii_and_letters(self) -> None:
         for cp in (ord("a"), ord("Z"), ord(" "), ord("\n"), 0x00E9):
             with self.subTest(cp=hex(cp)):
-                self.assertFalse(biu._is_blocked(cp))
+                self.assertIsNone(biu.BLOCKED_RE.match(chr(cp)))
 
 
 class TestFindViolationsBlocksEveryRange(unittest.TestCase):
@@ -199,6 +200,23 @@ class TestFindViolationsOrderAndOffsets(unittest.TestCase):
         b = biu.find_violations("y", False)
         self.assertEqual(a, [biu.Violation(0x200B, 1)])
         self.assertEqual(b, [])
+
+
+class TestFindViolationsScanTime(unittest.TestCase):
+    def test_scans_ten_megabytes_of_plain_text_in_under_one_second(self) -> None:
+        size = 10 * 1024 * 1024
+        line = "The quick brown fox jumps over the lazy dog.\n"
+        text = (line * (size // len(line) + 1))[:size]
+        start = time.perf_counter()
+        got = biu.find_violations(text, bom_exempt=False)
+        elapsed = time.perf_counter() - start
+        self.assertEqual(got, [])
+        self.assertLess(elapsed, 1.0)
+        # The whole text is scanned: a blocked code point at the very end is found.
+        self.assertEqual(
+            biu.find_violations(text + chr(0x200B), bom_exempt=False),
+            [biu.Violation(0x200B, size)],
+        )
 
 
 class TestLineNumber(unittest.TestCase):
