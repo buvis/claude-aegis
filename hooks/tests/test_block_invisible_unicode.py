@@ -37,8 +37,11 @@ FAMILY = "\U0001F468" + ZWJ + "\U0001F469" + ZWJ + "\U0001F467"
 HEART_VS16 = chr(0x2764) + VS16
 
 
-def sample_points(start: int, end: int) -> list[int]:
-    return sorted({start, (start + end) // 2, end})
+EXPECTED_POINTS = {cp for start, end in EXPECTED_RANGES for cp in range(start, end + 1)}
+
+CYRILLIC = "\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440"
+ARABIC = "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645"
+CJK = "\u4f60\u597d\u4e16\u754c \u3053\u3093\u306b\u3061\u306f \uc548\ub155"
 
 
 class TestConstants(unittest.TestCase):
@@ -60,11 +63,15 @@ class TestConstants(unittest.TestCase):
 
 
 class TestIsBlocked(unittest.TestCase):
-    def test_blocks_start_middle_and_end_of_every_range(self) -> None:
-        for start, end in EXPECTED_RANGES:
-            for cp in sample_points(start, end):
-                with self.subTest(cp=hex(cp)):
-                    self.assertIsNotNone(biu.BLOCKED_RE.match(chr(cp)))
+    def test_blocks_every_code_point_of_every_range(self) -> None:
+        for cp in sorted(EXPECTED_POINTS):
+            with self.subTest(cp=hex(cp)):
+                self.assertIsNotNone(biu.BLOCKED_RE.match(chr(cp)))
+
+    def test_blocks_no_code_point_outside_the_ranges(self) -> None:
+        match = biu.BLOCKED_RE.match
+        blocked = {cp for cp in range(0x110000) if match(chr(cp))}
+        self.assertEqual(blocked, EXPECTED_POINTS)
 
     def test_allows_code_points_just_outside_every_range(self) -> None:
         for start, end in EXPECTED_RANGES:
@@ -86,12 +93,14 @@ class TestIsBlocked(unittest.TestCase):
 
 
 class TestFindViolationsBlocksEveryRange(unittest.TestCase):
-    def test_reports_each_blocked_range_bound_and_middle(self) -> None:
-        for start, end in EXPECTED_RANGES:
-            for cp in sample_points(start, end):
-                with self.subTest(cp=hex(cp)):
-                    got = biu.find_violations("ab" + chr(cp) + "cd", bom_exempt=False)
-                    self.assertEqual(got, [biu.Violation(cp, 2)])
+    def test_reports_every_blocked_code_point_alone_and_inside_text(self) -> None:
+        for cp in sorted(EXPECTED_POINTS):
+            with self.subTest(cp=hex(cp)):
+                self.assertEqual(
+                    biu.find_violations(chr(cp), False), [biu.Violation(cp, 0)]
+                )
+                got = biu.find_violations("ab" + chr(cp) + "cd", bom_exempt=False)
+                self.assertEqual(got, [biu.Violation(cp, 2)])
 
     def test_reports_each_range_even_when_bom_exempt(self) -> None:
         for start, _end in EXPECTED_RANGES:
@@ -116,6 +125,11 @@ class TestFindViolationsAllows(unittest.TestCase):
     def test_allows_plain_ascii(self) -> None:
         self.assertEqual(biu.find_violations("def f():\n    return 1\n", False), [])
 
+    def test_allows_cyrillic_arabic_and_cjk_text(self) -> None:
+        for name, text in (("cyrillic", CYRILLIC), ("arabic", ARABIC), ("cjk", CJK)):
+            with self.subTest(script=name):
+                self.assertEqual(biu.find_violations(text, bom_exempt=False), [])
+
     def test_allows_zwj_family_emoji(self) -> None:
         self.assertEqual(biu.find_violations(FAMILY, bom_exempt=False), [])
 
@@ -138,17 +152,11 @@ class TestFindViolationsBom(unittest.TestCase):
             biu.find_violations(text, bom_exempt=False), [biu.Violation(0xFEFF, 0)]
         )
 
-    def test_reports_bom_mid_string_even_when_exempt(self) -> None:
-        text = "ab" + chr(0xFEFF) + "cd"
-        self.assertEqual(
-            biu.find_violations(text, bom_exempt=True), [biu.Violation(0xFEFF, 2)]
-        )
-
-    def test_reports_bom_mid_string_when_not_exempt(self) -> None:
-        text = "ab" + chr(0xFEFF) + "cd"
-        self.assertEqual(
-            biu.find_violations(text, bom_exempt=False), [biu.Violation(0xFEFF, 2)]
-        )
+    def test_reports_bom_mid_string_whether_exempt_or_not(self) -> None:
+        for exempt in (True, False):
+            with self.subTest(bom_exempt=exempt):
+                got = biu.find_violations("ab" + chr(0xFEFF) + "cd", bom_exempt=exempt)
+                self.assertEqual(got, [biu.Violation(0xFEFF, 2)])
 
     def test_exempts_only_the_leading_bom_not_a_second_one(self) -> None:
         text = chr(0xFEFF) + chr(0xFEFF) + "x"
@@ -160,6 +168,12 @@ class TestFindViolationsBom(unittest.TestCase):
         text = chr(0x200B) + "x"
         self.assertEqual(
             biu.find_violations(text, bom_exempt=True), [biu.Violation(0x200B, 0)]
+        )
+
+    def test_exempt_leading_bom_does_not_hide_later_violations(self) -> None:
+        text = BOM + "ab" + ZWSP
+        self.assertEqual(
+            biu.find_violations(text, bom_exempt=True), [biu.Violation(0x200B, 3)]
         )
 
 
@@ -202,21 +216,42 @@ class TestFindViolationsOrderAndOffsets(unittest.TestCase):
         self.assertEqual(b, [])
 
 
+TEN_MB = 10 * 1024 * 1024
+ASCII_LINE = "The quick brown fox jumps over the lazy dog.\n"
+NON_ASCII_LINE = "caf\u00e9 " + CYRILLIC + " " + ARABIC + " " + CJK + "\n"
+
+
+def fill(line: str, size: int) -> str:
+    """Return exactly ``size`` characters of repeated ``line``."""
+    return (line * (size // len(line) + 1))[:size]
+
+
 class TestFindViolationsScanTime(unittest.TestCase):
-    def test_scans_ten_megabytes_of_plain_text_in_under_one_second(self) -> None:
-        size = 10 * 1024 * 1024
-        line = "The quick brown fox jumps over the lazy dog.\n"
-        text = (line * (size // len(line) + 1))[:size]
+    def assert_fast_scan(self, text: str, expected: list) -> None:
+        self.assertEqual(len(text), TEN_MB)
         start = time.perf_counter()
         got = biu.find_violations(text, bom_exempt=False)
         elapsed = time.perf_counter() - start
-        self.assertEqual(got, [])
+        self.assertEqual(got, expected)
         self.assertLess(elapsed, 1.0)
-        # The whole text is scanned: a blocked code point at the very end is found.
-        self.assertEqual(
-            biu.find_violations(text + chr(0x200B), bom_exempt=False),
-            [biu.Violation(0x200B, size)],
-        )
+
+    def test_scans_ten_megabytes_of_clean_text_in_under_one_second(self) -> None:
+        for name, line in (("ascii", ASCII_LINE), ("non-ascii", NON_ASCII_LINE)):
+            with self.subTest(text=name):
+                self.assert_fast_scan(fill(line, TEN_MB), [])
+
+    def test_finds_start_middle_and_end_of_ten_megabytes_in_under_one_second(self) -> None:
+        middle = TEN_MB // 2
+        expected = [
+            biu.Violation(0x200B, 0),
+            biu.Violation(0x202E, middle),
+            biu.Violation(0xE0041, TEN_MB - 1),
+        ]
+        for name, line in (("ascii", ASCII_LINE), ("non-ascii", NON_ASCII_LINE)):
+            with self.subTest(text=name):
+                first = chr(0x200B) + fill(line, middle - 1)
+                second = chr(0x202E) + fill(line, TEN_MB - middle - 2) + chr(0xE0041)
+                self.assert_fast_scan(first + second, expected)
 
 
 class TestLineNumber(unittest.TestCase):
@@ -241,6 +276,9 @@ class TestLineNumber(unittest.TestCase):
 
     def test_ignores_newlines_after_offset(self) -> None:
         self.assertEqual(biu._line_number("ab\ncd\nef", 1), 1)
+
+    def test_counts_lines_far_beyond_ten(self) -> None:
+        self.assertEqual(biu._line_number("\n" * 250 + "x", 250), 251)
 
 
 HOOK = Path(__file__).resolve().parents[1] / "block_invisible_unicode.py"
@@ -286,6 +324,22 @@ def multi_edit(*new_strings: str) -> dict:
             "edits": [{"old_string": "a", "new_string": n} for n in new_strings],
         },
     }
+
+
+def with_path(payload: dict, path: str) -> dict:
+    """Return a copy of ``payload`` that targets ``path``."""
+    return {**payload, "tool_input": {**payload["tool_input"], "file_path": path}}
+
+
+class TestMainEveryFileType(unittest.TestCase):
+    def test_blocks_every_tool_whatever_the_file_name(self) -> None:
+        payloads = (write("x" + TAG_A), edit("x" + TAG_A), multi_edit("clean", "x" + TAG_A))
+        for path in ("/x/a.py", "/x/README.md", "/x/Makefile"):
+            for payload in payloads:
+                with self.subTest(path=path, tool=payload["tool_name"]):
+                    r = run_hook(with_path(payload, path))
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn("U+E0041", r.stderr)
 
 
 class TestFormatReport(unittest.TestCase):
@@ -382,6 +436,16 @@ class TestMainWrite(unittest.TestCase):
     def test_allows_leading_bom_in_new_file_content(self) -> None:
         self.assertEqual(run_hook(write(BOM + "hello\n")).returncode, 0)
 
+    def test_blocks_tag_char_after_an_allowed_leading_bom(self) -> None:
+        r = run_hook(write(BOM + "x" + TAG_A))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+E0041", r.stderr)
+
+    def test_reports_line_number_far_beyond_ten(self) -> None:
+        r = run_hook(write("\n" * 250 + ZWSP))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("at line 251", r.stderr)
+
     def test_blocks_bom_in_the_middle_of_content(self) -> None:
         r = run_hook(write("ab" + BOM + "cd"))
         self.assertEqual(r.returncode, 2)
@@ -431,6 +495,11 @@ class TestMainEdit(unittest.TestCase):
 class TestMainMultiEdit(unittest.TestCase):
     def test_blocks_when_only_last_edit_is_dirty(self) -> None:
         r = run_hook(multi_edit("clean", "also clean", "bad" + TAG_A))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("U+E0041", r.stderr)
+
+    def test_blocks_when_only_the_twenty_first_edit_is_dirty(self) -> None:
+        r = run_hook(multi_edit(*["clean"] * 20, "bad" + TAG_A))
         self.assertEqual(r.returncode, 2)
         self.assertIn("U+E0041", r.stderr)
 
@@ -556,46 +625,22 @@ class TestFailOpenMultiEditEdits(unittest.TestCase):
 
 
 class TestFailOpenFieldValues(unittest.TestCase):
-    def test_int_content_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": 5}})
-
-    def test_list_content_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": [ZWSP]}})
-
-    def test_dict_content_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": {"a": ZWSP}}})
-
-    def test_null_content_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Write", "tool_input": {"content": None}})
-
-    def test_int_new_string_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": 5}})
-
-    def test_list_new_string_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": [ZWSP]}})
-
-    def test_dict_new_string_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": {"a": ZWSP}}})
-
-    def test_null_new_string_allows(self) -> None:
-        assert_fails_open(self, {"tool_name": "Edit", "tool_input": {"new_string": None}})
+    def test_non_string_content_and_new_string_allow(self) -> None:
+        for tool, field in (("Write", "content"), ("Edit", "new_string")):
+            for value in (5, [ZWSP], {"a": ZWSP}, None):
+                with self.subTest(tool=tool, value=ascii(value)):
+                    payload = {"tool_name": tool, "tool_input": {field: value}}
+                    assert_fails_open(self, payload)
 
 
 class TestFailOpenEnvelope(unittest.TestCase):
     def test_empty_stdin_allows_without_traceback(self) -> None:
         assert_fails_open(self, None)
 
-    def test_invalid_json_allows_without_traceback(self) -> None:
-        assert_fails_open(self, "{not json")
-
-    def test_bare_list_json_allows_without_traceback(self) -> None:
-        assert_fails_open(self, "[1, 2]")
-
-    def test_bare_string_json_allows_without_traceback(self) -> None:
-        assert_fails_open(self, '"Write"')
-
-    def test_bare_number_json_allows_without_traceback(self) -> None:
-        assert_fails_open(self, "42")
+    def test_invalid_or_non_object_json_allows_without_traceback(self) -> None:
+        for stdin in ("{not json", "[1, 2]", '"Write"', "42"):
+            with self.subTest(stdin=stdin):
+                assert_fails_open(self, stdin)
 
 
 def tag_text(count: int) -> str:
@@ -671,13 +716,7 @@ class TestReportCapHook(unittest.TestCase):
 
 
 def subprocess_result(payload: dict) -> tuple[int, str, str]:
-    r = subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=json.dumps(payload),
-        capture_output=True,
-        text=True,
-        timeout=5,
-    )
+    r = run_hook(payload)
     return r.returncode, r.stdout, r.stderr
 
 
