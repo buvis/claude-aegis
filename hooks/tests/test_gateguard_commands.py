@@ -1,5 +1,6 @@
 """Tests for the command rules of hooks/gateguard_fact_force.py: which calls
-destroy files and which SQL runs in a client.
+destroy files, which SQL runs in a client and which git calls destroy
+uncommitted work.
 
 The predicates get the records of `shell_parse.read_commands`, in process.
 """
@@ -16,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import gateguard_fact_force as gate
 
-from shell_parse import invocations, read_commands
+from shell_parse import git_calls, invocations, read_commands
 
 
 class CommandRuleTestCase(unittest.TestCase):
@@ -268,6 +269,233 @@ class TestSqlRunsInAClient(CommandRuleTestCase):
         self.assertIs(gate.is_destructive_sql(reading.commands, ("ls", *reading.texts)), True)
         self.assertIs(gate.is_destructive_sql(reading.commands, ("no pipe",)), False)
         self.assertIs(gate.is_destructive_sql(reading.commands), False)
+
+
+class TestGitDestroysUncommittedWork(CommandRuleTestCase):
+    @staticmethod
+    def destroys_work(command: str) -> bool:
+        # Exactly one call, so that no row passes because git was not found.
+        (call,) = git_calls(read_commands(command).commands)
+        return gate.is_destructive_git(call)
+
+    def assertGitVerdicts(self, wanted: bool, rows):
+        """Judge each row as written and also behind global options of git."""
+        self.assertVerdicts(self.destroys_work, wanted, rows)
+        self.assertVerdicts(self.destroys_work, wanted, [
+            "git -C . -c a.b=c" + row.removeprefix("git") for row in rows
+        ])
+
+    def test_gates_a_forced_clean(self):
+        self.assertGitVerdicts(True, (
+            "git clean -fd",
+            "git clean -fdx",
+            "git clean -xfd",
+            "git clean -d -f",
+            "git clean --force",
+            "git clean build -f",
+            # Shortest prefix of `--force`, and one too short for `--dry-run`.
+            "git clean --f",
+            "git clean -f --d",
+            # Behind `--` each argument is a path.
+            "git clean -f -- -n",
+        ))
+
+    def test_gates_a_forced_clean_when_the_dry_run_flag_is_an_exclude_pattern(self):
+        self.assertGitVerdicts(True, (
+            "git clean -ecache -fd",
+            "git clean -e cache -fd",
+            "git clean -f -e '-name'",
+            "git clean -f -e -n",
+            "git clean -fde -n",
+            "git clean -f --exclude --dry-run",
+            "git clean -f --exclude=-n",
+            "git clean -f -ecan",
+            # The first `--` is the pattern, so `-f` is still a flag.
+            "git clean -e -- -f",
+        ))
+
+    def test_passes_a_clean_that_is_not_forced_or_only_shows_the_files(self):
+        self.assertGitVerdicts(False, (
+            "git clean",
+            "git clean -d",
+            "git clean -n",
+            "git clean -nfd",
+            "git clean -f -n",
+            "git clean --dry-run -f",
+            "git clean -f --dr",
+            "git clean -ecache -nf",
+            "git clean -e cache -n -f",
+            # Here the force flag is an exclude pattern or a path.
+            "git clean -ef",
+            "git clean -e -f",
+            "git clean -de -f",
+            "git clean --exclude --force",
+            "git clean -- -f",
+            "git clean force",
+            "git clean --forced",
+        ))
+
+    def test_gates_only_a_hard_reset(self):
+        self.assertGitVerdicts(True, (
+            "git reset --hard",
+            "git reset --hard HEAD~1",
+            "git reset -q HEAD~1 --hard",
+            "git reset --ha",
+            "git reset --h",
+        ))
+        self.assertGitVerdicts(False, (
+            "git reset",
+            "git reset --soft HEAD~1",
+            "git reset --mixed",
+            "git reset hard",
+            "git reset --harder",
+            "git reset -h",
+            "git reset -- a",
+            "git reset -- --hard",
+        ))
+
+    def test_gates_a_checkout_that_overwrites_files(self):
+        self.assertGitVerdicts(True, (
+            "git checkout .",
+            "git checkout HEAD .",
+            "git checkout -- a",
+            "git checkout HEAD -- a b",
+            "git checkout --force main",
+            "git checkout main --force",
+            "git checkout -f",
+            "git checkout -qf main",
+            # Each long option that is not known to be safe.
+            "git checkout --ours a",
+            "git checkout --conflict=merge a",
+            "git checkout --forc main",
+            "git checkout --tracks main",
+            "git checkout --quiet --theirs a",
+        ))
+
+    def test_passes_a_checkout_that_only_changes_the_branch(self):
+        self.assertGitVerdicts(False, (
+            "git checkout",
+            "git checkout main",
+            "git checkout -",
+            "git checkout -b x",
+            "git checkout -q fix/f",
+            "git checkout ./a",
+            "git checkout --track origin/x",
+            "git checkout --track=direct origin/x",
+            "git checkout --no-track -b x origin/x",
+            "git checkout --quiet main",
+            "git checkout --detach main",
+            "git checkout --orphan x",
+            "git checkout --guess x",
+            "git checkout --no-guess x",
+            "git checkout --progress main",
+            "git checkout --no-progress main",
+        ))
+
+    def test_gates_a_switch_only_when_it_discards_changes(self):
+        self.assertGitVerdicts(True, (
+            "git switch --force main",
+            "git switch main --force",
+            "git switch --discard-changes main",
+            "git switch -f main",
+            "git switch -qf main",
+            "git switch -- --force",
+        ))
+        self.assertGitVerdicts(False, (
+            "git switch",
+            "git switch main",
+            "git switch -c fix",
+            "git switch --detach main",
+            "git switch --forced main",
+            # These gate for checkout only.
+            "git switch .",
+            "git switch -- main",
+            "git switch --merge main",
+        ))
+
+    def test_gates_a_restore_that_writes_the_worktree(self):
+        self.assertGitVerdicts(True, (
+            "git restore .",
+            "git restore a",
+            "git restore -W a",
+            "git restore -SW a",
+            "git restore -S -W a",
+            "git restore --staged --worktree a",
+            "git restore --staged --w a",
+            "git restore --source=HEAD a",
+            # Too short, or not a prefix of `--staged`.
+            "git restore --s a",
+            "git restore --stagedx a",
+            # The letters behind `s` are the source, not flags.
+            "git restore -sS a",
+            "git restore -- --staged",
+        ))
+
+    def test_passes_a_restore_that_writes_the_index_only(self):
+        self.assertGitVerdicts(False, (
+            "git restore --staged a",
+            "git restore -S a",
+            "git restore a b -S",
+            "git restore -qS a",
+            "git restore --st a",
+            "git restore --staged --source=HEAD a",
+            "git restore -SsW a",
+            "git restore -S -- -W",
+        ))
+
+    def test_gates_a_stash_only_when_its_first_argument_deletes_entries(self):
+        self.assertGitVerdicts(True, (
+            "git stash drop",
+            "git stash drop 'stash@{1}'",
+            "git stash clear",
+        ))
+        self.assertGitVerdicts(False, (
+            "git stash",
+            "git stash pop",
+            "git stash list",
+            "git stash dropped",
+            "git stash clear-all",
+            "git stash push -m drop",
+            "git stash show clear",
+        ))
+
+    def test_gates_only_a_forced_push(self):
+        self.assertGitVerdicts(True, (
+            "git push --force",
+            "git push origin main --force",
+            "git push -f origin main",
+        ))
+        self.assertGitVerdicts(False, (
+            "git push",
+            "git push origin main",
+            "git push --force-if-includes",
+        ))
+
+    def test_passes_each_other_subcommand(self):
+        self.assertGitVerdicts(False, (
+            "git branch -D x",
+            "git status",
+            "git fetch --force",
+            "git log --hard",
+            "git rm -f a",
+            # Names that only share letters with a judged subcommand.
+            "git cleanup -fd",
+            "git clea -fd",
+            "git reset-all --hard",
+            "git stashes drop",
+        ))
+
+    def test_judges_each_call_of_a_text_on_its_own(self):
+        rows = (
+            ("ls", []),
+            ("git status; git clean -fd; git stash", [False, True, False]),
+            ("git reset --hard && git reset --soft HEAD~1", [True, False]),
+            ('bash -c "git restore ."', [True]),
+        )
+        for command, wanted in rows:
+            with self.subTest(command=command):
+                calls = git_calls(read_commands(command).commands)
+                self.assertEqual([gate.is_destructive_git(call) for call in calls], wanted)
 
 
 if __name__ == "__main__":
