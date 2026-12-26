@@ -1182,3 +1182,59 @@
 {"id":"187b3732","kind":"carl","task":"review-00028c2","queued_at":1798324980,"detail":"retry of f863b419"}
 {"id":"187b3732","ended_at":1798324986,"elapsed_s":6,"outcome":"error","detail":"retry: exit 1"}
 {"kind":"handoff","site":"review","edge":"leave","at":1798325168,"phase":"build","prd":"00028-widen-bash-guard-coverage-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798325178,"phase":"build","prd":"00029-widen-edit-guard-coverage-v1.md"}
+{"id":"e901f925","kind":"tess","task":"1","queued_at":1798325244,"prompt_bytes":14718}
+{"id":"e901f925","ended_at":1798325290,"elapsed_s":46,"outcome":"ok","detail":null}
+{"id":"2461049f","kind":"devon","task":"1","queued_at":1798325304,"prompt_bytes":1486}
+{"id":"2461049f","ended_at":1798325412,"elapsed_s":108,"outcome":"ok","detail":null}
+{"id":"cc4a9fa8","kind":"tess","task":"1","queued_at":1798325417,"prompt_bytes":6602}
+{"id":"cc4a9fa8","ended_at":1798325459,"elapsed_s":42,"outcome":"ok","detail":null}
+{"id":"5c5274bc","kind":"ivan","task":"1","queued_at":1798325462,"prompt_bytes":14325}
+{"id":"5c5274bc","ended_at":1798325486,"elapsed_s":24,"outcome":"ok","detail":null}
+{"id":"5eac0f23","kind":"pat","task":"1","queued_at":1798325501,"prompt_bytes":16570}
+{"id":"5eac0f23","ended_at":1798325536,"elapsed_s":35,"outcome":"ok","detail":"sonnet-run auth failed, native sonnet subagent used"}
+{"id":"d371d77f","kind":"tess","task":"2","queued_at":1798325555,"prompt_bytes":41817}
+{"id":"d371d77f","ended_at":1798325629,"elapsed_s":74,"outcome":"ok","detail":null}
+{"id":"be444927","kind":"devon","task":"2","queued_at":1798325637,"prompt_bytes":1535}
+{"id":"be444927","ended_at":1798325719,"elapsed_s":82,"outcome":"ok","detail":null}
+{"id":"65a93082","kind":"tess","task":"2","queued_at":1798325725,"prompt_bytes":7207}
+{"id":"65a93082","ended_at":1798325763,"elapsed_s":38,"outcome":"ok","detail":null}
+{"id":"f653d080","kind":"ivan","task":"2","queued_at":1798325765,"prompt_bytes":10925}
+{"id":"f653d080","ended_at":1798325782,"elapsed_s":17,"outcome":"ok","detail":null}
+{"id":"037cb164","kind":"pat","task":"2","queued_at":1798325793,"prompt_bytes":16622}
+{"id":"037cb164","ended_at":1798325812,"elapsed_s":19,"outcome":"ok","detail":"native sonnet subagent, 3 LOW"}
+{"id":"5ee00d4e","kind":"tess","task":"3","queued_at":1798325820,"prompt_bytes":25525}
+{"id":"5ee00d4e","ended_at":1798325909,"elapsed_s":89,"outcome":"ok","detail":null}
+{"id":"33d05940","kind":"devon","task":"3","queued_at":1798325915,"prompt_bytes":1444}
+{"id":"33d05940","ended_at":1798326031,"elapsed_s":116,"outcome":"ok","detail":null}
+{"id":"e3a5c562","kind":"tess","task":"3","queued_at":1798326036,"prompt_bytes":10270}
+{"id":"e3a5c562","ended_at":1798326099,"elapsed_s":63,"outcome":"ok","detail":null}
+{"id":"529cbcf3","kind":"ivan","task":"3","queued_at":1798326102,"prompt_bytes":30446}
+{"id":"529cbcf3","ended_at":1798326133,"elapsed_s":31,"outcome":"ok","detail":null}
+{"id":"5360ece9","kind":"pat","task":"3","queued_at":1798326143,"prompt_bytes":27382}
+{"id":"5360ece9","ended_at":1798326173,"elapsed_s":30,"outcome":"ok","detail":"native sonnet subagent, no findings"}
+{"id":"2cadf0d2","kind":"tess","task":"4","queued_at":1798326181,"prompt_bytes":36067}
+{"id":"2cadf0d2","ended_at":1798326243,"elapsed_s":62,"outcome":"ok","detail":null}
+{"id":"f43a80dd","kind":"devon","task":"4","queued_at":1798326247,"prompt_bytes":1475}
+{"id":"f43a80dd","ended_at":1798326304,"elapsed_s":57,"outcome":"ok","detail":null}
+{"id":"81c297fb","kind":"tess","task":"4","queued_at":1798326309,"prompt_bytes":8848}
+{"id":"81c297fb","ended_at":1798326332,"elapsed_s":23,"outcome":"ok","detail":null}
+{"id":"c1a4655a","kind":"ivan","task":"4","queued_at":1798326335,"prompt_bytes":9255}
+{"id":"c1a4655a","ended_at":1798326364,"elapsed_s":29,"outcome":"ok","detail":null}
+{"id":"e204dca8","kind":"pat","task":"4","queued_at":1798326373,"prompt_bytes":21735}
+{"id":"e204dca8","ended_at":1798326406,"elapsed_s":33,"outcome":"ok","detail":"native sonnet subagent, 1 MEDIUM 1 LOW"}
+{"id":"9b043cf1","kind":"ivan","task":"4","queued_at":1798326410,"prompt_bytes":8814}
+{"id":"9b043cf1","ended_at":1798326433,"elapsed_s":23,"outcome":"ok","detail":null}
+{"id":"2e184c4b","kind":"pat","task":"4","queued_at":1798326437,"prompt_bytes":21913}
+{"id":"2e184c4b","ended_at":1798326488,"elapsed_s":51,"outcome":"ok","detail":"native sonnet subagent re-review"}
+{"id":"2ae08850","kind":"tess","task":"5","queued_at":1798326509,"prompt_bytes":26277}
+{"id":"2ae08850","ended_at":1798326646,"elapsed_s":137,"outcome":"ok","detail":null}
+{"id":"490d9325","kind":"devon","task":"5","queued_at":1798326660,"prompt_bytes":1725}
+{"id":"490d9325","ended_at":1798326759,"elapsed_s":99,"outcome":"ok","detail":null}
+{"id":"632358e9","kind":"tess","task":"5","queued_at":1798326768,"prompt_bytes":9837}
+{"id":"632358e9","ended_at":1798326848,"elapsed_s":80,"outcome":"ok","detail":null}
+{"id":"f5197790","kind":"ivan","task":"5","queued_at":1798326854,"prompt_bytes":33672}
+{"id":"f5197790","ended_at":1798326897,"elapsed_s":43,"outcome":"ok","detail":null}
+{"id":"0dab165d","kind":"pat","task":"5","queued_at":1798326909,"prompt_bytes":26828}
+{"id":"0dab165d","ended_at":1798326954,"elapsed_s":45,"outcome":"ok","detail":"native sonnet subagent review"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798326976,"phase":"build","prd":"00029-widen-edit-guard-coverage-v1.md"}

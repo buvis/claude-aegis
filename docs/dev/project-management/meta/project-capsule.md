@@ -63,8 +63,8 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 ### Batch 202612262039 (current)
 
 - [x] 00027-bound-bash-scan-time-v1 (2 cycles; 1 high deferred, hold stub 00031)
-- [ ] 00028-widen-bash-guard-coverage-v1 (wip: design, plan, work to do)
-- [ ] 00029-widen-edit-guard-coverage-v1
+- [ ] 00028-widen-bash-guard-coverage-v1 (stalled cap_regression, hold/; code on master; stubs 00032-00034)
+- [ ] 00029-widen-edit-guard-coverage-v1 (wip: design approved, plan and work to do)
 - [ ] 00030-correct-messages-and-documents-v1
 
 Observations: `autopilot verify` cannot parse unittest counts (exit 3 on a green suite).
