@@ -138,6 +138,25 @@ class TestIsFixCommitRequiresAGitCommitCommand(unittest.TestCase):
         cmd = '(git commit -m "feat: a")'
         self.assertIsNone(is_fix_commit(cmd, "[master abc1234] feat: a\n"))
 
+    def test_returns_none_when_other_commands_only_name_a_commit(self) -> None:
+        for cmd in (
+            'rg "git commit" src',
+            'git tag -m "Mark the last commit" v1.0',
+            "cat > t.py <<'EOF'\ngit commit -m \"fix: a\"\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertIsNone(is_fix_commit(cmd, "[master abc1234] fix: a\n"))
+
+    def test_returns_sha_for_every_shape_of_real_commit(self) -> None:
+        for cmd, sha in (
+            ('git -C sub commit -m "fix: a"', "1a2b3c4"),
+            ('git add a && git commit -m "fix: a"', "2b3c4d5"),
+            ('git commit -m "fix: a"; git push', "3c4d5e6"),
+            ("bash -c 'git commit -m \"fix: a\"'", "4d5e6f7"),
+        ):
+            with self.subTest(cmd=cmd):
+                self.assertEqual(is_fix_commit(cmd, f"[master {sha}] fix: a\n"), sha)
+
 
 class TestIsFixCommitUsesOnlyTheLastSummaryLine(unittest.TestCase):
     def test_last_line_wins_when_fix_follows_feat(self) -> None:

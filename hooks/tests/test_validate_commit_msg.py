@@ -282,6 +282,39 @@ class TestTextThatOnlyNamesACommit(unittest.TestCase):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd)
 
+    def test_denies_commit_after_a_harmless_first_command(self) -> None:
+        # The first command's name must not exempt the commit after it.
+        for cmd in (
+            'echo hi; git commit -m "wip"',
+            'git tag v1; git commit -m "wip"',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_commit_followed_by_another_git_command(self) -> None:
+        self.assert_denied('git commit -m "wip"; git push')
+
+    def test_denies_commit_in_and_list_or_list_and_subshell(self) -> None:
+        for cmd in (
+            'git add a && git commit -m "wip"',
+            'false || git commit -m "wip"',
+            '(git commit -m "wip")',
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_commit_in_text_that_a_shell_runs(self) -> None:
+        for cmd in (
+            "sh -c 'git commit -m \"wip\"'",
+            "eval 'git commit -m \"wip\"'",
+            "bash <<'EOF'\ngit commit -m \"wip\"\nEOF",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd)
+
+    def test_denies_commit_in_another_directory(self) -> None:
+        self.assert_denied('git -C sub commit -m "wip"')
+
 
 class TestDisable(unittest.TestCase):
     def test_disabled_via_env_allows_otherwise_blocked_payload(self) -> None:
