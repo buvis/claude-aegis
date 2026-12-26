@@ -577,6 +577,10 @@ class TestRuffSectionOfAProject(unittest.TestCase):
         self.make_project("# filler\n" * 20_000 + "[tool.ruff]\n")
         self.assert_denied("ruff.toml")
 
+    def test_finds_a_ruff_section_after_a_byte_order_mark(self) -> None:
+        self.make_project(b"\xef\xbb\xbf[tool.ruff]\n")
+        self.assert_denied("ruff.toml")
+
     def test_looks_past_a_nearer_project_without_a_ruff_section(self) -> None:
         self.make_project(RUFF_SECTION_TEXT)
         self.make_project("[project]\n", "packages/one")

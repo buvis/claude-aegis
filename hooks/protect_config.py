@@ -162,7 +162,7 @@ def has_ruff_section(file_path: str) -> bool:
         if os.path.isfile(project):
             found, starts_line = False, True
             try:
-                with open(project, encoding="utf-8") as lines:
+                with open(project, encoding="utf-8-sig") as lines:
                     # Read to the end: a file with a bad byte anywhere is skipped.
                     while chunk := lines.readline(4096):
                         found = found or (starts_line and bool(RUFF_SECTION.match(chunk)))
