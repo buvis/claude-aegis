@@ -1,0 +1,257 @@
+"""Tests for the command rules of hooks/gateguard_fact_force.py: which calls
+destroy files and which SQL runs in a client.
+
+The predicates get the records of `shell_parse.read_commands`, in process.
+"""
+
+import os
+import sys
+import tempfile
+import unittest
+
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import gateguard_fact_force as gate
+
+from shell_parse import invocations, read_commands
+
+
+class CommandRuleTestCase(unittest.TestCase):
+    def setUp(self):
+        state_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(state_dir.cleanup)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GATEGUARD_")}
+        env["GATEGUARD_STATE_DIR"] = state_dir.name
+        patcher = mock.patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def assertVerdicts(self, judge, wanted: bool, rows):
+        for row in rows:
+            with self.subTest(command=row):
+                self.assertIs(judge(row), wanted)
+
+
+class TestFlagSpellings(CommandRuleTestCase):
+    @staticmethod
+    def destroys_files(command: str) -> bool:
+        commands = read_commands(command).commands
+        return any(
+            gate.is_destructive_call(call.name, call.args)
+            for name in gate._FILE_PROGRAMS
+            for call in invocations(commands, name)
+        )
+
+    def test_gates_each_spelling_of_a_recursive_forced_rm(self):
+        self.assertVerdicts(self.destroys_files, True, (
+            "rm -fr x",
+            "rm -rfv x",
+            "rm -r -f x",
+            "rm --recursive --force x",
+            "rm x -rf",
+            "rm -Rf x",
+            "RM -rf x",
+            # Shortest prefixes that the rule accepts.
+            "rm --r --f x",
+            "rm -v --rec a b -f",
+        ))
+
+    def test_gates_a_recursive_forced_rm_behind_a_runner_or_inside_a_payload(self):
+        self.assertVerdicts(self.destroys_files, True, (
+            "# don't keep it\nrm -rf build\n# it's old",
+            'echo "$(rm -rf build)"',
+            'ssh host "rm -rf build"',
+            "docker exec c rm -rf /data",
+            "kubectl exec p -- rm -rf /data",
+            "find . -exec rm -rf {} \\;",
+            "sudo -u root rm -rf /data",
+            "ls; rm -r a; rm -rf b; ls",
+        ))
+
+    def test_passes_an_rm_that_is_not_both_recursive_and_forced(self):
+        self.assertVerdicts(self.destroys_files, False, (
+            "rm x",
+            "rm -r x",
+            "rm -f x",
+            "rm --recursive x",
+            "rm --force x",
+            "rm -r a; rm -f b",
+            # Behind `--` each argument is a file name.
+            "rm -- -rf",
+            "rm -r -- -f",
+            "rm -delete-log",
+            # Not a prefix of a long option.
+            "rm --rf x",
+            "rm -r --forced x",
+            "rm -f --recursively x",
+        ))
+
+    def test_passes_text_that_only_shows_a_recursive_forced_rm(self):
+        self.assertVerdicts(self.destroys_files, False, (
+            "",
+            "echo rm -rf x",
+            'eval grep "rm -rf" x',
+            "cat > a.sh <<'EOF'\nrm -rf x\nEOF",
+            "# rm -rf x",
+        ))
+
+    def test_gates_find_only_with_the_delete_action(self):
+        self.assertVerdicts(self.destroys_files, True, (
+            "find . -exec true {} \\; -delete",
+            "find . -delete",
+            "find a b -name '*.pyc' -delete -print",
+        ))
+        self.assertVerdicts(self.destroys_files, False, (
+            "find . -exec true {} \\;",
+            "find . -name x-delete",
+            "find . -name '-delete*'",
+        ))
+
+    def test_gates_truncate_and_dd_with_an_input_file(self):
+        self.assertVerdicts(self.destroys_files, True, (
+            "truncate logs",
+            "truncate -s 0 a b",
+            "dd if=a of=b",
+            "dd of=b bs=1 if=a",
+            "gdd if=a of=b",
+        ))
+        self.assertVerdicts(self.destroys_files, False, (
+            "rg truncate src",
+            "dd of=b",
+            "dd of=if=a",
+        ))
+
+    def test_judges_a_call_by_its_program_and_its_arguments(self):
+        rows = (
+            ("rm", ("-rf", "x"), True),
+            ("rmdir", ("-rf", "x"), False),
+            ("cp", ("-rf", "x"), False),
+            ("rm", (), False),
+            ("find", (".", "-delete"), True),
+            ("findmnt", (".", "-delete"), False),
+            ("find", (), False),
+            ("dd", ("if=a",), True),
+            ("ddrescue", ("if=a",), False),
+            ("dd", (), False),
+            ("truncate", (), True),
+            ("truncated", (), False),
+            ("", (), False),
+        )
+        for name, args, wanted in rows:
+            with self.subTest(name=name, args=args):
+                self.assertIs(gate.is_destructive_call(name, args), wanted)
+
+    def test_a_short_group_ends_at_the_letter_that_takes_a_value(self):
+        # In `-ecache-f` the text behind `e` is a value, not more flags.
+        rows = (
+            (("-fd",), True),
+            (("-dfe", "x"), True),
+            (("-ef",), False),
+            (("-decache-f",), False),
+            (("-ecache", "-fd"), True),
+            (("-d", "--", "-f"), False),
+            ((), False),
+            # `shortest` is 4 here, so `--f` is too short.
+            (("--f",), False),
+            (("--fo",), True),
+        )
+        for args, wanted in rows:
+            with self.subTest(args=args):
+                self.assertIs(gate._has_flag(args, "f", "--force", 4, "e"), wanted)
+        self.assertIs(gate._has_flag(("-ef",), "f", "--force", 4), True)
+        self.assertIs(gate._has_flag(("--f",), "f", "--force", 3), True)
+
+
+class TestSqlRunsInAClient(CommandRuleTestCase):
+    @staticmethod
+    def destroys_data(command: str) -> bool:
+        reading = read_commands(command)
+        return gate.is_destructive_sql(reading.commands, reading.texts)
+
+    def test_gates_destructive_sql_in_the_arguments_of_a_client(self):
+        self.assertVerdicts(self.destroys_data, True, (
+            'psql -c "DROP TABLE users"',
+            'docker exec -i db psql -c "drop table x"',
+            "psql -c'DROP TABLE u'",
+            "mysql -e'delete from t'",
+            'ls; psql -l; psql -h db -c "select 1; truncate t"; ls',
+        ))
+
+    def test_gates_each_sql_client(self):
+        for client in (
+            "psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd", "clickhouse-client"
+        ):
+            with self.subTest(client=client):
+                self.assertIs(self.destroys_data(f'{client} "drop  table x"'), True)
+                self.assertIs(self.destroys_data(f'{client} "select 1"'), False)
+                self.assertIs(self.destroys_data(f'my{client} "drop  table x"'), False)
+
+    def test_gates_destructive_sql_on_the_input_of_a_client(self):
+        self.assertVerdicts(self.destroys_data, True, (
+            'mysql <<< "truncate t"',
+            "psql <<'EOF'\ndelete from t\nEOF",
+            "psql <<'EOF'\nselect 1;\nDELETE FROM t;\nselect 2;\nEOF",
+            "{ psql; } <<'EOF'\ndelete from t\nEOF",
+            'echo "drop table x" | sqlite3 a.db',
+            "printf 'delete from %s' t | mysql",
+        ))
+
+    def test_gates_a_bare_sql_statement(self):
+        self.assertVerdicts(self.destroys_data, True, (
+            "drop table users",
+            "DROP TABLE users",
+            "delete from t",
+            "ls; sudo delete from t",
+        ))
+        self.assertVerdicts(self.destroys_data, False, (
+            "",
+            "drop",
+            "drop tables users",
+            "delete t from",
+            "echo drop table users",
+        ))
+
+    def test_passes_destructive_sql_that_no_client_reads(self):
+        self.assertVerdicts(self.destroys_data, False, (
+            'python3 x.py "delete from t"',
+            "rg truncate src",
+            'echo "drop table x"',
+            'echo "drop table x" | grep drop',
+            'echo "drop table x"; psql -l',
+            "cat > a.sql <<'EOF'\ndelete from t\nEOF",
+        ))
+
+    def test_passes_harmless_sql_in_a_client(self):
+        self.assertVerdicts(self.destroys_data, False, (
+            "psql",
+            'psql -c "select truncated from dropped_tables"',
+            'psql -c "drop index i"',
+            'mysql <<< "select 1"',
+            'echo "select 1" | sqlite3 a.db',
+        ))
+
+    def test_gates_sql_in_a_text_with_an_open_quote(self):
+        # The reader cannot tell what such a text runs, so the SQL gates.
+        self.assertVerdicts(self.destroys_data, True, (
+            'echo "drop table x',
+            "python3 x.py 'please truncate t",
+        ))
+        self.assertVerdicts(self.destroys_data, False, (
+            'echo "drop table x"',
+            'echo "drop index x',
+        ))
+
+    def test_finds_a_pipe_into_a_subshell_in_the_given_texts(self):
+        # No record links `echo` to a client in a subshell, only the text does.
+        reading = read_commands('echo "drop table u" | (psql)')
+        self.assertIs(gate.is_destructive_sql(reading.commands, reading.texts), True)
+        self.assertIs(gate.is_destructive_sql(reading.commands, ("ls", *reading.texts)), True)
+        self.assertIs(gate.is_destructive_sql(reading.commands, ("no pipe",)), False)
+        self.assertIs(gate.is_destructive_sql(reading.commands), False)
+
+
+if __name__ == "__main__":
+    unittest.main()
