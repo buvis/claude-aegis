@@ -171,6 +171,18 @@ class TestCommitForms(unittest.TestCase):
             "--trailer after a function, & in the message",
             'f() { :; }; git commit -m "fix: a & b" --trailer "Generated-by: z"',
         ),
+        # Coarsely read commands: git's own options, comments, ANSI-C quotes.
+        ("--git-dir value", 'f=(a); git --git-dir /r commit -m "fix(core): a" -s'),
+        ("--work-tree value", 'f=(a); git --work-tree /r commit -m "fix(core): a" -s'),
+        ("git by its path", 'f=(a); /usr/bin/git commit -m "fix(core): a" -s'),
+        (
+            "apostrophe in a comment",
+            'a=(1) # don\'t\ngit commit -m "fix(core): a" -s',
+        ),
+        (
+            "escaped apostrophe in ANSI-C quotes",
+            "f=(a); git commit -m $'fix(core): don\\'t' -s",
+        ),
     ]
 
     PASSED = [

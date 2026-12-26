@@ -16,12 +16,14 @@ Text that the shell scanner cannot parse gets a coarse reading, whose words do
 not give the message. There a regex over the whole text finds the quoted
 messages, and boilerplate or a heredoc anywhere in the text is refused. The
 words of each commit are also read from the text, with quoted separators kept in
-their word, to find a sign-off or a boilerplate `--trailer`.
+their word and comments skipped, to find a sign-off or a boilerplate
+`--trailer`.
 
 Policy: aegis/rules/development-workflow.md (Commit Messages section).
 """
 
 import re
+import shlex
 import sys
 from collections.abc import Iterator, Sequence
 
@@ -61,14 +63,19 @@ _COARSE_MSG_RE = re.compile(
 PREFIX_ONLY_RE = re.compile(
     r"(fix|feat|perf|refactor|style|test|docs|build|ops|chore)!?:"
 )
-# A command separator, or a word with its quotes. An open quote runs to the end.
+# A command separator, a comment, or a word with its quotes. An open quote runs
+# to the end. A word takes any `#` inside it, so a match that starts with `#`
+# starts a word.
 _TEXT_TOKEN_RE = re.compile(
-    r"""[;&|()\n]|(?:"(?:\\.|[^"\\])*"?|'[^']*'?|\\.|[^\s;&|()"'\\])+""",
+    r"""[;&|()\n]|#[^\n]*"""
+    r"""|(?:"(?:\\.|[^"\\])*"?|\$'(?:\\.|[^'\\])*'?|'[^']*'?|\\."""
+    r"""|[^\s;&|()"'\\$]+|\$)+""",
     re.DOTALL,
 )
 _SEPARATORS = frozenset(";&|()\n")
 _QUOTING_RE = re.compile(
-    r"""\$?"((?:\\.|[^"\\])*)"?|\$?'([^']*)'?|\\(.)""", re.DOTALL
+    r"""\$?"((?:\\.|[^"\\])*)"?|\$'((?:\\.|[^'\\])*)'?|'([^']*)'?|\\(.)""",
+    re.DOTALL,
 )
 # Long options of `git commit`, besides --message and --trailer, that take the
 # next word as their value. Their `=` forms are one word.
@@ -188,24 +195,33 @@ def _is_forbidden(trailers: Sequence[str], signoff: bool) -> bool:
     return signoff or any(BOILERPLATE_RE.search(trailer) for trailer in trailers)
 
 
-def _text_commit_args(command: str) -> Iterator[list[str]]:
+def _git_commit_args(words: Sequence[str]) -> list[Sequence[str]]:
+    """The words after `git commit` when `words`, one command, make such a call.
+    `shell_parse` reads git's own options from the first `git` word on."""
+    for start, word in enumerate(words):
+        if word.rsplit("/", 1)[-1] == "git":
+            commands = read_commands(shlex.join(words[start:])).commands
+            calls = git_calls(commands)
+            return [call.args for call in calls if call.subcommand == "commit"]
+    return []
+
+
+def _text_commit_args(command: str) -> Iterator[Sequence[str]]:
     """The words after `git commit` for each commit in the text of `command`,
-    where a separator inside quotes (closed or still open) ends nothing."""
+    where a separator inside quotes (closed or still open) or in a comment ends
+    nothing."""
     words: list[str] = []
-    for token in [*_TEXT_TOKEN_RE.findall(command.replace("\\\n", "")), ";"]:
-        if token not in _SEPARATORS:
-            words.append(_QUOTING_RE.sub(lambda m: m[1] or m[2] or m[3] or "", token))
+    for token in [*_TEXT_TOKEN_RE.findall(command), ";"]:
+        if token in _SEPARATORS:
+            yield from _git_commit_args(words)
+            words = []
             continue
-        if "git" in words:
-            rest = iter(words[words.index("git") + 1 :])
-            for word in rest:
-                if word in ("-c", "-C"):
-                    next(rest, None)
-                elif not word.startswith("-"):
-                    if word == "commit":
-                        yield list(rest)
-                    break
-        words = []
+        # Joined here, not before: a comment does not continue on the next line.
+        token = token.replace("\\\n", "")
+        if token and not token.startswith("#"):
+            words.append(
+                _QUOTING_RE.sub(lambda m: m[1] or m[2] or m[3] or m[4] or "", token)
+            )
 
 
 def _first_line(text: str) -> str:
