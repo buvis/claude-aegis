@@ -502,6 +502,7 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "a=(1); echo x > /dev/null/../../docs/dev/tmp/y",
             'a=(1); echo x >/dev/null"$p" docs/dev/tmp/y',
             "a=(1); echo x -> docs/dev/tmp/y",
+            "f() { cd docs/dev/tmp/ && echo x -> notes; }; f",
             'a=(1); echo x -> "$(pwd)/docs/dev/tmp/y"',
         ):
             with self.subTest(cmd=cmd):

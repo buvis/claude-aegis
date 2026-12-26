@@ -22,10 +22,10 @@ _HOOK_ID = "block_working_document_redirects"
 WORKING_DIR_RE = r"docs/dev/(?:project-management|tmp)/"
 _WORKING_DIR = re.compile(WORKING_DIR_RE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
-# A `>` in unread text that writes no file: a descriptor copy, /dev/null, `-> word`.
+# A `>` in unread text that writes no file: a descriptor copy, /dev/null, `) -> type:`.
 _NO_FILE_WRITE = re.compile(
     r"(?:>&(?:\d+|-)|>>?\|?[ \t]*/dev/null)(?![^\s;&|()<>`])"
-    r"|->(?=[ \t]*[A-Za-z_]\w*:?(?:\s|$))"
+    r"|(?<=\)[ \t])->(?=[ \t]*[A-Za-z_]\w*:(?:\s|$))"
 )
 
 REDIRECT_MSG = """\
