@@ -95,6 +95,7 @@ class TestTempPathIsAPlace(PathCase):
     def test_dot_dot_path_that_leaves_an_exempt_directory_is_gated(self):
         self.assertGated(
             "/tmp/../repo/src/a.py",
+            "/repo/tmp/../src/a.py",
             "/private/var/folders/x/../../../../repo/src/a.py",
             "/repo/docs/dev/tmp/../../../src/a.py",
             "/repo/scratchpad/../src/a.py",

@@ -58,7 +58,7 @@ Triggers on these commands, in any order and spelling of their flags (`rm -fr`, 
 - SQL: `drop table`, `delete from` or `truncate` in text that an SQL client can read (`psql`, `mysql`, `mariadb`, `sqlite3`, `duckdb`, `sqlcmd`, `clickhouse-client`), and a command that itself starts with `drop table` or `delete from`
 - a match of the operator pattern `GATEGUARD_BASH_EXTRA_DESTRUCTIVE`, and a command too large or too nested to read in full
 
-A command also counts behind a runner (`sudo`, `docker exec`) and in text that a shell runs (`bash -c`, `eval`, `ssh`, a here-document). A comment, quoted text that nothing runs, and the arguments of a text command (`echo`, `rg`) do not count. Each distinct command text costs one fact request per session.
+A command also counts behind a runner (`sudo`, `docker exec`) after `find -exec`, and in text that a shell runs (`bash -c`, `eval`, `ssh`, a here-document). When a command has a pipe and also runs a shell or a job runner (`su`, `at`, `batch`, `parallel`, `crontab`), text that `echo` or `printf` prints counts too, except text that a redirect sends to a file. A comment, quoted text that nothing runs, and the other arguments of a text command (`echo`, `rg`) do not count. Each distinct command text costs one fact request per session.
 
 ```
 1. List all files/data this command will modify or delete

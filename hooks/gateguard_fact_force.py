@@ -61,6 +61,7 @@ from shell_parse import (
     peel_words,
     read_commands,
     strip_quoted,
+    written_texts,
 )
 
 
@@ -95,9 +96,14 @@ _CHECKOUT_SAFE_LONG = frozenset({
 
 SQL_CLIENTS = ("psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd", "clickhouse-client")
 _FILE_PROGRAMS = ("rm", "find", "truncate", "dd", "gdd")  # `gdd` takes the `dd` rule
-_SQL_RE = re.compile(r"\b(drop\s+table|delete\s+from|truncate)\b", re.IGNORECASE)
-# The flag in front of attached SQL: `-c`, `-e`, `-Q`, also in a group (`-tAc`).
-_SQL_FLAG_RE = re.compile(r"^-[A-Za-z]*?[ceQ]")
+# The SQL starts a word, or it is attached to a group of flags (`-tAc'DROP ...'`).
+_SQL_RE = re.compile(
+    r"(?:\b|(?<!\S)-\w+?)(?:drop\s+table|delete\s+from|truncate)\b", re.IGNORECASE
+)
+# A pipe, not `||`, or an output process substitution.
+_PIPE_RE = re.compile(r"(?<!\|)\|(?!\|)|>\(")
+# The actions of `find` that run the words behind them.
+_FIND_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 # Programs, besides the shells, that run the lines of their input as commands.
 _INPUT_RUNNERS = ("su", "at", "batch", "parallel", "crontab")
 # Programs that are read again when their name is quoted. Not `truncate`: as a
@@ -190,25 +196,22 @@ def is_destructive_call(name: str, args: Sequence[str]) -> bool:
     return name == "truncate"
 
 
-def _piped_echoes(commands: Sequence[Command], texts: Sequence[str]) -> Iterator[str]:
-    """Yield the text of each `echo` or `printf` command, if the reading holds a pipe.
+def _piped_texts(commands: Sequence[Command], texts: Sequence[str]) -> Iterator[str]:
+    """Yield each text that a command writes, but not to a file, if there is a pipe.
 
     `texts` are the command texts of the reading: only they show a pipe into a
     subshell or a group, because no record links the two sides of that pipe.
     """
-    if not (any(command.previous for command in commands) or any("|" in t for t in texts)):
-        return
-    for command in commands:
-        index, _ = peel_words(command.words)
-        words = command.words[index:]
-        if words and os.path.basename(words[0]).lower() in ("echo", "printf"):
-            yield " ".join(words[1:])
+    if any(map(_PIPE_RE.search, texts)):
+        for _, text in written_texts(commands):
+            # A `\n` of `printf` ends a line for the reader of the pipe.
+            yield text.replace("\\n", "\n")
 
 
 def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -> bool:
     """True if a command is destructive SQL, or an SQL client can read such SQL.
 
-    `texts` are the command texts of the reading, as `_piped_echoes` needs them.
+    `texts` are the command texts of the reading, as `_piped_texts` needs them.
     """
     for command in commands:
         index, _ = peel_words(command.words)
@@ -220,27 +223,16 @@ def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -
     calls = [call for name in SQL_CLIENTS for call in invocations(commands, name)]
     if not calls:
         return False
-    # `-c'DROP TABLE u'` is one word: cut the flag, or `\b` misses the SQL.
-    sql = [" ".join(_SQL_FLAG_RE.sub("", arg) for arg in call.args) for call in calls]
+    sql = [" ".join(call.args) for call in calls]
     for command in commands:
         sql.extend(here_texts(command))
-    sql.extend(_piped_echoes(commands, texts))
+    sql.extend(_piped_texts(commands, texts))
     return any(_SQL_RE.search(text) for text in sql)
 
 
 def is_destructive_git(call: GitCall) -> bool:
-    """True if a git call destroys uncommitted work, stash entries or remote history.
-
-    A `;` or `+` word can end a `find -exec` command, or be a plain argument of
-    git. The arguments are judged both ways, and either verdict gates.
-    """
+    """True if a git call destroys uncommitted work, stash entries or remote history."""
     args = call.args
-    end = next((i for i, arg in enumerate(args) if arg in (";", "+")), len(args))
-    return _git_args_destroy(call, args) or _git_args_destroy(call, args[:end])
-
-
-def _git_args_destroy(call: GitCall, args: Sequence[str]) -> bool:
-    """The rules of `is_destructive_git` for one reading of the arguments."""
     if call.subcommand == "clean":
         flags: list[str] = []
         words = iter(args)
@@ -264,6 +256,28 @@ def _git_args_destroy(call: GitCall, args: Sequence[str]) -> bool:
     if call.subcommand == "stash":
         return args[:1] in (("drop",), ("clear",))
     return call.subcommand == "push" and is_forced_push(call)
+
+
+def _find_runs(commands: Sequence[Command]) -> Iterator[Command]:
+    """Yield a command for each action of `find` that runs one.
+
+    The action ends as in `find`: at a `;` word, or at a `+` word right behind
+    `{}`. So the program does not get the later words of `find` as arguments.
+    """
+    for command in commands:
+        words = command.words
+        index, _ = peel_words(words)
+        if index < len(words) and os.path.basename(words[index]).lower() in TEXT_COMMANDS:
+            continue
+        start = None
+        for i, word in enumerate((*words, ";")):
+            if start is None:
+                start = i + 1 if word in _FIND_ACTIONS else None
+            elif word == ";" or (word == "+" and words[i - 1] == "{}"):
+                if start < i:
+                    quoted = (False, *command.quoted[start + 1:i])
+                    yield command._replace(words=words[start:i], quoted=quoted, redirects=())
+                start = None
 
 
 def _quoted_runs(commands: Sequence[Command]) -> list[Command] | None:
@@ -321,19 +335,16 @@ def _extra_texts(reading: Reading, reread: Sequence[Command]) -> Iterator[str]:
     if _runs_input([*reading.commands, *reread]):
         for command in reading.commands:
             yield from here_texts(command)
-        # A `\n` of `printf` ends a line for the reader of the pipe.
-        for text in _piped_echoes(reading.commands, reading.texts):
-            yield text.replace("\\n", "\n")
+        yield from _piped_texts(reading.commands, reading.texts)
 
 
-def _is_destructive_reading(reading: Reading, reread: Sequence[Command]) -> bool:
-    """True if a command of the reading is destructive, or a limit hides a part of it."""
+def _is_destructive_reading(reading: Reading, commands: Sequence[Command]) -> bool:
+    """True if one of `commands` is destructive, or a limit hides a part of the reading."""
     if reading.truncated:
         return True
     extra = _extra_destructive_pattern()
     if extra is not None and any(extra.search(strip_quoted(text)) for text in reading.texts):
         return True
-    commands = [*reading.commands, *reread]
     for name in _FILE_PROGRAMS:
         if any(is_destructive_call(call.name, call.args) for call in invocations(commands, name)):
             return True
@@ -357,8 +368,9 @@ def _is_destructive(command: str) -> bool:
     pending = [command]
     while pending:
         reading = read_commands(pending.pop())
-        reread = _quoted_runs(reading.commands)
-        if reread is None or _is_destructive_reading(reading, reread):
+        commands = [*reading.commands, *_find_runs(reading.commands)]
+        reread = _quoted_runs(commands)
+        if reread is None or _is_destructive_reading(reading, [*commands, *reread]):
             return True
         fresh = set(_extra_texts(reading, reread)) - found
         found |= fresh

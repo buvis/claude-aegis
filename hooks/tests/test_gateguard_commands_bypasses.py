@@ -58,6 +58,29 @@ class TestTextPipedIntoAShell(GateVerdictTestCase):
             heredoc("cat > a.sh <<'EOF'", "rm -rf x"),
         )
 
+    def test_passes_printed_text_that_no_pipe_carries_to_a_shell(self):
+        self.assertPassed(
+            'echo "rm -rf x" > notes.txt; ls | sh',
+            'echo "rm -rf x" >> notes.txt; ls | sh',
+            "echo 'git restore .' || bash -c 'true'",
+            'echo "drop table x" > a.sql; ls | wc -l; psql -l',
+            'echo "drop table x" || psql -l',
+        )
+
+    def test_gates_printed_text_that_a_process_substitution_carries_to_a_shell(self):
+        self.assertGated(
+            "echo rm -rf x > >(bash)",
+            "echo rm -rf x | tee >(bash)",
+            "echo rm -rf x | tee a.txt | bash",
+        )
+
+    def test_reads_a_written_newline_of_printf_as_the_end_of_a_line(self):
+        self.assertGated(
+            "printf 'ls\\nrm -rf x\\n' | su",
+            "printf 'select 1;\\ndrop table x;\\n' | psql",
+        )
+        self.assertPassed("printf 'select 1;\\ndrop index x;\\n' | psql")
+
 
 class TestInputOfAJobRunner(GateVerdictTestCase):
     def test_gates_a_here_document_that_each_job_runner_runs(self):
@@ -98,11 +121,42 @@ class TestGitArgumentsThatLookLikeTheEndOfFindExec(GateVerdictTestCase):
         self.assertPassed(
             "git clean -e + -n",
             'git clean -e ";" -nd',
+            # With a force flag, only the dry run decides.
+            "git clean -f -e + -n",
+            'git clean -f -e ";" -n',
         )
 
     def test_gates_a_destructive_git_call_that_find_runs(self):
         self.assertGated("find . -exec git clean -f {} \\; -print")
         self.assertPassed("find . -exec git clean -n {} \\; -print")
+
+    def test_a_find_action_ends_at_a_semicolon_or_at_a_plus_behind_the_braces(self):
+        # `-print` holds an `n`, so it reads as a dry run when git gets it.
+        self.assertGated(
+            "find . -exec git clean -e + -f {} \\; -print",
+            "find . -exec git clean -f -e + {} ';' -print",
+            "find . -exec git clean -e + -f {} + -print",
+            "find . -exec true {} \\; -exec git clean -f {} \\; -print",
+            "find . -exec true {} + -exec git clean -f {} + -print",
+            "sudo -u bob find . -exec git clean -f {} \\; -print",
+        )
+        self.assertPassed(
+            "find . -exec git clean -e + -n {} \\; -print",
+            "find . -exec git clean -e {} + -print",
+            "find . -exec git status \\; -exec true -f \\; -print",
+            "echo find . -exec git clean -f {} \\; -print",
+            "find . -exec",
+            "find . -exec \\;",
+        )
+
+    def test_every_find_action_and_every_program_in_it_is_read(self):
+        for action in ("-exec", "-execdir", "-ok", "-okdir"):
+            self.assertGated(
+                f"find . {action} git clean -f {{}} \\; -print",
+                f'find . {action} "git" clean -f {{}} \\; -print',
+                f"find . {action} docker exec c git clean -f {{}} \\; -print",
+                f'find . {action} docker exec c "git" clean -f {{}} \\; -print',
+            )
 
 
 class TestSqlAttachedToAFlag(GateVerdictTestCase):
@@ -112,6 +166,18 @@ class TestSqlAttachedToAFlag(GateVerdictTestCase):
             "mysql -Ne'truncate t'",
             'mysql -Be"truncate t"',
             'sqlcmd -Q"drop table x"',
+        )
+
+    def test_gates_destructive_sql_behind_any_group_of_flag_letters(self):
+        for group in ("-ec", "-Xec", "-eQ", "-q", "-c", "-Nse", "-cce", "-1c"):
+            for sql in ("DROP TABLE users", "delete from t", "truncate t"):
+                self.assertGated(f"psql {group}'{sql}'", f"psql -h db {group}'{sql}' a")
+
+    def test_passes_a_longer_word_that_ends_like_destructive_sql(self):
+        self.assertPassed(
+            "psql -ec'select log_truncate from t'",
+            "psql -c 'select undelete from t'",
+            "psql -ec'select 1' -f nodrop table",
         )
 
     def test_passes_harmless_sql_attached_to_the_same_flags(self):
