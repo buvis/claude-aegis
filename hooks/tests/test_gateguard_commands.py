@@ -79,6 +79,10 @@ class TestFlagSpellings(CommandRuleTestCase):
             "rm --recursive x",
             "rm --force x",
             "rm -r a; rm -f b",
+            # The letters of a file name are not flags.
+            "rm -r foo",
+            "rm -f build/reports",
+            "rm rf",
             # Behind `--` each argument is a file name.
             "rm -- -rf",
             "rm -r -- -f",
@@ -123,6 +127,9 @@ class TestFlagSpellings(CommandRuleTestCase):
             "dd of=b",
             "dd of=if=a",
         ))
+
+    def test_the_file_rules_cover_exactly_the_named_programs(self):
+        self.assertEqual(gate._FILE_PROGRAMS, ("rm", "find", "truncate", "dd", "gdd"))
 
     def test_judges_a_call_by_its_program_and_its_arguments(self):
         rows = (
@@ -177,6 +184,10 @@ class TestSqlRunsInAClient(CommandRuleTestCase):
             'docker exec -i db psql -c "drop table x"',
             "psql -c'DROP TABLE u'",
             "mysql -e'delete from t'",
+            '/usr/bin/psql -c "drop table x"',
+            'psql -c "drop\ntable x"',
+            'psql --command="drop table x"',
+            'mysql --execute="truncate t"',
             'ls; psql -l; psql -h db -c "select 1; truncate t"; ls',
         ))
 
@@ -194,8 +205,11 @@ class TestSqlRunsInAClient(CommandRuleTestCase):
             'mysql <<< "truncate t"',
             "psql <<'EOF'\ndelete from t\nEOF",
             "psql <<'EOF'\nselect 1;\nDELETE FROM t;\nselect 2;\nEOF",
+            "psql <<'EOF'\ndelete\n  from t\nEOF",
             "{ psql; } <<'EOF'\ndelete from t\nEOF",
+            "cat <<'EOF' | psql\ndrop table x\nEOF",
             'echo "drop table x" | sqlite3 a.db',
+            'echo "drop table x" | cat | psql',
             "printf 'delete from %s' t | mysql",
         ))
 
@@ -231,6 +245,9 @@ class TestSqlRunsInAClient(CommandRuleTestCase):
             'psql -c "drop index i"',
             'mysql <<< "select 1"',
             'echo "select 1" | sqlite3 a.db',
+            # A pipe into a subshell is not a reason on its own.
+            'echo "select 1" | (psql)',
+            "ls | (cat)",
         ))
 
     def test_gates_sql_in_a_text_with_an_open_quote(self):
