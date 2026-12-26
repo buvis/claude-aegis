@@ -75,7 +75,7 @@ _EXPANSION_RE = re.compile(r"\$(?:\\\n)*[$({\[]")
 _DOLLAR_QUOTE_RE = re.compile(r"\$(?:\\\n)*['\"]")
 _ARITHMETIC_RE = re.compile(rf"\$(?:\\\n)*'|{_EXPANSION_RE.pattern}|[()'\"\\`]")
 _PARAMETER_RE = re.compile(
-    rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>](?:\\\n)*\(|['\"`}}]"
+    rf"\\[\s\S]|{_EXPANSION_RE.pattern}|[<>](?:\\\n)*\(|['\"`}}]",
 )
 # After `${`: `${ a; }` and `${| a; }` run commands, also past line continuations.
 _BRACED_COMMAND_RE = re.compile(r"(?:\\\n)*[ \t\n|]")
@@ -652,7 +652,7 @@ class _Scanner:
         if operator == "\n":
             # `in` may stand on a later line than `case X`.
             if frame.command is None or not self.commands[frame.command].is_case_head(
-                2
+                2,
             ):
                 self._separate(frame, operator)
         elif operator == "(" and not self._has_content(frame):

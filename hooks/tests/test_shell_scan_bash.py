@@ -232,7 +232,8 @@ class TestScanAgreesWithBash(unittest.TestCase):
         if self.bash_version < row.bash:
             self.skipTest(f"needs bash {row.bash}: {row.text!r}")
         self.assertEqual(
-            _count(row.rule, _bash_calls(row.text)), _count(row.rule, row.calls)
+            _count(row.rule, _bash_calls(row.text)),
+            _count(row.rule, row.calls),
         )
 
     def test_parsed_text_has_exactly_the_calls_of_bash(self):
