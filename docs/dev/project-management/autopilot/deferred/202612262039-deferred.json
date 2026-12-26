@@ -1,0 +1,18 @@
+{
+  "batch_id": "202612262039",
+  "items": [
+    {
+      "type": "deferred_decision",
+      "original_type": "settled-deferral",
+      "prd": "00027-bound-bash-scan-time-v1.md",
+      "cycle": 2,
+      "severity": "high",
+      "issue": "Here-documents that a shell runs through a group, a subshell, su or $BASH are no longer read, so a guarded redirect or a bad commit message in the body passes (denied at the PRD base for the redirect guard)",
+      "file": "hooks/shell_parse.py:443",
+      "consensus": "1/3",
+      "action": "Deferred to batch end",
+      "status": "deferred",
+      "reason": "Settled in cycle 1 as an accepted loss of the design, but the design names only source /dev/stdin and a pipe into a group; the other shapes rest on its general reason (tool convention, not a security boundary)"
+    }
+  ]
+}

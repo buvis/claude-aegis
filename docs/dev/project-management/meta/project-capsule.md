@@ -60,7 +60,16 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 ## Active Work
 
-### Batch 202612251012 (current)
+### Batch 202612262039 (current)
+
+- [x] 00027-bound-bash-scan-time-v1 (2 cycles; 1 high deferred, hold stub 00031)
+- [ ] 00028-widen-bash-guard-coverage-v1
+- [ ] 00029-widen-edit-guard-coverage-v1
+- [ ] 00030-correct-messages-and-documents-v1
+
+Observations: `autopilot verify` cannot parse unittest counts (exit 3 on a green suite).
+
+### Batch 202612251012
 
 - [x] 00023-harden-gateguard-state-v1 (2 cycles)
 - [x] 00024-add-linear-shell-scanner-v1 (2 cycles; 1 high, 1 medium, 1 low deferred at the rework cap; hold stub 00031)
