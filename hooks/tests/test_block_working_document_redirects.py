@@ -489,6 +489,10 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "a=(1); ls docs/dev/tmp/ &>/dev/null; ls >> /dev/null",
             "a=(1); ls docs/dev/tmp/ 3>&-",
             "f() { python3 -c 'def g() -> int: 1' docs/dev/tmp/y; }; f",
+            'a=(1); bash -c "ls docs/dev/tmp/ 2>/dev/null"',
+            'f() { bash -c "ls docs/dev/tmp/ 2>&1"; }; f',
+            "a=(1); ls docs/dev/tmp/ 2>& 1",
+            'a=(1); ls docs/dev/tmp/ 2>"/dev/null"',
         ):
             with self.subTest(cmd=cmd):
                 self.assert_allowed(cmd)
@@ -504,6 +508,8 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "a=(1); echo x -> docs/dev/tmp/y",
             "f() { cd docs/dev/tmp/ && echo x -> notes; }; f",
             'a=(1); echo x -> "$(pwd)/docs/dev/tmp/y"',
+            'a=(1); echo x >"/dev/null$p" docs/dev/tmp/y',
+            'a=(1); echo x >"/dev/null/../../docs/dev/tmp/y"',
         ):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd, "shell redirect")
@@ -513,6 +519,12 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
         self.assert_denied(
             f"{harmless}; bash -c 'echo x > docs/dev/tmp/y'", "shell redirect"
         )
+
+    def test_allows_harmless_redirect_that_follows_too_many_payloads_to_read(
+        self,
+    ) -> None:
+        harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
+        self.assert_allowed(f"{harmless}; bash -c 'ls docs/dev/tmp/ 2>/dev/null'")
 
     def test_denies_tee_that_follows_too_many_payloads_to_read(self) -> None:
         harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))

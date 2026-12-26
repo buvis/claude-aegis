@@ -24,7 +24,7 @@ _WORKING_DIR = re.compile(WORKING_DIR_RE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
 # A `>` in unread text that writes no file: a descriptor copy, /dev/null, `) -> type:`.
 _NO_FILE_WRITE = re.compile(
-    r"(?:>&(?:\d+|-)|>>?\|?[ \t]*/dev/null)(?![^\s;&|()<>`])"
+    r"""(?:>&[ \t]*(?:\d+|-)|>>?\|?[ \t]*["']?/dev/null)(?=["']?(?![^\s;&|()<>`]))"""
     r"|(?<=\)[ \t])->(?=[ \t]*[A-Za-z_]\w*:(?:\s|$))"
 )
 
