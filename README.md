@@ -12,14 +12,14 @@ Defensive PreToolUse hooks for [Claude Code](https://claude.ai/code). Nine small
 | Hook | Tool matcher | What it blocks |
 |------|--------------|----------------|
 | `prefer_tools.py` | Bash | `grep`, `find`, `cat`, `head`, `tail` — points to `rg`, the Explore agent or the Read tool |
-| `block_working_document_redirects.py` | Bash | shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` — use Write |
+| `block_working_document_redirects.py` | Bash, Monitor | shell redirects into `docs/dev/project-management/` or `docs/dev/tmp/` — use Write |
 | `block_suppression_markers.py` | Edit, Write, MultiEdit | newly added lint or type-checker suppression comments across 12 languages, in code files only (working documents `.md`, `.markdown`, `.txt`, `.rst` are exempt, so markers inside doc code fences are never flagged) |
 | `protect_config.py` | Edit, Write, MultiEdit | edits to ~40 well-known linter and formatter config files |
 | `block_invisible_unicode.py` | Edit, Write, MultiEdit | invisible and format Unicode in written content - Tag block, bidi controls, zero-width and filler code points |
 | `validate_commit_msg.py` | Bash | non-conventional commit messages, trailing periods, generated-by trailers |
 | `block_poll_loops.py` | Bash, Monitor | hand-rolled task-completion poll loops — points to the `TaskOutput` tool |
-| `block_force_push.py` | Bash | `git push --force` / `-f` / `--force-with-lease` / `--mirror` / `+refspec`, also in shortened forms (`--force-w`, `--m`) and in nested commands (`bash -c`, `eval`, `ssh`, substitutions, pipes into a shell) — force pushes never run automatically |
-| `gateguard_fact_force.py` | Edit, Write, MultiEdit, Bash | first edit/write/destructive-bash per target — returns a fact list to gather before retry |
+| `block_force_push.py` | Bash, Monitor | `git push --force` / `-f` / `--force-with-lease` / `--mirror` / `+refspec`, also in shortened forms (`--force-w`, `--m`) and in nested commands (`bash -c`, `eval`, `ssh`, substitutions, pipes into a shell) — force pushes never run automatically |
+| `gateguard_fact_force.py` | Edit, Write, MultiEdit, Bash, Monitor | first edit/write/destructive-bash per target — returns a fact list to gather before retry |
 
 Most hooks read a single JSON object from stdin and signal via exit code (0 = allow, 2 = block with a human-readable reason on stderr). `gateguard_fact_force.py` is the exception: it returns a structured JSON envelope on stdout (`hookSpecificOutput.permissionDecision = "deny"` carrying the fact list) and exits 0. These nine run as PreToolUse hooks.
 

@@ -21,11 +21,15 @@ The hook checks every message a `git commit` carries - across multiple `-m` flag
 - Ends with a period
 - Contains forbidden boilerplate at the start of a line (`Co-Authored-By`, `Signed-Off-By`, `Generated-By`, `Generated with`)
 
+It also blocks a `git commit` with a `--trailer` that holds this boilerplate (`--trailer "Co-Authored-By: ..."`), or with a sign-off (`--signoff`, `-s`, also grouped as in `-as`), even when the command carries no message. Another trailer (`--trailer "Refs: 12"`) passes the hook.
+
+In a command that the hook cannot read exactly, such as one with an array, an `f() {...}` function or quotes inside `${...}`, it reads quoted text as options too: a `-s` inside the message counts as a sign-off, and boilerplate at the start of any line of the command is blocked.
+
 Heredoc commit construction (`git commit -m "$(cat <<EOF ... )"`) is blocked outright, in line with the "no HEREDOC tricks" rule above. When no message can be parsed (e.g. `-F file`, an editor commit, a complex construction), the hook allows the commit through rather than blocking on ambiguity.
 
 ## Force Push section
 
-The `block_force_push.py` hook enforces the rule in this section.
+The `block_force_push.py` hook enforces the rule in this section, on `Bash` and `Monitor` commands.
 
 Force-pushing rewrites history on the remote and can drop other commits. It must never run automatically as part of an agent's work.
 
