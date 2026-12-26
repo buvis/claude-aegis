@@ -66,14 +66,15 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Why: the two earlier batches each needed this by hand (steps 1 and 6), and a stalled PRD left its code on master each time. The loop also runs agoge when the backlog is empty (`autopilot/wrapper.log`, end of the second batch).
    Do: read the batch report in `autopilot/reports/`, the new file in `autopilot/deferred/` and the new report in `audit-results/`. Give each deferred item and each finding a disposition in `reviews/<batch>-triage.md`. Fix, or write an intake item.
    Check: `prds/hold/` and `prds/wip/` are empty. The new QA report repeats no finding of intake 00023, or the triage says why.
-10. Review 66c101a, then move PRD 00025 to done
+10. Review 66c101a, then move PRD 00025 to done DONE 2026-12-26.
    Why: the review of 2026-12-26 ended with one fix that no reviewer read. Record: `reviews/00025-guard-force-push-by-words-v1-review-7.md`.
    Do: run `/autopilot:review-work-completion` on PRD 00025 with `--since 8d034d9`. No critical or high: `git mv` the PRD to `prds/done/`.
    Open mediums for the triage of step 9: review 7, R2 to R13. R2 and R13 allow a push that the guard before the PRD denied.
    Reviewed on 2026-12-26: `reviews/00025-guard-force-push-by-words-v1-review-8.md`. The fix `66c101a` works, but one high finding stays (R1), so the PRD stays in `prds/hold/` and this step stays open.
    R1 is older than the PRD: every version of the guard allows these commands. It was not fixed, by instruction of the owner.
    Design 1 of that record is built (2026-12-26): a coarse text is not cut into segments. An agent chose it, not the owner; the owner can reverse it. See "Decision" in the record.
-   Next: a fresh session reviews that commit with `--since a19a696`. The PRD stays in `prds/hold/` until then.
+   Reviewed on 2026-12-26: `reviews/00025-guard-force-push-by-words-v1-review-9.md`. No critical or high finding, so the PRD is in `prds/done/`.
+   For the triage of step 9: review 9, R1 to R15. R2, R3 and R4 allow a contrived force push that `a19a696` denied. R1 is new false denials.
 11. Push master and check the test run (waiting for step 9)
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
