@@ -84,15 +84,15 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Design 1 of that record is built (2026-12-26): a coarse text is not cut into segments. An agent chose it, not the owner; the owner can reverse it. See "Decision" in the record.
    Reviewed on 2026-12-26: `reviews/00025-guard-force-push-by-words-v1-review-9.md`. No critical or high finding, so the PRD is in `prds/done/`.
    For the triage of step 10: review 9, R1 to R15. R2, R3 and R4 allow a contrived force push that `a19a696` denied. R1 is new false denials.
->>> 12. Review the triage fixes, then release PRDs 00026 and 00029 from hold
+12. Review the triage fixes, then release PRDs 00026 and 00029 from hold DONE 2026-12-26.
    Why: the session of step 10 wrote these changes and did not review them. Use a fresh session.
    Do: run `/autopilot:review-work-completion` on PRD 00026 with `--since 21581c6`. Code to read: `e820a7a` (gateguard), `ceac3f6` (dispatcher) and `c45b469` (`eval`).
    No critical or high: `git mv` PRD 00026 to `prds/done/`.
    Do: review `deac2ac`, the design change of PRD 00029. No blocker: `git mv` PRD 00029 to `prds/backlog/`.
    - [x] Part 1, 2026-12-26: `reviews/00026-gate-destructive-commands-by-words-v1-review-3.md`. No critical or high finding, so PRD 00026 is in `prds/done/`.
-   - [ ] Part 2, 2026-12-26: two blockers with one cause, so PRD 00029 stays in `prds/hold/` and this step stays open. Record: the review log of `designs/00029-widen-edit-guard-coverage-v1-design.md`, dispatch 4, with a rule that closes the class.
-   Open: put that rule into the design, get it reviewed, then move PRD 00029 to `prds/backlog/`. PRDs 00027 and 00028 do not wait for it; 00030 does.
-13. Run the rest of the batch: PRDs 00027, 00028, 00029 and 00030
+   - [x] Part 2, 2026-12-26: the design of PRD 00029 is approved, so the PRD is in `prds/backlog/`. Record: the review log of `designs/00029-widen-edit-guard-coverage-v1-design.md`, dispatches 4 and 5.
+     Dispatch 4 found two blockers. An agent, not the owner, adopted the rule that closes them. Dispatch 5 found no blocker and five non-blockers, which are open in the log (N1 to N5).
+>>> 13. Run the rest of the batch: PRDs 00027, 00028, 00029 and 00030
    Why: 00027 waits for 00026 in `prds/done/`, 00028 for 00027, and 00030 for 00028 and 00029.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and the four PRDs are in `prds/done/` or the report names why one stayed. Then triage the batch as in step 10.

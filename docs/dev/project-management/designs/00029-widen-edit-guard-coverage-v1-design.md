@@ -18,7 +18,7 @@ Edits only:
 
 All four commands quote the script path: `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"` (three entries) and `python3 "${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py"`.
 
-In `test_hooks_json.py` three present tests pin the unquoted form and change with it: `test_every_registered_script_exists` takes the path from `shlex.split(command)[1]`; `test_pretooluse_registers_the_dispatcher_exactly_three_times` and `test_nag_sweep_fix_is_registered_under_posttooluse` expect the quoted strings. New `TestPluginPathWithASpace` copies `hooks/` to `<tmp>/plug in root/hooks`, replaces `${CLAUDE_PLUGIN_ROOT}` with that root in each command, runs it with `sh -c`, payload `{}` on stdin, expects exit 0. One more row sends a Write of `biome.json` to a dispatcher command and expects exit 2, so that a check really runs.
+In `test_hooks_json.py` three present tests pin the unquoted form and change with it: `test_every_registered_script_exists` takes the path from `shlex.split(command)[1]`; `test_pretooluse_registers_the_dispatcher_exactly_three_times` and `test_nag_sweep_fix_is_registered_under_posttooluse` expect the quoted strings. New `TestPluginPathWithASpace` copies `hooks/` to `<tmp>/plug in root/hooks`, replaces `${CLAUDE_PLUGIN_ROOT}` with that root in each command, runs it with `sh -c`, payload `{}` on stdin, expects exit 0. One more row sends a Write of `biome.json` to a dispatcher command and expects exit 2 and the text `BLOCKED: editing biome.json` on stderr, so that a check really runs (`python3` also exits with 2 when it cannot open the script).
 
 ### block_invisible_unicode.py
 
@@ -65,7 +65,7 @@ def added_markers(old_text: str, new_text: str) -> list[tuple[str, int]]:
 | `#!?\[expect(?=\s*\()` | `Rust #[expect(...)] / #![expect(...)]` | rust |
 | `#\s*type:\s*ignore` | `Python # type: ignore` | square |
 | `#\s*pyright:\s*ignore` | `Python # pyright: ignore` | square |
-| `#\s*mypy:\s*(?!ignore-errors[ \t]*=[ \t]*[Ff]alse)(?:ignore-errors\|disable-error-code\|ignore\|disable)` | `Python # mypy: ignore / disable` | assign |
+| `#\s*mypy:\s*(?:OFF[ \t]*,[ \t]*)*(?!OFF)(?:ignore-errors\|disable-error-code\|ignore\|disable)`, where `OFF` is `ignore-errors[ \t]*=[ \t]*[Ff]alse` | `Python # mypy: ignore / disable` | assign |
 | `#\s*(?i:noqa)` | `Python # noqa` | noqa |
 | `#\s*(?i:(?:ruff\|flake8):\s*noqa)` | `Python # ruff/flake8: noqa (file-level)` | noqa |
 | `#\s*ruff:\s*(?:file-ignore\|ignore\|disable)(?=\[)` | `Python # ruff: ignore / disable` | square |
@@ -110,15 +110,33 @@ Line styles. The line is the window up to the first newline (`eslint-block`: up 
 | style | list | items |
 |---|---|---|
 | noqa | `[ \t]*:[ \t]*` then the code run `[A-Za-z]+[0-9]+(?:[ \t,]+[A-Za-z]+[0-9]+)*`; no match means blanket | `[A-Za-z0-9]+`; later text is a reason |
-| nosec | after `[ \t]*:?`, cut at `#` or `--` | the unbroken run of ids at the start: from position 0, repeat `[ \t,]*(B[0-9]+\b)`; stop at the first other token, the rest is a reason; an empty run means blanket. A test name (`assert_used`) is never a code |
-| assign | a `# mypy: ignore-errors` marker is always blanket; after `(?:-error-code)?[ \t]*[:=]` (no match means blanket), cut at `#`, `//` or `--` | split on `,`, strip whitespace and quotes |
+| nosec | cut at the first `#` or `--` | each id, at any position and behind any separator: `(?<![A-Za-z0-9_])B[0-9]+(?![A-Za-z0-9_])`; other text is a reason. Without an id: the words `[A-Za-z0-9]*_[A-Za-z0-9_]*`, without duplicates, sorted and joined with one space to **one** code, so an old marker with only names covers only an equal set of names. With neither: blanket |
+| assign | a `# mypy:` marker whose match ends with `ignore-errors` is always blanket; after `(?:-error-code)?[ \t]*[:=]` (no match means blanket), cut at `#`, `//` or `--` | split on `,`, strip whitespace and quotes; a mypy item that is `OFF` in full is dropped |
 | eslint, eslint-block | cut at `--` or `*/` | split on `,`, strip whitespace and quotes |
 | biome | cut at `:` | split on whitespace, kept verbatim |
 | none | - | always empty |
 
 Blanket words: an item `all` (any style), `warnings` (Rust) or `*` (NOLINT) makes the set empty. An empty item list gives the empty set.
 
-`TestCodesOfAMarker` "three steps" per form (to blanket: deny; one more code: deny; one code less: pass), blanket forms: bare `# noqa`, bare `# type: ignore`, `eslint-disable-line` with no rule, `pylint: disable=all`, `#[allow(warnings)]`. Denied cases: `# nosec B602 - trusted input` to `# nosec - trusted input`; `nosec B602` to `nosec B602, B101`; `# nosec B602 check_input() validates` to `# nosec check_input() validates`; a multi-line `/* eslint-disable` list that loses all rules or gains one on its third line; `eslint-disable-line 'a'` to no rule; `biome-ignore lint/a/b(x): r` to `biome-ignore lint: r`; `@SuppressWarnings(value = "a")` to `@SuppressWarnings("all")`; the same with `(` on the next line or behind `/* c */`; `# type: ignore[a]` to `# type: ignore` followed by a line `[a]`; a Rust list with a nested comment that gains a code; bare `# noqa` to an over-long list; `# noqa: E501` to the same, then `,`, 2000 spaces, `F401`; `@SuppressWarnings("a,b")` to `@SuppressWarnings({"a", "b"})`; 10,000 markers on one line ends under the dispatcher deadline. Also tested: `# nosec B602 - validated by check_input` to `# nosec - validated by check_input` denied; `# mypy: ignore-errors=False` to `=True` denied; `#[allow (a)]` to `#[allow (a, b)]` denied; a marker moved to another line passes; of two markers with one label, one gets wider: denied with count 1. Passing cases: a `nosec B602` reason edit that names a function; a `nosec B602` reason-only edit; an unchanged `// NOLINT(build/c++11)`, `#[expect(dead_code, reason = "x",)]` and a Rust list with a `//` comment, each with the next line edited; `@SuppressWarnings(value = {"a", "b"})` to `@SuppressWarnings("a")`; reason-only edit after `--`; an unchanged unreadable marker; null `old_string`; adding `biome-ignore-end` and `NOLINTEND`. `/** @ts-ignore */` is denied.
+`TestCodesOfAMarker` "three steps" per form (to blanket: deny; one more code: deny; one code less: pass), blanket forms: bare `# noqa`, bare `# type: ignore`, `eslint-disable-line` with no rule, `pylint: disable=all`, `#[allow(warnings)]`. Denied cases: `# nosec B602 - trusted input` to `# nosec - trusted input`; `nosec B602` to `nosec B602, B101`; `# nosec B602 check_input() validates` to `# nosec check_input() validates`; a multi-line `/* eslint-disable` list that loses all rules or gains one on its third line; `eslint-disable-line 'a'` to no rule; `biome-ignore lint/a/b(x): r` to `biome-ignore lint: r`; `@SuppressWarnings(value = "a")` to `@SuppressWarnings("all")`; the same with `(` on the next line or behind `/* c */`; `# type: ignore[a]` to `# type: ignore` followed by a line `[a]`; a Rust list with a nested comment that gains a code; bare `# noqa` to an over-long list; `# noqa: E501` to the same, then `,`, 2000 spaces, `F401`; `@SuppressWarnings("a,b")` to `@SuppressWarnings({"a", "b"})`; 10,000 markers on one line ends under the dispatcher deadline. Also tested: `# nosec B602 - validated by check_input` to `# nosec - validated by check_input` denied; `# mypy: ignore-errors=False` to `=True` denied, and also with `, disable-error-code=misc` behind both; a new `# mypy: ignore-errors=False, disable-error-code=misc` denied; a new `# mypy: ignore-errors=False` passes, and so does adding `, ignore-errors=False` behind `disable-error-code=misc`; `#[allow (a)]` to `#[allow (a, b)]` denied; a marker moved to another line passes; of two markers with one label, one gets wider: denied with count 1. Passing cases: a `nosec B602` reason edit that names a function; a `nosec B602` reason-only edit; an unchanged `// NOLINT(build/c++11)`, `#[expect(dead_code, reason = "x",)]` and a Rust list with a `//` comment, each with the next line edited; `@SuppressWarnings(value = {"a", "b"})` to `@SuppressWarnings("a")`; reason-only edit after `--`; an unchanged unreadable marker; null `old_string`; adding `biome-ignore-end` and `NOLINTEND`. `/** @ts-ignore */` is denied.
+
+More `nosec` rows of `TestCodesOfAMarker` (the text after the marker word; "nothing" is the bare marker):
+
+| old | new | verdict |
+|---|---|---|
+| `[B602]`, ` [B602]` or ` (B602)` | nothing | deny |
+| `[B602]` | `[B602, B607]` | deny |
+| `[B602, B607]` | `[B602]` | pass |
+| ` B602` | `[B602]` | pass |
+| ` B602` | ` B602 and B607`, ` B602/B607` | deny |
+| ` - B602` | nothing | deny |
+| ` assert_used` | nothing | deny |
+| ` assert_used` | ` assert_used, B602`, ` assert_used, try_except_pass` | deny |
+| ` assert_used` | ` assert_used - reason` | pass |
+| nothing | ` assert_used`, ` B602` | pass |
+| ` - trusted input` | ` - validated input` | pass |
+| ` check_input() validates` | ` check_args() validates` | deny (price, see Risks) |
+| ` B602, assert_used` | ` assert_used` | deny (price, see Risks) |
 
 `added_markers`, per label: cancel old and new markers with equal results one for one, except that an over-long result never equals anything. After that, every unreadable new marker is added, and unreadable old markers cover nothing. For the rest: Sort the remaining new ones widest first (empty set first, then by size, descending). Give each the narrowest remaining old marker that covers it (old set empty, or new set non-empty and a subset of the old one; an empty old set counts as widest) and remove that old marker (among equally narrow ones the first in the old text; new markers of equal width go in text order). A new marker with no partner counts as added.
 
@@ -151,7 +169,9 @@ Payload -> dispatcher -> check. `protect_config`: path -> two lower-case names -
 
 - An Edit whose `old_string` and `new_string` hold only part of a marker (the codes without the marker word) shows no marker, so a widening made that way passes. The count-based check has the same limit.
 - A change of scope with equal codes (`eslint-disable-line x` to a file-wide `/* eslint-disable x */` in the same comment style, `biome-ignore` to `biome-ignore-all`) passes: the PRD compares codes only.
-- Group and glob codes: narrowing `lint` to `lint/x/y`, `bugprone-*` to `bugprone-foo` or `clippy::all` to one lint is denied (false denial). A bandit test name always reads as a reason, so `nosec assert_used` counts as blanket: widening it to `nosec`, or adding a name behind an id, passes. Changing `nosec B101` to `nosec assert_used` is denied. Narrow mypy `ignore-<option>` forms all read as blanket, so `ignore-missing-imports` to a bare `ignore` passes.
+- Group and glob codes: narrowing `lint` to `lint/x/y`, `bugprone-*` to `bugprone-foo` or `clippy::all` to one lint is denied (false denial). Narrow mypy `ignore-<option>` forms all read as blanket, so `ignore-missing-imports` to a bare `ignore` passes.
+- `nosec`, false denials (the price of reading names without a list of the bandit test names): in a marker without an id, an edit of a word with `_` in the reason (`check_input() validates` to `check_args() validates`) is denied, and so is the removal of one of two names. A change from an id to a name is denied, also when it covers less (`B101` to `assert_used`, `B602, assert_used` to `assert_used`).
+- `nosec`, widenings that pass: a name added behind an id (`B602` to `B602, assert_used`); a list that keeps only an id that bandit does not know (`B602, B9999` to `B9999`), which bandit reads as all codes; an id or name behind `--`, which the PRD calls a reason but bandit reads; a bandit name without `_` (nine in bandit 1.9.4, for example `pickle`, `md5` and `eval`), which reads as a reason. Bandit reads only the last code of a list without spaces (`B602,B607`); the check reads each one.
 - Greedy pairing can deny in a contrived set of overlapping code lists; it never allows more.
 - A marker whose list or line runs past 2000 characters is denied even when unchanged. An unreadable marker is denied when any of the 2000 characters after it change.
 - `only_version_pin` and the Write path of the marker check read the edited file whole, as they do today.
@@ -189,3 +209,12 @@ dispatch 4 (claude, 2026-12-26, plan step 12, reads `deac2ac` only): cardinal-si
 - non-blocker (open): ids behind another separator or word (`B602 and B607`, `B602/B607`, `- B602`) are not read, so a widening there passes. The rule above closes it.
 - non-blocker (open): `B602, assert_used` to `assert_used` covers less and is denied; Risks does not name it.
 - non-blocker (open): exit 2 alone does not prove that a check ran, because `python3` also exits with 2 when it cannot open the script. In the `biome.json` row of `TestPluginPathWithASpace`, also expect the text `BLOCKED: editing biome.json` on stderr.
+- changed 2026-12-26 after dispatch 4, by an agent under the gates of `~/.claude/AGENTS.md`, not in the words of the owner: the rule of dispatch 4 is in the design, with its test rows and its price in Risks. It closes blockers A and B and the three non-blockers of dispatch 4. Also closed: the `biome.json` row on stderr (attempt 1), and `ignore-errors=False` read per option (dispatch 3), except for N2 below.
+- Tested before it was written, in a scratch model against `_parse_nosec_comment` of bandit 1.9.4: 33 rows as wanted; in 36.9 million pairs of marker texts each widening that passes falls in a class that Risks names; the pairing is exact in 47,952 combinations.
+dispatch 5 (claude): cardinal-sin 0, blocker 0, non-blocker 5, question 0
+- Design APPROVED, 2026-12-26 (plan step 12). One reviewer with a fresh context read the design without this log against the PRD, and ran 88 rows in a model of its own with no mismatch. The five non-blockers are open; nothing was changed after the review.
+- non-blocker (open, N1, a close call for the reviewer): a name behind an id (`B602` to `B602, assert_used`) and a name without `_` (`pickle` to nothing) pass. Risks names both, but not that they depart from the PRD sentence "A marker that covers more than before counts as new". Not a blocker by its frequency: about 200 `nosec` comments with an id in local code, none with such a name. Proposed: a constant with the bandit test names.
+- non-blocker (open, N2): the `mypy` pattern skips only `ignore-errors=False` items. `ignore-errors=False, warn-unused-ignores, ignore-errors=True` and `ignore-errors=False, strict-equality, disable-error-code=misc` are denied today and pass in the design. Proposed: after an `OFF` item, skip each option without a marker word.
+- non-blocker (open, N3): in the `mypy` marker, each later option behind `disable-error-code=misc` reads as a code, so adding `disallow-untyped-defs` or `ignore-errors=0` is denied. A new `ignore_errors=False` (underscore) is denied. `ignore-missing-imports` to `ignore-errors` passes, as it does today.
+- non-blocker (open, N4): "newlines only in `paren`" must also name `rust`; a multi-line `#[allow(` list is readable. The test row with the `//` comment needs it. Say it for `nolint` too.
+- non-blocker (open, N5): `# noqa: E501` to `# noqa: E501F401` passes, and ruff reads both codes. Proposed: an optional separator in the code run.
