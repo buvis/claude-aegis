@@ -25,6 +25,8 @@ from shell_parse import (
     cuts_off_calls,
     feeds_unknown_reader,
     git_calls,
+    here_texts,
+    invocations,
     peel_words,
     read_commands,
     split_token_segments,
@@ -45,8 +47,8 @@ BLOCK_MSG = (
 
 # A separator or a newline. `>&` and `&>` are redirects, so their `&` is not one.
 _BREAK_RE = re.compile(r"(?<![<>])&(?!>)|[;|()\n]")
-# A `$(...)` that holds no other one.
-_SUBSTITUTION_RE = re.compile(r"\$\([^()]*\)")
+# What can be glued to a word in a text that was not parsed.
+_GLUE_RE = re.compile(r"[;&|()]")
 # A line continuation: an odd number of backslashes before the newline.
 _CONTINUATION_RE = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 
@@ -100,6 +102,8 @@ def is_force_push(command: str) -> bool:
         texts.append(command)
     if _substitutes_force_argument(reading.commands):
         return True
+    if _feeds_force_argument(reading.commands):
+        return True
     written = [*unread_here_texts(reading.commands)]
     if feeds_unknown_reader(reading.texts, reading.commands):
         written.extend(text for _, text in written_texts(reading.commands))
@@ -131,6 +135,19 @@ def _substitutes_force_argument(commands: Sequence[Command]) -> bool:
         command.parent in pushes and any(map(_is_force_argument, text.split()))
         for command, text in written_texts(commands)
     )
+
+
+def _feeds_force_argument(commands: Sequence[Command]) -> bool:
+    """True for `xargs git push <<< -f`: stdin gives git its arguments."""
+    for call in invocations(commands, "git"):
+        command = commands[call.command]
+        if "xargs" not in peel_words(command.words)[1]:
+            continue
+        stdin = [word for text in here_texts(command) for word in text.split()]
+        pushes = "push" in call.args or stdin[:1] == ["push"]
+        if pushes and any(map(_is_force_argument, stdin)):
+            return True
+    return False
 
 
 def _read_from_quoted_git(command: Command) -> list[Command] | None:
@@ -167,20 +184,9 @@ def _is_forced_by_tokens(text: str) -> bool:
     written or with the separators that touch a word set apart."""
     if not _mentions_push(text):
         return False
-    if _has_forced_segment(text) or _has_forced_segment(_set_apart(text)):
-        return True
-    # A substitution's parentheses would take the flag away from its `push`.
-    flat = text
-    for _ in range(8):  # bounded, so deep nesting stays within the hook timeout
-        flat, found = _SUBSTITUTION_RE.subn("x", flat)
-        if not found:
-            break
-    return flat != text and _has_forced_segment(_set_apart(flat))
-
-
-def _set_apart(text: str) -> str:
     # The newline stays, since it ends a comment.
-    return _BREAK_RE.sub(lambda m: " ;\n" if m[0] == "\n" else " ; ", text)
+    apart = _BREAK_RE.sub(lambda m: " ;\n" if m[0] == "\n" else " ; ", text)
+    return _has_forced_segment(text) or _has_forced_segment(apart)
 
 
 def _has_forced_segment(text: str) -> bool:
@@ -190,9 +196,13 @@ def _has_forced_segment(text: str) -> bool:
         # blocking on ambiguity would be noisy; allow it through.
         return False
     for segment in split_token_segments(tokens):
-        if not any(is_git_token(t) for t in segment) or "push" not in segment:
+        if "push" not in segment:
+            continue
+        if not any(is_git_token(_GLUE_RE.split(t)[-1]) for t in segment):
             continue
         push_args = segment[segment.index("push") + 1 :]
+        # Each word also up to its glue, so `--force;echo` counts as `--force`.
+        push_args += [_GLUE_RE.split(a, maxsplit=1)[0] for a in push_args]
         if is_forced_push(GitCall("push", tuple(push_args), 0)):
             return True
     return False

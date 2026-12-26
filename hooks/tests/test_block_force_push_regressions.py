@@ -92,10 +92,24 @@ DENIED.update(
         "substitution_before_flag_closing_a_subshell": (
             "a=(1); (cd r && git push origin $(git branch --show-current) --force)"
         ),
+        "arithmetic_before_glued_flag": (
+            "a=(1); git push origin HEAD~$((1)) --force;echo done"
+        ),
+        "quoted_parentheses_before_glued_flag": (
+            "a=(1); git push origin $(git log --format='%(x)' -1) --force;echo done"
+        ),
+        "glued_git_and_glued_flag": "a=(1);git push origin $(b) --force;x",
+        "xargs_flag_from_here_string": 'xargs git push <<< "-f"',
+        "xargs_flag_from_heredoc": "xargs git push origin <<EOF\n--force\nEOF",
+        "xargs_subcommand_from_heredoc": "xargs git <<EOF\npush -f\nEOF",
     },
 )
 
 ALLOWED = {
+    "xargs_plain_push_from_here_string": "xargs git push <<< origin",
+    "xargs_commit_message_on_stdin": (
+        "xargs git commit -F - <<EOF\nnever git push -f\nEOF"
+    ),
     "search_for_the_text": "echo git push -f | rg push",
     "write_to_a_file": "echo git push -f | cat > notes.txt",
     "plain_push_piped": "git push origin master 2>&1 | tail -5",

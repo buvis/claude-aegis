@@ -426,6 +426,12 @@ def _here_payloads(command: Command) -> Iterator[Sequence[str]]:
             yield (redirect.target,)
 
 
+def here_texts(command: Command) -> Iterator[str]:
+    """Each here-document and here-string that `command` reads."""
+    for parts in _here_payloads(command):
+        yield " ".join(parts)
+
+
 def _command_word(command: Command) -> tuple[str, Sequence[str]]:
     """The lower-case basename of the command word, and the words after it."""
     index, _ = peel_words(command.words)
