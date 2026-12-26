@@ -176,6 +176,10 @@ class TestCommitForms(unittest.TestCase):
         ("--work-tree value", 'f=(a); git --work-tree /r commit -m "fix(core): a" -s'),
         ("git by its path", 'f=(a); /usr/bin/git commit -m "fix(core): a" -s'),
         (
+            "wrapper directory argument that ends in /git",
+            'f=(a); env -C /home/u/git git commit -m "fix(core): a" -s',
+        ),
+        (
             "apostrophe in a comment",
             'a=(1) # don\'t\ngit commit -m "fix(core): a" -s',
         ),
