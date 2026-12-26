@@ -125,6 +125,8 @@ class TestCommitForms(unittest.TestCase):
         ),
         ("-nm group", 'git commit -nm "wip"', "wip"),
         ("empty first message", 'git commit -m "" -m "wip"', "wip"),
+        ("double-quoted prefix only", 'git commit -m "fix:"', "fix:"),
+        ("single-quoted prefix only", "git commit -m 'feat:'", "feat:"),
     ]
 
     FORBIDDEN_TRAILER = [
@@ -142,6 +144,32 @@ class TestCommitForms(unittest.TestCase):
         (
             "-s in the second commit",
             'git commit -m "fix: a" && git commit -m "fix: b" -s',
+        ),
+        # Coarsely read commands with a separator inside the quoted message.
+        (
+            "--trailer after an array, parenthesis in the message",
+            'files=(a b); git commit -m "fix(core): a" --trailer "Co-Authored-By: x"',
+        ),
+        (
+            "-s after an array, parenthesis in the message",
+            'files=(a b); git commit -m "fix(core): a" -s',
+        ),
+        (
+            "open quote in --trailer, parenthesis in the message",
+            'git commit -m "fix(core): a" --trailer "Co-Authored-By: x',
+        ),
+        ("-s after an array, ; in the message", 'f=(a); git commit -m "fix: a; b" -s'),
+        (
+            "--signoff after an array, | in the message",
+            'f=(a); git commit -m "fix: a | b" --signoff',
+        ),
+        (
+            "--trailer after an array, newline in the message",
+            'f=(a); git commit -m "fix: a\n\nbody" --trailer "Signed-off-by: y"',
+        ),
+        (
+            "--trailer after a function, & in the message",
+            'f() { :; }; git commit -m "fix: a & b" --trailer "Generated-by: z"',
         ),
     ]
 
@@ -163,6 +191,20 @@ class TestCommitForms(unittest.TestCase):
         ("commit as a name prefix", "git commit-tree -m wip HEAD"),
         ("commit in quoted text", "echo 'git commit -m wip'"),
         ("empty command", ""),
+        # Coarsely read, separator in the message, nothing forbidden.
+        ("array, ; in a good message", 'files=(a b); git commit -m "fix(core): a; b"'),
+        (
+            "array, | and newline, harmless trailer",
+            'files=(a b); git commit -m "fix: a | b\n\nbody" --trailer "Refs: 12"',
+        ),
+        (
+            "function, & in a good message, -S and --no-signoff",
+            'f() { :; }; git commit -S -m "fix(core): a & b" --no-signoff',
+        ),
+        (
+            "open quote in a harmless trailer",
+            'git commit -m "fix(core): a; b" --trailer "Refs: 12',
+        ),
     ]
 
     # (subtest name, words after `commit`, message values)
