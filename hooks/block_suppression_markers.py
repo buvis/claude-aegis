@@ -5,8 +5,11 @@ type-checker suppression markers. Policy is to fix the root cause.
 Policy: aegis/rules/coding-style.md (Warnings section).
 Exit 0 = allow, Exit 2 = block."""
 
+from __future__ import annotations
+
 import re
 import sys
+from collections import Counter
 
 from _common import WORKING_DOC_EXTENSIONS, allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
@@ -16,58 +19,244 @@ _HOOK_ID = "block_suppression_markers"
 # This mypy setting switches a suppression off, so it is not a marker.
 _MYPY_OFF = r"ignore-errors[ \t]*=[ \t]*[Ff]alse"
 
+# (pattern, label, style). The style tells how the codes behind the marker are read.
 # Letter case is ignored only for noqa: the other tools accept one case only.
 SUPPRESSION_PATTERNS = [
-    (r"#!?\[allow(?=\s*\()", "Rust #[allow(...)] / #![allow(...)]"),
-    (r"#!?\[expect(?=\s*\()", "Rust #[expect(...)] / #![expect(...)]"),
-    (r"#\s*type:\s*ignore", "Python # type: ignore"),
-    (r"#\s*pyright:\s*ignore", "Python # pyright: ignore"),
+    (r"#!?\[allow(?=\s*\()", "Rust #[allow(...)] / #![allow(...)]", "rust"),
+    (r"#!?\[expect(?=\s*\()", "Rust #[expect(...)] / #![expect(...)]", "rust"),
+    (r"#\s*type:\s*ignore", "Python # type: ignore", "square"),
+    (r"#\s*pyright:\s*ignore", "Python # pyright: ignore", "square"),
     (
         rf"#\s*mypy:\s*(?:{_MYPY_OFF}[ \t]*,[ \t]*)*(?!{_MYPY_OFF})"
         r"(?:ignore-errors|disable-error-code|ignore|disable)",
         "Python # mypy: ignore / disable",
+        "assign",
     ),
-    (r"#\s*(?i:noqa)", "Python # noqa"),
-    (r"#\s*(?i:(?:ruff|flake8):\s*noqa)", "Python # ruff/flake8: noqa (file-level)"),
-    (r"#\s*ruff:\s*(?:file-ignore|ignore|disable)(?=\[)", "Python # ruff: ignore / disable"),
-    (r"#\s*pylint:\s*disable(?:-next|-line)?", "Python # pylint: disable"),
-    (r"#\s*nosec", "Python # nosec (bandit)"),
-    (r"//\s*eslint-disable(?:-next-line|-line)?", "JS/TS // eslint-disable"),
-    (r"/\*\s*eslint-disable(?:-next-line|-line)?", "JS/TS /* eslint-disable */"),
-    (r"//\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS // biome-ignore"),
-    (r"/\*\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS /* biome-ignore */"),
-    (r"(?://|/\*+)\s*@ts-ignore|^[ \t]*(?:\*[ \t]*)?@ts-ignore", "TS // @ts-ignore"),
-    (r"//\s*@ts-nocheck", "TS // @ts-nocheck"),
+    (r"#\s*(?i:noqa)", "Python # noqa", "noqa"),
+    (r"#\s*(?i:(?:ruff|flake8):\s*noqa)", "Python # ruff/flake8: noqa (file-level)", "noqa"),
+    (
+        r"#\s*ruff:\s*(?:file-ignore|ignore|disable)(?=\[)",
+        "Python # ruff: ignore / disable",
+        "square",
+    ),
+    (r"#\s*pylint:\s*disable(?:-next|-line)?", "Python # pylint: disable", "assign"),
+    (r"#\s*nosec", "Python # nosec (bandit)", "nosec"),
+    (r"//\s*eslint-disable(?:-next-line|-line)?", "JS/TS // eslint-disable", "eslint"),
+    (
+        r"/\*\s*eslint-disable(?:-next-line|-line)?",
+        "JS/TS /* eslint-disable */",
+        "eslint-block",
+    ),
+    (r"//\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS // biome-ignore", "biome"),
+    (r"/\*\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS /* biome-ignore */", "biome"),
+    (r"(?://|/\*+)\s*@ts-ignore|^[ \t]*(?:\*[ \t]*)?@ts-ignore", "TS // @ts-ignore", "none"),
+    (r"//\s*@ts-nocheck", "TS // @ts-nocheck", "none"),
     (
         r"(?://|/\*+)\s*@ts-expect-error|^[ \t]*(?:\*[ \t]*)?@ts-expect-error",
         "TS // @ts-expect-error",
+        "none",
     ),
-    (r"@SuppressWarnings", "Java @SuppressWarnings"),
-    (r"@(?:file:)?Suppress\b", "Kotlin @Suppress"),
-    (r"//\s*nolint", "Go //nolint"),
-    (r"(?://|/\*)\s*NOLINT(?!END)(?:NEXTLINE|BEGIN)?", "C/C++ // NOLINT"),
+    (r"@SuppressWarnings", "Java @SuppressWarnings", "paren"),
+    (r"@(?:file:)?Suppress\b", "Kotlin @Suppress", "paren"),
+    (r"//\s*nolint", "Go //nolint", "assign"),
+    (r"(?://|/\*)\s*NOLINT(?!END)(?:NEXTLINE|BEGIN)?", "C/C++ // NOLINT", "nolint"),
 ]
 
+# The codes of a marker are read from this many characters behind it, no more.
+LIST_LIMIT = 2000
 
-def count_markers(text: str) -> dict[str, int]:
+# Besides "all", these items make a marker cover all codes.
+_BLANKET_WORDS = {"rust": {"warnings"}, "nolint": {"*"}}
+
+# Bracket styles: the gap that may stand before the opener, and the opener.
+_OPENERS = {
+    "square": (r"[ \t]*", "["),
+    "rust": (r"\s*", "("),
+    "paren": (r"\s*", "("),
+    "nolint": ("", "("),
+}
+
+# The list grammar: for each state, the tokens that may follow, in the order to
+# try them, and the state that each one leads to.
+_STEPS = {
+    "start": {"prefix": "value", "{": "open", "item": "item", "close": ""},
+    "value": {"{": "open", "item": "item", "close": ""},
+    "item": {",": "comma", "close": ""},
+    "comma": {"reason": "reason", "item": "item", "close": ""},
+    "open": {"item": "inner", "}": "shut"},
+    "inner": {",": "open", "}": "shut"},
+    "shut": {",": "tail", "close": ""},
+    "tail": {"reason": "reason"},
+    "reason": {",": "last", "close": ""},
+    "last": {"close": ""},
+}
+
+_CODE_CHAR = r"[A-Za-z0-9_.:*/+-]"
+
+
+def _list_tokens(style: str) -> dict[str, re.Pattern[str]]:
+    r"""The tokens of a bracket list. A token that the window cuts off matches up to \Z."""
+    blank = r"[ \t]" if style == "square" else r"\s"
+    space = rf"{blank}+"
+    bare = rf"{_CODE_CHAR}+"
+    if style in ("rust", "paren"):  # in code, a comment is not part of a name
+        bare = rf"(?:(?!/[/*]){_CODE_CHAR})+"
+    if style == "rust":
+        space += r"|//[^\n]*|/\Z"
+    tokens = {
+        "space": space,
+        "reason": rf'reason{blank}*={blank}*(?:"[^"\\]*(?:"|\Z)|\Z)',
+        "item": rf"\"{_CODE_CHAR}+\"|'{_CODE_CHAR}+'|[\"']{_CODE_CHAR}*\Z|{bare}",
+        "{": r"\{",
+        "}": r"\}",
+        ",": ",",
+        "close": r"\]" if style == "square" else r"\)",
+    }
+    if style == "paren":
+        tokens["prefix"] = r"(?:value|names)\s*="
+    return {name: re.compile(pattern) for name, pattern in tokens.items()}
+
+
+_TOKENS = {style: _list_tokens(style) for style in _OPENERS}
+
+
+def _read_brackets(style: str, window: str) -> list[str] | str:
+    """The items of a bracket list, or a str when the list is unreadable."""
+    unfinished = "" if len(window) == LIST_LIMIT else window
+    gap, opener = _OPENERS[style]
+    pos = re.match(gap, window).end()
+    if pos == LIST_LIMIT:
+        return unfinished
+    if style == "paren" and window.startswith(("/*", "//"), pos):
+        return window
+    if not window.startswith(opener, pos):
+        return []
+    pos += 1
+    tokens = _TOKENS[style]
+    state = "start"
+    items = []
+    while pos < len(window):
+        if space := tokens["space"].match(window, pos):
+            pos = space.end()
+            continue
+        for name, after in _STEPS[state].items():
+            if name in tokens and (token := tokens[name].match(window, pos)):
+                break
+        else:
+            return window
+        if name == "close":
+            return items
+        if name == "item":
+            items.append(token.group().strip("\"'"))
+        pos = token.end()
+        state = after
+    return unfinished
+
+
+def _read_line(marker: str, style: str, window: str) -> list[str] | str:
+    """The items on the line behind the marker; the empty string if it is over-long."""
+    end = re.search(r"\*/|--" if style == "eslint-block" else r"\n", window)
+    if not end and len(window) == LIST_LIMIT:
+        return ""
+    line = window[: end.start()] if end else window
+    if style == "noqa":
+        run = re.match(
+            r"[ \t]*:[ \t]*([A-Za-z]+[0-9]+(?:[ \t,]+[A-Za-z]+[0-9]+)*)", line
+        )
+        return re.findall(r"[A-Za-z0-9]+", run[1]) if run else []
+    if style == "nosec":
+        line = re.split(r"#|--", line)[0]
+        ids = re.findall(r"(?<![A-Za-z0-9_])B[0-9]+(?![A-Za-z0-9_])", line)
+        # A test name looks like a word of the reason, so all names are one code.
+        names = " ".join(sorted(set(re.findall(r"[A-Za-z0-9]*_[A-Za-z0-9_]*", line))))
+        return ids or ([names] if names else [])
+    if style == "biome":
+        return line.split(":")[0].split()
+    if style == "assign":
+        sign = re.match(r"(?:-error-code)?[ \t]*[:=]", line)
+        if marker.endswith("ignore-errors") or not sign:
+            return []
+        line = re.split(r"#|//|--", line[sign.end() :])[0]
+    else:
+        line = re.split(r"--|\*/", line)[0]
+    items = [item.strip(" \t\r\n\"'") for item in line.split(",")]
+    return [item for item in items if item and not re.fullmatch(_MYPY_OFF, item)]
+
+
+def _read_codes(marker: str, style: str, window: str) -> frozenset[str] | str:
+    if style == "none":
+        return frozenset()
+    if style in _OPENERS:
+        items = _read_brackets(style, window)
+    else:
+        items = _read_line(marker, style, window)
+    if isinstance(items, str):
+        return items
+    blanket = {"all"} | _BLANKET_WORDS.get(style, set())
+    return frozenset() if blanket & set(items) else frozenset(items)
+
+
+def find_markers(text: str) -> list[tuple[str, frozenset[str] | str]]:
+    """Each marker of the text as (label, codes).
+
+    An empty set means all codes. A str is an unreadable list: the text behind
+    the marker, or the empty string when the list is longer than LIST_LIMIT."""
     if not text:
-        return {}
-    out = {}
-    for pattern, label in SUPPRESSION_PATTERNS:
-        n = len(re.findall(pattern, text, re.MULTILINE))
-        if n:
-            out[label] = n
-    return out
+        return []
+    return [
+        (label, _read_codes(m.group(), style, text[m.end() : m.end() + LIST_LIMIT]))
+        for pattern, label, style in SUPPRESSION_PATTERNS
+        for m in re.finditer(pattern, text, re.MULTILINE)
+    ]
 
 
-def diff_added(old_text: str, new_text: str) -> list[tuple[str, int]]:
-    old = count_markers(old_text)
-    new = count_markers(new_text)
+def _without_equals(
+    markers: list[frozenset[str] | str], others: list[frozenset[str] | str]
+) -> list[frozenset[str] | str]:
+    """The markers that have no equal partner in others. Over-long ones never have one."""
+    partners = Counter(others)
+    left = []
+    for codes in markers:
+        if codes != "" and partners[codes] > 0:
+            partners[codes] -= 1
+        else:
+            left.append(codes)
+    return left
+
+
+def _width(codes: frozenset[str]) -> float:
+    return len(codes) or float("inf")
+
+
+def _count_uncovered(old: list[frozenset[str] | str], new: list[frozenset[str] | str]) -> int:
+    """The number of new markers of one label that no old marker covers."""
+    old_left, new_left = _without_equals(old, new), _without_equals(new, old)
+    covers = sorted((c for c in old_left if not isinstance(c, str)), key=_width)
+    readable = sorted(
+        (c for c in new_left if not isinstance(c, str)), key=_width, reverse=True
+    )
+    count = len(new_left) - len(readable)
+    for codes in readable:
+        for i, cover in enumerate(covers):
+            if not cover or (codes and codes <= cover):
+                del covers[i]
+                break
+        else:
+            count += 1
+    return count
+
+
+def added_markers(old_text: str, new_text: str) -> list[tuple[str, int]]:
+    """(label, count) of the new markers that no old marker covers, in pattern order."""
+    old, new = find_markers(old_text), find_markers(new_text)
     added = []
-    for label, n in new.items():
-        delta = n - old.get(label, 0)
-        if delta > 0:
-            added.append((label, delta))
+    for label in dict.fromkeys(label for label, _ in new):
+        n = _count_uncovered(
+            [codes for name, codes in old if name == label],
+            [codes for name, codes in new if name == label],
+        )
+        if n:
+            added.append((label, n))
     return added
 
 
@@ -86,11 +275,13 @@ def main() -> None:
     additions: list[tuple[str, int, str]] = []
 
     if tool == "Edit":
-        for label, n in diff_added(inp.get("old_string", ""), inp.get("new_string", "")):
+        for label, n in added_markers(inp.get("old_string", ""), inp.get("new_string", "")):
             additions.append((label, n, "Edit"))
     elif tool == "MultiEdit":
         for i, edit in enumerate(inp.get("edits", [])):
-            for label, n in diff_added(edit.get("old_string", ""), edit.get("new_string", "")):
+            for label, n in added_markers(
+                edit.get("old_string", ""), edit.get("new_string", "")
+            ):
                 additions.append((label, n, f"MultiEdit edit #{i + 1}"))
     elif tool == "Write":
         new_text = inp.get("content", "")
@@ -103,7 +294,7 @@ def main() -> None:
                 old_text = f.read()
         except (OSError, ValueError):
             pass
-        for label, n in diff_added(old_text, new_text):
+        for label, n in added_markers(old_text, new_text):
             additions.append((label, n, "Write"))
     else:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
