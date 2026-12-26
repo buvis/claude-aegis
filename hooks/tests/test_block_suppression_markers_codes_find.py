@@ -31,16 +31,13 @@ from test_block_suppression_markers import (
     TS_IGNORE,
     TS_NOCHECK,
     TYPE_IGNORE,
+    java,
     marker,
 )
 
 LIST_LIMIT = 2000
 TAIL = "\nx = 1\n"
 LONG = "long-code-" * 12  # one code of 120 characters
-
-
-def java(arguments: str) -> str:
-    return marker("SuppressWarnings" + arguments, "@")
 
 
 class TestFindMarkers(unittest.TestCase):

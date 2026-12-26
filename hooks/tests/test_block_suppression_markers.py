@@ -289,6 +289,23 @@ def write_payload(file_path: str, content: str) -> dict:
     return {"tool_name": "Write", "tool_input": {"file_path": file_path, "content": content}}
 
 
+def java(arguments: str) -> str:
+    return marker("SuppressWarnings" + arguments, "@")
+
+
+def in_code(form: str) -> str:
+    return f"a = 1  {form}\nb = 2\n"
+
+
+def verdict(payload: dict) -> tuple[int, list[tuple[str, int]]]:
+    """The exit code, and each (label, count) that the block message lists."""
+    code, _, err = block_suppression_markers.run(payload)
+    if code == 2 and "BLOCKED" not in err:
+        raise AssertionError(f"denied without a block message: {err!r}")
+    found = re.findall(r"^  \+ (.+) \(x(\d+), in [^)]+\)$", err, re.MULTILINE)
+    return code, [(label, int(count)) for label, count in found]
+
+
 class TestRunParity(unittest.TestCase):
     """run(payload) must match the subprocess path byte for byte."""
 
@@ -369,25 +386,19 @@ CLANG_TIDY = "C/C++ " + marker(" NOLINT", "//")
 class TestFormsOfEachLinter(unittest.TestCase):
     """Each form that a linter accepts is a marker; its near misses are not."""
 
-    def verdict(self, payload: dict) -> tuple[int, list[tuple[str, int]]]:
-        """The exit code, and each (label, count) that the block message lists."""
-        code, _, err = block_suppression_markers.run(payload)
-        found = re.findall(r"^  \+ (.+) \(x(\d+), in [^)]+\)$", err, re.MULTILINE)
-        return code, [(label, int(count)) for label, count in found]
-
     def assert_blocked(self, label: str, forms: list[str]) -> None:
         """Each form blocks; a one-line form also blocks indented and after code."""
         for form in forms:
             leads = [""] if "\n" in form else ["", "    ", "\t", "x = 1  ", "foo(); "]
             for lead in leads:
                 with self.subTest(form=lead + form):
-                    got = self.verdict(edit("a\nb\n", f"a\n{lead}{form}\nb\n"))
+                    got = verdict(edit("a\nb\n", f"a\n{lead}{form}\nb\n"))
                     self.assertEqual(got, (2, [(label, 1)]))
 
     def assert_allowed(self, texts: list[str]) -> None:
         for text in texts:
             with self.subTest(text=text):
-                got = self.verdict(edit("a\nb\n", f"a\n{text}\nb\n"))
+                got = verdict(edit("a\nb\n", f"a\n{text}\nb\n"))
                 self.assertEqual(got, (0, []))
 
     def test_noqa_blocks_in_each_letter_case(self) -> None:
@@ -603,10 +614,10 @@ class TestFormsOfEachLinter(unittest.TestCase):
             ]
         )
         self.assertEqual(
-            self.verdict(edit("", text)),
+            verdict(edit("", text)),
             (2, [(RUST_EXPECT, 1), (NOQA, 2), (TS_IGNORE, 2), (KOTLIN, 1)]),
         )
-        self.assertEqual(self.verdict(edit(text, "")), (0, []))
+        self.assertEqual(verdict(edit(text, "")), (0, []))
 
     def test_multiedit_blocks_a_marker_in_any_of_its_edits(self) -> None:
         clean = {"old_string": "x = 1", "new_string": "x = 2"}
@@ -614,7 +625,7 @@ class TestFormsOfEachLinter(unittest.TestCase):
         for edits in ([clean, marked], [marked, clean]):
             with self.subTest(edits=edits):
                 tool_input = {"file_path": "app.py", "edits": edits}
-                got = self.verdict({"tool_name": "MultiEdit", "tool_input": tool_input})
+                got = verdict({"tool_name": "MultiEdit", "tool_input": tool_input})
                 self.assertEqual(got, (2, [(NOQA, 1)]))
 
     def test_write_counts_only_the_markers_that_the_file_did_not_have(self) -> None:
@@ -622,8 +633,8 @@ class TestFormsOfEachLinter(unittest.TestCase):
             path = Path(tmp) / "module.py"
             old = "x = 1  " + marker(" NOQA") + "\n"
             path.write_text(old, encoding="utf-8")
-            kept = self.verdict(write_payload(str(path), "import os\n" + old))
-            added = self.verdict(write_payload(str(path), old + old))
+            kept = verdict(write_payload(str(path), "import os\n" + old))
+            added = verdict(write_payload(str(path), old + old))
         self.assertEqual(kept, (0, []))
         self.assertEqual(added, (2, [(NOQA, 1)]))
 

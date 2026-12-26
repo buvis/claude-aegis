@@ -4,14 +4,10 @@ A marker that covers more than before is new; one that covers less is not.
 Marker strings are assembled with ``marker()``, see test_block_suppression_markers.
 """
 
-import re
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
-import block_suppression_markers
 from test_block_suppression_markers import (
     BIOME_LINE,
     CLANG_TIDY,
@@ -32,31 +28,19 @@ from test_block_suppression_markers import (
     TS_IGNORE,
     TYPE_IGNORE,
     edit,
+    in_code,
+    java,
     marker,
     run_hook,
+    verdict,
     write_payload,
 )
 
 ALLOWED = (0, [])
 
 
-def java(arguments: str) -> str:
-    return marker("SuppressWarnings" + arguments, "@")
-
-
 def nosec(rest: str) -> str:
     return marker(" nosec" + rest)
-
-
-def in_code(form: str) -> str:
-    return f"a = 1  {form}\nb = 2\n"
-
-
-def verdict(payload: dict) -> tuple[int, list[tuple[str, int]]]:
-    """The exit code, and each (label, count) that the block message lists."""
-    code, _, err = block_suppression_markers.run(payload)
-    found = re.findall(r"^  \+ (.+) \(x(\d+), in [^)]+\)$", err, re.MULTILINE)
-    return code, [(label, int(count)) for label, count in found]
 
 
 class TestCodesOfAMarker(unittest.TestCase):

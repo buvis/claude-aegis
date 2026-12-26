@@ -3,7 +3,6 @@
 Marker strings are assembled with ``marker()``, see test_block_suppression_markers.
 """
 
-import re
 import sys
 import tempfile
 import unittest
@@ -17,28 +16,17 @@ from test_block_suppression_markers import (
     NOQA,
     RUFF,
     edit,
+    in_code,
     marker,
+    verdict,
 )
 
 ALLOWED = (0, [])
 NOQA_FORMS = ((NOQA, " noqa: "), (FILE_NOQA, " ruff: noqa: "))
 
 
-def in_code(form: str) -> str:
-    return f"a = 1  {form}\nb = 2\n"
-
-
 def mypy(options: str) -> str:
     return marker(" mypy: " + options)
-
-
-def verdict(payload: dict) -> tuple[int, list[tuple[str, int]]]:
-    """The exit code, and each (label, count) that the block message lists."""
-    code, _, err = block_suppression_markers.run(payload)
-    if code == 2 and "BLOCKED" not in err:
-        raise AssertionError(f"denied without a block message: {err!r}")
-    found = re.findall(r"^  \+ (.+) \(x(\d+), in [^)]+\)$", err, re.MULTILINE)
-    return code, [(label, int(count)) for label, count in found]
 
 
 class VerdictCase(unittest.TestCase):
