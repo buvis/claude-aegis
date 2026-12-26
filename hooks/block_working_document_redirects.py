@@ -42,9 +42,9 @@ Policy: aegis/rules/working-documents.md."""
 
 def _names_working_dir(path: str) -> bool:
     """True if a write to `path` lands in these directories, however it is spelled."""
-    # normpath would resolve `..` through a substitution, so the path with only
-    # `//` and `/./` collapsed counts too.
-    if ("$" in path or "`" in path) and _WORKING_DIR.search(
+    # normpath would resolve `..` through a substitution or a brace word, so the
+    # path with only `//` and `/./` collapsed counts too.
+    if ("$" in path or "`" in path or "{" in path) and _WORKING_DIR.search(
         re.sub(r"/(?:\.?/)+", "/", path)
     ):
         return True
