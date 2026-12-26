@@ -13,24 +13,39 @@ from lib.hook_flags import emit, is_disabled
 
 _HOOK_ID = "block_suppression_markers"
 
+# This mypy setting switches a suppression off, so it is not a marker.
+_MYPY_OFF = r"ignore-errors[ \t]*=[ \t]*[Ff]alse"
+
+# Letter case is ignored only for noqa: the other tools accept one case only.
 SUPPRESSION_PATTERNS = [
-    (r"#!?\[allow\(", "Rust #[allow(...)] / #![allow(...)]"),
+    (r"#!?\[allow(?=\s*\()", "Rust #[allow(...)] / #![allow(...)]"),
+    (r"#!?\[expect(?=\s*\()", "Rust #[expect(...)] / #![expect(...)]"),
     (r"#\s*type:\s*ignore", "Python # type: ignore"),
     (r"#\s*pyright:\s*ignore", "Python # pyright: ignore"),
-    (r"#\s*mypy:\s*(?:ignore|disable)", "Python # mypy: ignore / disable"),
-    (r"#\s*noqa", "Python # noqa"),
-    (r"#\s*(?:ruff|flake8):\s*noqa", "Python # ruff/flake8: noqa (file-level)"),
-    (r"#\s*pylint:\s*disable", "Python # pylint: disable"),
+    (
+        rf"#\s*mypy:\s*(?:{_MYPY_OFF}[ \t]*,[ \t]*)*(?!{_MYPY_OFF})"
+        r"(?:ignore-errors|disable-error-code|ignore|disable)",
+        "Python # mypy: ignore / disable",
+    ),
+    (r"#\s*(?i:noqa)", "Python # noqa"),
+    (r"#\s*(?i:(?:ruff|flake8):\s*noqa)", "Python # ruff/flake8: noqa (file-level)"),
+    (r"#\s*ruff:\s*(?:file-ignore|ignore|disable)(?=\[)", "Python # ruff: ignore / disable"),
+    (r"#\s*pylint:\s*disable(?:-next|-line)?", "Python # pylint: disable"),
     (r"#\s*nosec", "Python # nosec (bandit)"),
-    (r"//\s*eslint-disable", "JS/TS // eslint-disable"),
-    (r"/\*\s*eslint-disable", "JS/TS /* eslint-disable */"),
-    (r"//\s*biome-ignore", "JS/TS // biome-ignore"),
-    (r"//\s*@ts-ignore", "TS // @ts-ignore"),
+    (r"//\s*eslint-disable(?:-next-line|-line)?", "JS/TS // eslint-disable"),
+    (r"/\*\s*eslint-disable(?:-next-line|-line)?", "JS/TS /* eslint-disable */"),
+    (r"//\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS // biome-ignore"),
+    (r"/\*\s*biome-ignore(?!-end)(?:-all|-start)?", "JS/TS /* biome-ignore */"),
+    (r"(?://|/\*+)\s*@ts-ignore|^[ \t]*(?:\*[ \t]*)?@ts-ignore", "TS // @ts-ignore"),
     (r"//\s*@ts-nocheck", "TS // @ts-nocheck"),
-    (r"//\s*@ts-expect-error", "TS // @ts-expect-error"),
+    (
+        r"(?://|/\*+)\s*@ts-expect-error|^[ \t]*(?:\*[ \t]*)?@ts-expect-error",
+        "TS // @ts-expect-error",
+    ),
     (r"@SuppressWarnings", "Java @SuppressWarnings"),
+    (r"@(?:file:)?Suppress\b", "Kotlin @Suppress"),
     (r"//\s*nolint", "Go //nolint"),
-    (r"//\s*NOLINT", "C/C++ // NOLINT"),
+    (r"(?://|/\*)\s*NOLINT(?!END)(?:NEXTLINE|BEGIN)?", "C/C++ // NOLINT"),
 ]
 
 
@@ -39,7 +54,7 @@ def count_markers(text: str) -> dict[str, int]:
         return {}
     out = {}
     for pattern, label in SUPPRESSION_PATTERNS:
-        n = len(re.findall(pattern, text))
+        n = len(re.findall(pattern, text, re.MULTILINE))
         if n:
             out[label] = n
     return out
