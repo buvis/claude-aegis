@@ -1,0 +1,194 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The commit check misses real commits in unreadable commands (arrays, functions), which the old regex caught. The coarse reading splits at \"$(\" and at spaces inside quotes. Verified: `a=(x); git -C $(pwd) commit` gives no commit call, and `a=(x); git -c user.name='a b' commit` gives subcommand \"a\", so a bad -m message now passes. The design's accepted losses do not list this. Fix: also apply the old git..commit regex to reading.coarse_texts, here and in hooks/nag_sweep_fix.py:32",
+    "file": "hooks/validate_commit_msg.py:94",
+    "reason": "single-voice; confirmed by execution, but the PRD fixes the rule (one record of git_calls has the subcommand commit)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Writes the shell would run are now allowed, though the spec only allows here-documents that no shell reads. Examples: `source /dev/stdin <<'EOF'`, `. /dev/stdin <<'EOF'`, `su <<'EOF'`, `at now <<'EOF'`, `(bash) <<'EOF'`, `{ bash; } <<'EOF'` with a redirect into a guarded tree in the body, and echo of that write piped into `{ bash; }`. `read_commands` reads none of these. gateguard already treats `su`, `at`, `batch`, `parallel` and `crontab` as input runners (hooks/gateguard_fact_force.py:108). The commit check shares the gap (traced in code, not run)",
+    "file": "hooks/shell_parse.py:443",
+    "reason": "single-voice; the design lists these shapes as accepted losses"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The PRD permits changes only to four existing `_is_blocked` calls. Restore the original sampled tests, BOM tests, malformed-input tests and subprocess helper. Keep additional coverage separate.",
+    "file": "hooks/tests/test_block_invisible_unicode.py:66",
+    "reason": "original base tests with only the four permitted replacements pass against HEAD, so no verdict changed; same defect as R18"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The redirect tests omit the promised combination of quoted redirect text with an escaped quote, comment or unrelated here-document. Add allow cases for all three combinations.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:399",
+    "reason": "single-voice; the three combinations give the right verdict at HEAD (probed)"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both commit messages in the mixed-command regression test are invalid. The test can pass by validating the inert message alone. Remove the message flag from the inert example so only the real commit supplies an invalid message.",
+    "file": "hooks/tests/test_validate_commit_msg.py:276",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`refusal_reason` treats every decision other than `allow` as a refusal. Require an explicit `deny` before accepting a refusal reason, so an `ask` decision cannot satisfy a denial assertion.",
+    "file": "hooks/tests/test_scan_time.py:124",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Three tests rebuild the same sequence of 70 harmless payloads. Extract one shared fixture for the reader-limit cases.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:483",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_verdict` says coarse commands receive only text checks, although both record checks also inspect them. Correct the comment to describe the additional text checks.",
+    "file": "hooks/block_working_document_redirects.py:39",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The changelog promises unconditional relief from quoted-text denials and scan timeouts. Qualify these claims to reflect the documented nested-echo and repeated-checkout exceptions.",
+    "file": "CHANGELOG.md:28",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay reports 17 Unicode tests passing against a base that lacks `BLOCKED_RE`. Run the overlaid `TestIsBlocked` class with unittest against the base and inspect individual subtest failures and the imported module path.",
+    "file": "hooks/tests/test_block_invisible_unicode.py:66",
+    "reason": "resolved: the unittest replay fails at the base; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay reports 20 redirect tests passing against the base, including the two intended false-denial fixes. Run `test_allows_here_document_body_written_to_a_file` and `test_allows_write_named_only_in_a_comment` individually against the base dispatcher and inspect each subtest verdict.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:399",
+    "reason": "resolved: the unittest replay fails at the base; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay reports five reminder tests passing against the base, including `test_returns_none_when_other_commands_only_name_a_commit`. Run that method against the base with unittest and check each command separately against the old regex.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:141",
+    "reason": "resolved: the unittest replay fails at the base; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both whole-call tests reportedly pass against the base despite the recorded quadratic scans. Run the overlaid `test_scan_time` against the base with unittest, confirm `DISPATCH` resolves inside that worktree and record elapsed time and stderr for each shape.",
+    "file": "hooks/tests/test_scan_time.py:162",
+    "reason": "resolved: the unittest replay fails at the base; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Replay reports ten commit tests passing against the base. Run `TestTextThatOnlyNamesACommit` against the base with unittest and distinguish unchanged verdicts from the intended false-denial fixes, including the quoted `rg` case.",
+    "file": "hooks/tests/test_validate_commit_msg.py:249",
+    "reason": "resolved: the unittest replay fails at the base; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Real writes and commits that were denied before now pass through `noglob eval '...'`, `nocorrect eval '...'` (zsh) and `fish --command '...'`. The quoted text runs, but it is not read as a payload, because eval must be the command word and only -c flags are read. Neither the PRD's allow list nor the design's risk list names these",
+    "file": "hooks/shell_parse.py:628",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The CHANGELOG names only verdicts that became allows. It omits the new denials a user will see: `>&` and `<>` writes into the trees, and unreadable commands that only read a tree path. The commit line also omits that the fix-commit reminder no longer fires on text that only names a commit",
+    "file": "CHANGELOG.md:29",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The PRD success metric says present tests pass without a change except the four _is_blocked calls. This file merged or removed other present tests (FailOpenFieldValues, envelope, BOM mid-string, sampled-range tests, subprocess_result) and added tests the PRD did not ask for. I saw no lost case",
+    "file": "hooks/tests/test_block_invisible_unicode.py:628",
+    "reason": "original base tests with only the four permitted replacements pass against HEAD, so no verdict changed; same defect as R4"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The file is 1005 lines, over the 800-line limit. The excess predates this diff and was already deferred; this diff adds to it",
+    "file": "hooks/gateguard_fact_force.py:199",
+    "reason": "older than this PRD and already deferred; same defect as R22"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "A large harmless command can still hit the watchdog: 300 KB of `git checkout main ` or `git switch main ` took 4.04 s and was blocked in `gateguard_fact_force` (measured through dispatch.py). `_has_discard_checkout_or_switch` is quadratic and runs for up to 64 calls. These shapes are not in the spec's list and are artificial, but CHANGELOG.md:31 states the fix without that limit",
+    "file": "hooks/gateguard_fact_force.py:147",
+    "reason": "the design keeps this shape out of the timing contract; same defect as R24"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The commit check ignores `Reading.truncated`. A `git commit -m \"wip\"` inside a `bash -c` that follows more than 64 distinct payloads is not found, so its message is not validated. The redirect guard handles this case; the commit check does not (traced in code, not run)",
+    "file": "hooks/validate_commit_msg.py:94",
+    "reason": "single-voice; the design lists it as accepted"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`gateguard_fact_force.py` exceeds the 800-line limit. The existing size violation is explicitly deferred, and splitting the module exceeds this PRD's scope.",
+    "file": "hooks/gateguard_fact_force.py:995",
+    "reason": "older than this PRD and already deferred; same defect as R19"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Nested `echo` substitutions can still produce false denials. The design records this shared scanner limitation, and changing payload discovery exceeds the specified hook migration.",
+    "file": "hooks/validate_commit_msg.py:94",
+    "reason": "single-voice; recorded scanner limit in the design"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Repeated `git checkout` pairs retain quadratic behavior. The design explicitly excludes this shape from the timing contract.",
+    "file": "hooks/gateguard_fact_force.py:147",
+    "reason": "the design keeps this shape out of the timing contract; same defect as R20"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Commit message extraction still scans the entire command, so inert message text can invalidate a real commit. The PRD explicitly assigns extraction changes to 00028.",
+    "file": "hooks/validate_commit_msg.py:77",
+    "reason": "single-voice; the PRD assigns it to PRD 00028"
+  }
+]
