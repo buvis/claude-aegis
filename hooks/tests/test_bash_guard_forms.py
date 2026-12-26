@@ -107,6 +107,17 @@ class TestCommitForms(unittest.TestCase):
         ("unquoted prefix that is no type", "git commit -m Bad: ok", "Bad:"),
         ("first of two messages", 'git commit -m "Bad" -m "fix: a"', "Bad"),
         ("second commit", 'git commit -m "fix: a" && git commit -m wip', "wip"),
+        ("capital after the type", 'git commit -m "fix: Add thing"', "fix: Add thing"),
+        ("no space after the type", 'git commit -m "fix:add thing"', "fix:add thing"),
+        ("-m after --no-verify", 'git commit --no-verify -m "wip"', "wip"),
+        ("-m after a path", 'git commit f.txt -m "wip"', "wip"),
+        (
+            "commit after one with no message",
+            "git commit --amend --no-edit && git commit -m wip",
+            "wip",
+        ),
+        ("-nm group", 'git commit -nm "wip"', "wip"),
+        ("empty first message", 'git commit -m "" -m "wip"', "wip"),
     ]
 
     FORBIDDEN_TRAILER = [
@@ -119,6 +130,11 @@ class TestCommitForms(unittest.TestCase):
         (
             "open quote in --trailer",
             'git commit -m "fix: a" --trailer "Co-Authored-By: x',
+        ),
+        ("--signoff with no message", "git commit --amend --signoff"),
+        (
+            "-s in the second commit",
+            'git commit -m "fix: a" && git commit -m "fix: b" -s',
         ),
     ]
 
@@ -134,6 +150,7 @@ class TestCommitForms(unittest.TestCase):
         ("--mess prefix, good subject", 'git commit --mess "fix: a"'),
         ("harmless trailer", 'git commit -m "fix: a" --trailer "Refs: 12"'),
         ("body in the second -m", 'git commit -m "fix: a" -m "Body text"'),
+        ("period at the end of the body", 'git commit -m "fix: a" -m "Body text."'),
         ("no message", "git commit --amend"),
         ("other git command", "git stash push -m wip"),
         ("commit as a name prefix", "git commit-tree -m wip HEAD"),
@@ -148,6 +165,10 @@ class TestCommitForms(unittest.TestCase):
         ("attached value", ["-mwip"], ["wip"]),
         ("equals sign after -m", ["-m=x"], ["=x"]),
         ("group with m last", ["-am", "Bad"], ["Bad"]),
+        ("q before m in a group", ["-qm", "a"], ["a"]),
+        ("after a long flag", ["--amend", "-m", "a"], ["a"]),
+        ("after a path", ["f", "-m", "a"], ["a"]),
+        ("--file takes the next word", ["--file", "-m", "-m", "y"], ["y"]),
         ("m takes the rest of the group", ["-ams", "f"], ["s"]),
         (
             "every spelling, in order",
@@ -174,6 +195,11 @@ class TestCommitForms(unittest.TestCase):
     TRAILER_WORDS = [
         ("-s", ["-s"]),
         ("s inside a group", ["-asm", "fix: a"]),
+        ("v before s in a group", ["-vs"]),
+        ("-s after a path", ["f", "-s"]),
+        ("trailer key before an equals sign", ["--trailer", "Co-Authored-By=x"]),
+        ("lowercase trailer key", ["--trailer", "co-authored-by: x"]),
+        ("Generated-by trailer", ["--trailer", "Generated-by: x"]),
         ("--signoff", ["-m", "fix: a", "--signoff"]),
         ("shortest --signoff prefix", ["--si"]),
         ("--trailer with next word", ["--trailer", "Co-Authored-By: x"]),
@@ -222,6 +248,11 @@ class TestCommitForms(unittest.TestCase):
                 self.assertEqual((code, out), (2, ""))
                 self.assertIn("boilerplate", err)
                 self.assertNotIn("conventional commit format", err)
+
+    def test_denies_a_subject_with_a_final_period_before_a_body(self) -> None:
+        code, out, err = self.run_hook('git commit -m "fix: a." -m "Body text"')
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("must not end with a period", err)
 
     def test_passes_a_good_commit_and_text_that_is_not_a_commit(self) -> None:
         for name, cmd in self.PASSED:
