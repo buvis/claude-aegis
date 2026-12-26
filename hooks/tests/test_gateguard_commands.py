@@ -295,6 +295,7 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git clean build -f",
             # Shortest prefix of `--force`, and one too short for `--dry-run`.
             "git clean --f",
+            "git clean --forc",
             "git clean -f --d",
             # Behind `--` each argument is a path.
             "git clean -f -- -n",
@@ -312,6 +313,10 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git clean -f -ecan",
             # The first `--` is the pattern, so `-f` is still a flag.
             "git clean -e -- -f",
+            # The flags behind a pattern still count, and so does each pattern.
+            "git clean --exclude cache -fd",
+            "git clean --exclude=cache -fd",
+            "git clean -e a -e -n -f",
         ))
 
     def test_passes_a_clean_that_is_not_forced_or_only_shows_the_files(self):
@@ -323,8 +328,10 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git clean -f -n",
             "git clean --dry-run -f",
             "git clean -f --dr",
+            "git clean -f --dry",
             "git clean -ecache -nf",
             "git clean -e cache -n -f",
+            "git clean -f --exclude cache -n",
             # Here the force flag is an exclude pattern or a path.
             "git clean -ef",
             "git clean -e -f",
@@ -340,6 +347,7 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git reset --hard",
             "git reset --hard HEAD~1",
             "git reset -q HEAD~1 --hard",
+            "git reset --har",
             "git reset --ha",
             "git reset --h",
         ))
@@ -364,12 +372,17 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git checkout main --force",
             "git checkout -f",
             "git checkout -qf main",
+            "git checkout main -f",
             # Each long option that is not known to be safe.
             "git checkout --ours a",
             "git checkout --conflict=merge a",
             "git checkout --forc main",
             "git checkout --tracks main",
             "git checkout --quiet --theirs a",
+            "git checkout --merge main",
+            "git checkout --pathspec-from-file=list",
+            "git checkout --patch",
+            "git checkout --f main",
         ))
 
     def test_passes_a_checkout_that_only_changes_the_branch(self):
@@ -399,6 +412,8 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git switch --discard-changes main",
             "git switch -f main",
             "git switch -qf main",
+            "git switch main -f",
+            "git switch main --discard-changes",
             "git switch -- --force",
         ))
         self.assertGitVerdicts(False, (
@@ -422,6 +437,9 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git restore -S -W a",
             "git restore --staged --worktree a",
             "git restore --staged --w a",
+            "git restore --staged --work a",
+            "git restore --staged -W a",
+            "git restore -S --worktree a",
             "git restore --source=HEAD a",
             # Too short, or not a prefix of `--staged`.
             "git restore --s a",
@@ -438,6 +456,7 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git restore a b -S",
             "git restore -qS a",
             "git restore --st a",
+            "git restore --stage a",
             "git restore --staged --source=HEAD a",
             "git restore -SsW a",
             "git restore -S -- -W",
@@ -464,6 +483,10 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git push --force",
             "git push origin main --force",
             "git push -f origin main",
+            "git push -uf origin main",
+            "git push --force-with-lease",
+            "git push origin +main",
+            "git push --mirror",
         ))
         self.assertGitVerdicts(False, (
             "git push",
@@ -478,6 +501,12 @@ class TestGitDestroysUncommittedWork(CommandRuleTestCase):
             "git fetch --force",
             "git log --hard",
             "git rm -f a",
+            "git commit -m x",
+            "git add .",
+            "git diff",
+            "git pull",
+            "git merge x",
+            "git rebase x",
             # Names that only share letters with a judged subcommand.
             "git cleanup -fd",
             "git clea -fd",
