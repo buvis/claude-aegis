@@ -932,3 +932,15 @@
 {"id":"f3d3b498","kind":"pat","task":"3","queued_at":1798282791,"prompt_bytes":24388}
 {"id":"f3d3b498","ended_at":1798282860,"elapsed_s":69,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798282878,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798282883,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"id":"4bb9bd17","kind":"tess","task":"4","queued_at":1798282913,"prompt_bytes":27516}
+{"id":"4bb9bd17","ended_at":1798283052,"elapsed_s":139,"outcome":"ok","detail":null}
+{"id":"d4da2a8b","kind":"devon","task":"4","queued_at":1798283063,"prompt_bytes":1456}
+{"id":"d4da2a8b","ended_at":1798283129,"elapsed_s":66,"outcome":"ok","detail":null}
+{"id":"87c749a3","kind":"ivan","task":"4","queued_at":1798283163,"prompt_bytes":17156}
+{"id":"87c749a3","ended_at":1798283234,"elapsed_s":71,"outcome":"ok","detail":null}
+{"id":"878981e4","kind":"pat","task":"4","queued_at":1798283243,"prompt_bytes":24035}
+{"id":"878981e4","ended_at":1798283291,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"d0536a09","kind":"ivan","task":"5","queued_at":1798283313,"prompt_bytes":5029}
+{"id":"d0536a09","ended_at":1798283437,"elapsed_s":124,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798283487,"phase":"review","prd":"00026-gate-destructive-commands-by-words-v1.md"}
