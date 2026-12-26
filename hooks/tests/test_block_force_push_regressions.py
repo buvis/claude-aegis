@@ -99,6 +99,12 @@ DENIED.update(
             "a=(1); git push origin $(git log --format='%(x)' -1) --force;echo done"
         ),
         "glued_git_and_glued_flag": "a=(1);git push origin $(b) --force;x",
+        "separator_inside_substitution": (
+            "a=(1); git push origin $(git branch --show-current || echo m) --force"
+        ),
+        "pipe_inside_substitution": (
+            "f() { echo; }; git push origin $(git branch | head -1) -f"
+        ),
         "xargs_flag_from_here_string": 'xargs git push <<< "-f"',
         "xargs_flag_from_heredoc": "xargs git push origin <<EOF\n--force\nEOF",
         "xargs_subcommand_from_heredoc": "xargs git <<EOF\npush -f\nEOF",

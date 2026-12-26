@@ -47,6 +47,8 @@ BLOCK_MSG = (
 
 # A separator or a newline. `>&` and `&>` are redirects, so their `&` is not one.
 _BREAK_RE = re.compile(r"(?<![<>])&(?!>)|[;|()\n]")
+# A `$(...)` that holds no parentheses.
+_SUBSTITUTION_RE = re.compile(r"\$\([^()]*\)")
 # What can be glued to a word in a text that was not parsed.
 _GLUE_RE = re.compile(r"[;&|()]")
 # A line continuation: an odd number of backslashes before the newline.
@@ -184,9 +186,20 @@ def _is_forced_by_tokens(text: str) -> bool:
     written or with the separators that touch a word set apart."""
     if not _mentions_push(text):
         return False
+    if _has_forced_segment(text) or _has_forced_segment(_set_apart(text)):
+        return True
+    # A separator inside a substitution would take the flag away from its `push`.
+    flat = text
+    for _ in range(8):  # bounded, so deep nesting stays within the hook timeout
+        flat, found = _SUBSTITUTION_RE.subn("x", flat)
+        if not found:
+            break
+    return flat != text and _has_forced_segment(_set_apart(flat))
+
+
+def _set_apart(text: str) -> str:
     # The newline stays, since it ends a comment.
-    apart = _BREAK_RE.sub(lambda m: " ;\n" if m[0] == "\n" else " ; ", text)
-    return _has_forced_segment(text) or _has_forced_segment(apart)
+    return _BREAK_RE.sub(lambda m: " ;\n" if m[0] == "\n" else " ; ", text)
 
 
 def _has_forced_segment(text: str) -> bool:
