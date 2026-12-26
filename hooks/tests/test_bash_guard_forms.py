@@ -534,7 +534,11 @@ class TestMonitorRoutes(unittest.TestCase):
     # (subtest name, command, guards that must deny)
     DENIED = [
         ("force push", "git push -f", {"force push", "gateguard"}),
+        ("long force flag", "git push --force", {"force push", "gateguard"}),
+        # The same two guards deny this command on a Bash call.
+        ("+refspec", "git push origin +master", {"force push", "gateguard"}),
         ("recursive delete", "rm -rf build", {"gateguard"}),
+        ("hard reset", "git reset --hard", {"gateguard"}),
         ("redirect", "echo x > docs/dev/tmp/a", {"redirect"}),
         ("poll loop", "while pgrep x; do sleep 1; done", {"poll loop"}),
         (
@@ -551,31 +555,49 @@ class TestMonitorRoutes(unittest.TestCase):
         # Near-misses: the shape of a denied row, with nothing to deny.
         ("push without force", "git push"),
         ("delete of one file", "rm build"),
+        ("recursive delete in quoted text", 'echo "rm -rf build"'),
         ("redirect to another folder", "echo x > docs/guide.md"),
         ("loop without sleep", "while pgrep x; do echo a; done"),
         ("empty command", ""),
     ]
 
-    def run_monitor(self, cmd: str) -> tuple[int, str, str, str]:
-        """Return the exit code, stdout, stderr and gateguard state of one call."""
-        session_id = f"monitor-{uuid.uuid4().hex}"
+    def run_call(
+        self,
+        cmd: str,
+        state_dir: str,
+        session_id: str,
+        tool: str = "Monitor",
+        **extra_env: str,
+    ) -> tuple[int, str, str]:
+        """Return the exit code, stdout and stderr of the dispatcher for one call."""
         payload = {
-            "tool_name": "Monitor",
-            "tool_input": {"command": cmd},
+            "tool_name": tool,
+            "tool_input": {
+                "command": cmd,
+                "description": "watch the build",
+                "timeout_ms": 1000,
+                "persistent": False,
+            },
             "session_id": session_id,
         }
         env = {k: v for k, v in NO_LOOP_ENV.items() if not k.startswith("GATEGUARD_")}
+        proc = subprocess.run(
+            [sys.executable, str(HOOKS_DIR / "dispatch.py")],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            env={**env, **extra_env, "GATEGUARD_STATE_DIR": state_dir},
+        )
+        return proc.returncode, proc.stdout, proc.stderr
+
+    def run_monitor(self, cmd: str) -> tuple[int, str, str, str]:
+        """Run one call in a new session; return its result and gateguard state."""
+        session_id = f"monitor-{uuid.uuid4().hex}"
         with tempfile.TemporaryDirectory() as state_dir:
-            proc = subprocess.run(
-                [sys.executable, str(HOOKS_DIR / "dispatch.py")],
-                input=json.dumps(payload),
-                capture_output=True,
-                text=True,
-                timeout=10,
-                env={**env, "GATEGUARD_STATE_DIR": state_dir},
-            )
+            result = self.run_call(cmd, state_dir, session_id)
             state = [p.name for p in Path(state_dir).iterdir() if session_id in p.name]
-        return proc.returncode, proc.stdout, proc.stderr, "".join(state)
+        return (*result, "".join(state))
 
     def read_denial(self, code: int, out: str, err: str) -> str:
         """Return the reason that the host shows: stderr on exit 2, else the JSON."""
@@ -588,13 +610,15 @@ class TestMonitorRoutes(unittest.TestCase):
         self.assertEqual(verdict["permissionDecision"], "deny")
         return verdict["permissionDecisionReason"]
 
+    def assert_denied_by(self, guards: set[str], result: tuple[int, str, str]) -> None:
+        reason = self.read_denial(*result)
+        found = {g for g, text in self.GUARD_TEXT.items() if text in reason}
+        self.assertEqual(found, guards)
+
     def test_denies_with_the_message_of_the_right_guards(self) -> None:
         for name, cmd, guards in self.DENIED:
             with self.subTest(name, cmd=cmd):
-                code, out, err, _ = self.run_monitor(cmd)
-                reason = self.read_denial(code, out, err)
-                found = {g for g, text in self.GUARD_TEXT.items() if text in reason}
-                self.assertEqual(found, guards)
+                self.assert_denied_by(guards, self.run_monitor(cmd)[:3])
 
     def test_passes_a_command_that_no_data_guard_denies(self) -> None:
         for name, cmd in self.PASSED:
@@ -604,6 +628,31 @@ class TestMonitorRoutes(unittest.TestCase):
     def test_gateguard_records_the_session_in_the_new_state_directory(self) -> None:
         *_, state = self.run_monitor("rm -rf build")
         self.assertNotEqual(state, "")
+
+    def test_retry_passes_and_another_delete_in_the_session_is_denied(self) -> None:
+        session_id = f"monitor-{uuid.uuid4().hex}"
+        with tempfile.TemporaryDirectory() as state_dir:
+            first, retry, other = (
+                self.run_call(cmd, state_dir, session_id)
+                for cmd in ("rm -rf build", "rm -rf build", "rm -rf src")
+            )
+        self.assert_denied_by({"gateguard"}, first)
+        self.assertEqual(retry, (0, "", ""))
+        self.assert_denied_by({"gateguard"}, other)
+
+    def test_autopilot_loop_gets_the_same_denial_as_on_a_bash_call(self) -> None:
+        results = {}
+        for tool in ("Monitor", "Bash"):
+            with tempfile.TemporaryDirectory() as state_dir:
+                results[tool] = self.run_call(
+                    "rm -rf build",
+                    state_dir,
+                    f"loop-{uuid.uuid4().hex}",
+                    tool=tool,
+                    _AUTOPILOT_LOOP="12345",
+                )
+        self.assert_denied_by({"gateguard"}, results["Bash"])
+        self.assertEqual(results["Monitor"], results["Bash"])
 
 
 if __name__ == "__main__":
