@@ -51,6 +51,12 @@ _BREAK_RE = re.compile(r"(?<![<>])&(?!>)|[;|()\n]")
 _SUBSTITUTION_RE = re.compile(r"\$\([^()]*\)")
 # What can be glued to a word in a text that was not parsed.
 _GLUE_RE = re.compile(r"[;&|()]")
+# Line continuations, quotes and backslashes.
+_QUOTING_RE = re.compile(r"""\\\n|["'\\]""")
+# What ends a word when the text is not cut into commands.
+_SPLIT_RE = re.compile(r"[\s;&|()<>{}`]")
+# A `+` refspec whose name comes from a substitution or from braces.
+_PLUS_NAME_RE = re.compile(r"\+[`{]")
 # A line continuation: an odd number of backslashes before the newline.
 _CONTINUATION_RE = re.compile(r"(?<!\\)((?:\\\\)*)\\\n")
 
@@ -85,9 +91,9 @@ def is_forced_push(call: GitCall) -> bool:
 def is_force_push(command: str) -> bool:
     """True when the command runs a forced `git push`, nested commands included.
 
-    Only the texts that were read coarsely, written into a pipe that may run
-    them, or handed to an unread here-document consumer get the token check as
-    well. So does the whole text when a limit cut the reading short.
+    A text that was read coarsely also gets the order check. A text written into
+    a pipe that may run it, or handed to an unread here-document consumer, gets
+    the token check. So does the whole text when a limit cut the reading short.
     """
     reading = read_commands(command)
     commands = [*reading.commands]
@@ -98,8 +104,10 @@ def is_force_push(command: str) -> bool:
         commands.extend(reread)
     if any(is_forced_push(call) for call in git_calls(commands)):
         return True
+    if any(map(_is_forced_in_order, reading.coarse_texts)):
+        return True
     # The token checks come last: they are the slow ones on a very long word.
-    texts = [*reading.coarse_texts]
+    texts = []
     if reading.truncated or cuts_off_calls(reading.commands, "git"):
         texts.append(command)
     if _substitutes_force_argument(reading.commands):
@@ -112,6 +120,22 @@ def is_force_push(command: str) -> bool:
     for text in written:
         texts.extend(_lines_to_check(text))
     return any(map(_is_forced_by_tokens, texts))
+
+
+def _is_forced_in_order(text: str) -> bool:
+    """True when `git`, then `push`, then a force argument stand in the text, at
+    any distance.
+
+    A coarse text has no reliable command limits, so it is not cut into segments:
+    a wrong cut would part the flag from its `push`. The price is a denial of
+    `git push; rm -f x` in such a text.
+    """
+    bare = _QUOTING_RE.sub("", text)
+    words = _SPLIT_RE.sub(" ", _PLUS_NAME_RE.sub("+x ", bare)).split()
+    git = next((i for i, w in enumerate(words) if is_git_token(w.lower())), len(words))
+    if "push" not in words[git:]:
+        return False
+    return any(map(_is_force_argument, words[words.index("push", git) + 1 :]))
 
 
 def _lines_to_check(text: str) -> list[str]:
@@ -127,7 +151,7 @@ def _lines_to_check(text: str) -> list[str]:
 
 def _mentions_push(text: str) -> bool:
     """Whether `push` is in the text; quotes and backslashes can split the word."""
-    return "push" in re.sub(r"""\\\n|["'\\]""", "", text)
+    return "push" in _QUOTING_RE.sub("", text)
 
 
 def _substitutes_force_argument(commands: Sequence[Command]) -> bool:

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **shell-parse**: hooks no longer slow down badly on a very long command that contains many `&` characters.
 - **block-force-push**: a forced push is now denied when it is glued to another command, grouped, inside a substitution or a nested shell command, written by `echo` or `printf` and then run by a shell, after a `#` inside a word, run through a quoted or escaped `git`, with `push` split by quotes, backslashes or `$'...'`, or written as `--mirror` or a shortened flag. Text holding a forced push is also denied when it is piped into any command that is not a known plain reader, or given as a here-document to one.
 - **block-force-push**: a plain push followed by `rm -f`, `echo git push -f` and `git stash push -f` are no longer denied, also after a `[[ ... ]]` test that holds parentheses.
+- **block-force-push**: in a command that the hook cannot read exactly, such as one with an array or a function, a forced push is now denied also when a substitution, backticks, or an apostrophe in a here-document stand before the force flag.
 
 ## [0.5.0] - 2026-12-22
 

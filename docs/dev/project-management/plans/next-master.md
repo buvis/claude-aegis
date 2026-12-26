@@ -72,7 +72,8 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Open mediums for the triage of step 9: review 7, R2 to R13. R2 and R13 allow a push that the guard before the PRD denied.
    Reviewed on 2026-12-26: `reviews/00025-guard-force-push-by-words-v1-review-8.md`. The fix `66c101a` works, but one high finding stays (R1), so the PRD stays in `prds/hold/` and this step stays open.
    R1 is older than the PRD: every version of the guard allows these commands. It was not fixed, by instruction of the owner.
-   Next: the owner chooses one of the three designs in that record. Design 1 is recommended: do not cut a coarse text into segments.
+   Design 1 of that record is built (2026-12-26): a coarse text is not cut into segments. An agent chose it, not the owner; the owner can reverse it. See "Decision" in the record.
+   Next: a fresh session reviews that commit with `--since a19a696`. The PRD stays in `prds/hold/` until then.
 11. Push master and check the test run (waiting for step 9)
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.

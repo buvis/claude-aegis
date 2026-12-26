@@ -499,8 +499,8 @@ class TestCoarseAndTruncatedReadings(VerdictCase):
         self.assertTrue(read_commands(cmd).truncated)
         return cmd
 
-    def test_coarse_text_gets_the_token_check_as_a_second_opinion(self) -> None:
-        # The words of the push hold no force flag; only the token check sees -f.
+    def test_coarse_text_gets_the_order_check_as_a_second_opinion(self) -> None:
+        # The words of the push hold no force flag; only the order check sees -f.
         forced = "git push origin master; rm -f ${X:-$(echo a)}"
         plain = "git push origin master; rm -r ${X:-$(echo a)}"
         self.assertEqual(read_commands(forced).coarse_texts, (forced,))
@@ -508,7 +508,7 @@ class TestCoarseAndTruncatedReadings(VerdictCase):
         self.assertIs(block_force_push.is_force_push(forced), True)
         self.assertIs(block_force_push.is_force_push(plain), False)
 
-    def test_every_coarse_text_gets_the_token_check(self) -> None:
+    def test_every_coarse_text_gets_the_order_check(self) -> None:
         harmless = "echo ${X:-$(echo a)}"
         forced = "git push origin master; rm -f ${X:-$(echo a)}"
         for payloads in ((harmless, forced), (forced, harmless)):
@@ -517,9 +517,9 @@ class TestCoarseAndTruncatedReadings(VerdictCase):
                 self.assertCountEqual(read_commands(cmd).coarse_texts, payloads)
                 self.assertIs(block_force_push.is_force_push(cmd), True)
 
-    def test_coarse_text_that_shlex_cannot_parse_is_judged_by_its_words(self) -> None:
+    def test_coarse_text_that_shlex_cannot_parse_is_denied(self) -> None:
         cmd = "git push -f; cat <<EOF\ndon't ${X:-$(echo a)}\nEOF"
-        # Premise: the text is coarse, and the token check cannot read it.
+        # Premise: the text is coarse, and shlex cannot read it.
         self.assertEqual(read_commands(cmd).coarse_texts, (cmd,))
         self.assertIsNone(tokenize(cmd, comments=True))
         self.assert_denied(cmd)

@@ -87,7 +87,7 @@ In a coarse text, a `git` word, then `push`, then a force argument, in this orde
 - Bad: a harmless flag with an `f` far behind a plain push in a coarse text is denied. The guard denies most of these today.
 - Ugly: a force flag that comes from a variable or a file still passes, as it does today.
 - Measured on the local transcripts: 1601 different Bash commands contain "push", and 23 of them get a coarse reading. HEAD and the prototype deny the same 18 commands, so the prototype adds no false denial there.
-- It replaces the flattening of `66c101a`, so R2 and R3 close with it. The final version can also drop the older segment check for coarse texts.
+- It replaces the flattening of `66c101a`, so R2 and R3 close with it. The final version can also drop the older segment check for coarse texts. (Corrected on 2026-12-26: see "Decision".)
 
 ### 2. Read these texts exactly
 
@@ -104,6 +104,17 @@ Give agent shells a git `pre-push` hook through `core.hooksPath`. Git tells that
 - Good: the spelling of the command does not matter, because git itself reports the update.
 - Bad: it needs setup in the agent environment, it must call the hooks that a repo already has, and `--no-verify` skips it, so the text guard must deny that flag.
 - Ugly: it does not see a push inside a container or on another host, and it changes the promise of the plugin from "reads commands" to "configures git". Not measured.
+
+## Decision
+
+Design 1 was chosen on 2026-12-26 by an agent (the session in terminal t2d3) under the autonomy gates of `~/.claude/AGENTS.md`. The owner did not choose it and can reverse it with `git revert`. Reasons: it removes the cause of the series, it changes only texts with a coarse reading, and git can revert it.
+
+Built on the same day, after this review. No reviewer has read the change yet. What differs from the proposal above:
+
+- The older segment check no longer runs on coarse texts. It denied some texts with `push` before `git`, which are not a push; the new rule allows them.
+- The flattening of `66c101a` stays for here-document lines and for texts past a limit. Their outer text can have an exact reading, and `su <<EOF` with `git push origin $(git branch PIPE head -1) -f` would pass without it.
+- R2 is closed: a here-document row now needs a second pass of the loop.
+- R3 stays: the new rule denies that text too, because it removes the quotes.
 
 ## Alice
 

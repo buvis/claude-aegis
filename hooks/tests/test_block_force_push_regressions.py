@@ -1,8 +1,12 @@
 """Forced pushes that the word-based reader let through (PRD 00025 review)."""
 
+import sys
 import time
 import unittest
+from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
+from shell_parse import read_commands
 from test_block_force_push import run_hook
 
 _MANY_SUBSTITUTIONS = "".join(f"v{i}=$(echo {i})\n" for i in range(64))
@@ -108,10 +112,48 @@ DENIED.update(
         "xargs_flag_from_here_string": 'xargs git push <<< "-f"',
         "xargs_flag_from_heredoc": "xargs git push origin <<EOF\n--force\nEOF",
         "xargs_subcommand_from_heredoc": "xargs git <<EOF\npush -f\nEOF",
+        "nested_separators_in_an_unread_heredoc": (
+            "su <<EOF\ngit push origin $(git branch $(ls | head -1)) -f\nEOF"
+        ),
     },
 )
 
+# The scanner reads these coarsely. Nothing may part the flag from its `push`.
+COARSE = {
+    "apostrophe_in_heredoc_before_an_array_and_a_loop": (
+        "git commit -F - <<'EOF'\nfix: don't\nEOF\nremotes=(origin backup)\n"
+        'for r in "${remotes[@]}"; do '
+        'git push "$r" "$(git branch --show-current)" --force; done'
+    ),
+    "apostrophe_in_heredoc_before_a_parameter_default": (
+        "git commit -F - <<'EOF'\nfix: don't\nEOF\n"
+        'git push origin "${B:-$(git branch --show-current)}" --force'
+    ),
+    "separator_in_backticks": (
+        "f() { git push origin `git branch | tail -1` --force; }; f"
+    ),
+    "quoted_parenthesis_and_pipe": (
+        "a=(1); git push origin $(git branch | awk '{print substr($0, 3)}') --force"
+    ),
+    "subshell_and_pipe": (
+        "a=(1); git push origin $(cd r && (git branch; ls) | head -1) -f"
+    ),
+    "nested_substitution_and_pipe": (
+        "a=(1); git push origin $(git branch $(ls | head -1)) --force"
+    ),
+    "comment_sign_inside_a_word": (
+        "f() { gh issue close repo#12; "
+        "git push origin $(git branch --show-current) --force; }"
+    ),
+    "plus_refspec_from_backticks": "a=(1); git push origin +`git branch | tail -1`",
+    "plus_refspec_from_braces": "a=(1); git push origin +{a,b}",
+}
+DENIED.update(COARSE)
+
 ALLOWED = {
+    "exact_plain_push_then_forced_rm": "git push origin master\nrm -f build.log",
+    "coarse_plain_push": "a=(1); git push origin `git branch | tail -1`; rm -r x",
+    "coarse_force_flag_before_the_push": "a=(1); rm -f x; git push origin master",
     "xargs_plain_push_from_here_string": "xargs git push <<< origin",
     "xargs_commit_message_on_stdin": (
         "xargs git commit -F - <<EOF\nnever git push -f\nEOF"
@@ -153,6 +195,13 @@ class TestForcePushRegressions(unittest.TestCase):
         for name, command in DENIED.items():
             with self.subTest(name):
                 self.assertEqual(run_hook(command).returncode, 2)
+
+    def test_coarse_rows_have_a_coarse_reading(self) -> None:
+        for name, command in COARSE.items():
+            with self.subTest(name):
+                self.assertTrue(read_commands(command).coarse_texts)
+        exact = ALLOWED["exact_plain_push_then_forced_rm"]
+        self.assertEqual(read_commands(exact).coarse_texts, ())
 
     def test_allows(self) -> None:
         for name, command in ALLOWED.items():
