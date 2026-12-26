@@ -291,6 +291,11 @@ class TestRedirectSpellings(unittest.TestCase):
         ("dot-dot out after backticks", "docs/dev/tmp/`date`/../../a"),
         ("capitals in project-management", "docs/dev/Project-Management/a"),
         ("dot-dot that stays in the folder", "docs/dev/tmp/b/../a"),
+        ("capitals before a variable", "Docs/Dev/Tmp/$x"),
+        ("double slash before a variable", "docs//dev/tmp/$x"),
+        ("two dot-dots into the folder", "docs/a/b/../../dev/tmp/a"),
+        ("triple slash", "docs///dev/tmp/a"),
+        ("two dot segments", "docs/././dev/tmp/a"),
     ]
 
     PASSED_PATHS = [
@@ -299,6 +304,9 @@ class TestRedirectSpellings(unittest.TestCase):
         ("other docs file", "docs/guide.md"),
         ("folder name with a longer tail", "docs/dev/tmpfiles/a"),
         ("capitals and a longer tail", "Docs//Dev/./Tmpfiles/a"),
+        ("two dot-dots out of the folder", "docs/dev/tmp/b/../../a"),
+        ("variable in another path", "$TMPDIR/a"),
+        ("backticks in another path", "out/`date`.log"),
     ]
 
     # (subtest name, command, message)
@@ -321,6 +329,27 @@ class TestRedirectSpellings(unittest.TestCase):
         (
             "case that the scanner cannot read",
             "case x in a) echo x > Docs/Dev/Tmp/a ;& b) ls ;; esac",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+        (
+            "tee in a case that the scanner cannot read",
+            "case x in a) echo x | tee Docs/Dev/Tmp/a ;& b) ls ;; esac",
+            block_working_document_redirects.TEE_MSG,
+        ),
+        (
+            "append redirect",
+            "echo x >> Docs/Dev/Tmp/a",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+        (
+            "redirect of both streams",
+            "echo x &> docs//dev/tmp/a",
+            block_working_document_redirects.REDIRECT_MSG,
+        ),
+        (
+            "write after more nested shells than the scanner reads",
+            "; ".join(f"bash -c 'echo {n}'" for n in range(70))
+            + "; bash -c 'echo x > Docs/Dev/Tmp/a'",
             block_working_document_redirects.REDIRECT_MSG,
         ),
     ]
