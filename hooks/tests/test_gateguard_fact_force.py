@@ -247,9 +247,9 @@ class TestExemptions(GateGuardTestCase):
         )
         self.assertAllowed(r)
 
-    def test_relative_tmp_dir_exempt(self):
+    def test_tmp_dir_of_a_repository_is_gated(self):
         r = self.run_hook(self.edit("/repo/tmp/fixture_gen.py", session="x11", tool="Write"))
-        self.assertAllowed(r)
+        self.assertDenied(r)
 
     def test_tmp_substring_does_not_match(self):
         # "tmpfile.py" and "mytmp/" must NOT match the "/tmp/" segment.
