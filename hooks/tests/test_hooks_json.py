@@ -1,6 +1,10 @@
 import ast
 import json
+import shlex
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -61,7 +65,8 @@ class TestHooksJson(unittest.TestCase):
             assert "${CLAUDE_PLUGIN_ROOT}/" in command, (
                 f"command missing ${{CLAUDE_PLUGIN_ROOT}}/ placeholder: {command!r}"
             )
-            relative_path = command.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
+            script = shlex.split(command)[1]
+            relative_path = script.partition("${CLAUDE_PLUGIN_ROOT}/")[2]
             resolved = (REPO_ROOT / relative_path).resolve()
             assert resolved.is_relative_to(HOOKS_DIR), (
                 f"command script resolves outside hooks/: {command!r}"
@@ -80,7 +85,7 @@ class TestHooksJson(unittest.TestCase):
         ]
         self.assertEqual(
             pretooluse_commands,
-            ["python3 ${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"] * 3,
+            ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/dispatch.py"'] * 3,
         )
 
     def test_every_pretooluse_entry_blocks_the_call_when_the_hook_fails(self):
@@ -109,7 +114,7 @@ class TestHooksJson(unittest.TestCase):
             for entry in block["hooks"]
         ]
         self.assertIn(
-            "python3 ${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py",
+            'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/nag_sweep_fix.py"',
             posttooluse_commands,
         )
 
@@ -146,3 +151,54 @@ class TestHooksJson(unittest.TestCase):
                     deferred or not has_union,
                     f"{path.name} has `X | Y` annotations without the __future__ import",
                 )
+
+
+class TestPluginPathWithASpace(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name) / "plug in root"
+        self.project = Path(tmp.name) / "project"
+        self.project.mkdir()
+        shutil.copytree(
+            HOOKS_DIR,
+            self.root / "hooks",
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
+
+    def _run(self, command: str, payload: dict) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["sh", "-c", command.replace("${CLAUDE_PLUGIN_ROOT}", str(self.root))],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=self.project,
+            timeout=30,
+        )
+
+    def _write(self, name: str) -> dict:
+        return {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Write",
+            "tool_input": {"file_path": str(self.project / name), "content": "{}\n"},
+        }
+
+    def test_every_registered_command_starts(self):
+        commands = [e["command"] for e in _registered_commands(_load_hooks_json())]
+        self.assertEqual(len(commands), 4)
+        for index, command in enumerate(commands):
+            with self.subTest(index=index, command=command):
+                result = self._run(command, {})
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_dispatcher_blocks_a_config_write_and_allows_a_plain_write(self):
+        # `python3` also exits with 2 when it cannot open the script, so the
+        # message, not only the exit code, proves that a check ran.
+        for block in _load_hooks_json()["hooks"]["PreToolUse"]:
+            command = block["hooks"][0]["command"]
+            with self.subTest(matcher=block["matcher"]):
+                blocked = self._run(command, self._write("biome.json"))
+                self.assertEqual(blocked.returncode, 2, blocked.stderr)
+                self.assertIn("BLOCKED: editing biome.json", blocked.stderr)
+                allowed = self._run(command, self._write("notes.json"))
+                self.assertEqual(allowed.returncode, 0, allowed.stderr)
