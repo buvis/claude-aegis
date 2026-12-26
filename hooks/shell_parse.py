@@ -1,15 +1,13 @@
 """Canonical shell-command parsing: quoting, tokenizing, segmentation, and
-first-binary resolution. Stdlib only, Python 3.10+. Same-directory import,
+command-word resolution. Stdlib only, Python 3.10+. Same-directory import,
 like _common.py: `from shell_parse import ...`.
 
-Two segment splitters exist on purpose. shlex keeps an unspaced separator glued
-to its neighbours at token level (`a&&b` is one token), so token-level
-`split_token_segments` cannot see that split; string-level `split_segments`
-finds it. Use the string-level one whenever a missed separator would hide a
-command.
-
-A third reader, `scan_commands` (from `shell_scan`), returns one record per
-command and falls back to a coarse reading for text it cannot parse."""
+Two readers exist on purpose. shlex keeps an unspaced separator glued to its
+neighbours at token level (`a&&b` is one token), so token-level
+`split_token_segments` cannot see that split; `scan_commands` (from
+`shell_scan`) finds it. Use `scan_commands` whenever a missed separator would
+hide a command: it returns one record per command and falls back to a coarse
+reading for text it cannot parse."""
 
 # Keeps the `X | None` annotations below out of the runtime: the stock macOS
 # `python3` is 3.9, where they raise TypeError at import. The tested floor
@@ -25,7 +23,7 @@ from os.path import basename
 from typing import NamedTuple
 
 # `X as X` marks a re-export.
-from shell_scan import _PIPE_STDERR, SEPARATORS
+from shell_scan import SEPARATORS
 from shell_scan import Command as Command
 from shell_scan import Redirect as Redirect
 from shell_scan import scan_commands as scan_commands
@@ -35,34 +33,15 @@ from shell_scan import scan_commands as scan_commands
 # gateguard_fact_force.py (_QUOTED_RE).
 _QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 
-# Subshell/command-substitution openers: `$(` and backtick. Treated as
-# separators at string level (they start a new nested command).
-_SUBSHELL_OPENERS = ("$(", "`")
-
-# Regex alternation of SEPARATORS, longest-first so `&&`/`||` match before the
-# single-character `&`/`|` alternatives (Python re tries alternatives
-# left-to-right and stops at the first match).
-_SEPARATOR_ALT = "|".join(
-    re.escape(s) for s in sorted(SEPARATORS, key=len, reverse=True)
-)
-_SUBSHELL_ALT = "|".join(re.escape(s) for s in _SUBSHELL_OPENERS)
-_SEGMENT_RE = re.compile(
-    f"{re.escape(_PIPE_STDERR)}|{_SEPARATOR_ALT}|{_SUBSHELL_ALT}",
-)
-# Walk a command: a quoted span is skipped (consumed, not captured), a
-# separator or subshell opener (group 1) marks a split point.
-_WALK_RE = re.compile(f"{_QUOTED_RE.pattern}|({_SEGMENT_RE.pattern})")
-
-# Wrappers whose effective command is the next non-flag token, with no
-# separate-token operand of their own. (`nice` is in OPERAND_WRAPPERS and
-# `timeout` in BARE_POSITIONAL_WRAPPERS instead, because each takes an operand
-# that plain flag-peeling cannot express.)
+# Wrappers that `peel_words` reports by name. (`nice` and `timeout` are peeled
+# too, through WRAPPER_VALUE_FLAGS and BARE_POSITIONAL_WRAPPERS, but not
+# reported.)
 WRAPPERS = frozenset(
     {"xargs", "time", "sudo", "command", "env", "nohup", "stdbuf", "doas"},
 )
 
 # The flags of each wrapper that take their value as a separate word
-# (`sudo -u root`). Read by `peel_words`; `peel_command` uses OPERAND_WRAPPERS.
+# (`sudo -u root`). Read by `peel_words`.
 WRAPPER_VALUE_FLAGS: dict[str, frozenset[str]] = {
     "sudo": frozenset(
         {
@@ -119,20 +98,9 @@ WRAPPER_VALUE_FLAGS: dict[str, frozenset[str]] = {
     "time": frozenset({"-f", "-o", "--format", "--output"}),
 }
 
-# Wrappers whose own command-selecting form takes a value in a SEPARATE token
-# that is not itself a wrapped command. Maps the wrapper name to the flags
-# whose own value-token must also be skipped (nice's `-n 10`). `nice` has NO
-# bare positional of its own - every one of its forms (`-n 10`, old-style `-5`,
-# or no flag at all) is followed directly by the wrapped command.
-OPERAND_WRAPPERS: dict[str, frozenset[str]] = {
-    "nice": frozenset({"-n"}),
-}
-
 # Wrappers whose own command-selecting form takes an UNFLAGGED positional value
-# (`timeout 5 grep ...` - "5" is timeout's own duration). Separate from
-# OPERAND_WRAPPERS because this positional is skipped unconditionally once past
-# any leading flags, whereas `nice` has no such positional to skip. A wrapper
-# cannot be in both sets.
+# (`timeout 5 grep ...` - "5" is timeout's own duration). This positional is
+# skipped unconditionally once past any leading flags.
 BARE_POSITIONAL_WRAPPERS: frozenset[str] = frozenset({"timeout"})
 
 # Commands whose arguments are text or patterns, never a command to run.
@@ -215,21 +183,9 @@ _MAX_PAYLOAD_CHARS = 1_000_000
 
 _ENV_ASSIGN_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
-# Tokenize on whitespace, but keep a quoted span (which may contain spaces,
-# e.g. `FOO="a b"` or `-u "a b"`) fused into its surrounding token.
-_TOKEN_RE = re.compile(r"(?:[^\s'\"]+|'[^']*'|\"[^\"]*\")+")
-
-
-def quoted_spans(command: str) -> list[tuple[int, int]]:
-    """Return (start, end) offsets of every single- or double-quoted span in
-    `command`, in order. `start`/`end` are the offsets of the opening and
-    closing quote characters' span (end is exclusive, like `str` slicing)."""
-    return [(m.start(), m.end()) for m in _QUOTED_RE.finditer(command)]
-
 
 def strip_quoted(command: str) -> str:
-    """Remove every quoted span from `command`, built on the same regex
-    `quoted_spans` reads, so the two views can never diverge."""
+    """Remove every quoted span from `command`."""
     return _QUOTED_RE.sub("", command)
 
 
@@ -243,48 +199,14 @@ def tokenize(command: str, *, comments: bool = False) -> list[str] | None:
         return None
 
 
-def split_segments(command: str) -> list[tuple[str, str]]:
-    """Split `command` into (separator, raw_segment) pairs at string level,
-    skipping separators inside quoted spans. The first pair's separator is
-    "" (never None). `separator` is one of SEPARATORS or a subshell opener
-    ("$(" or "`") - whichever operator introduced that segment. Only the
-    OPENING backtick of a pair splits; the closing one stays in its segment,
-    the way `$(`'s closing `)` does."""
-    segments: list[tuple[str, str]] = []
-    separator = ""
-    start = 0
-    backtick_open = False
-    for m in _WALK_RE.finditer(command):
-        operator = m.group(1)
-        if operator is None:
-            continue
-        if operator == "&" and command.endswith((">", "<"), 0, m.start()):
-            # An `&` directly after a redirect operator is that redirect's
-            # fd-duplication (`2>&1`, `>&2`, `<&3`), not a background
-            # separator. The reverse order (`&>`) stays a separator by the
-            # module's documented choice.
-            continue
-        if operator == _PIPE_STDERR:
-            operator = "|"
-        if operator == "`":
-            if backtick_open:
-                backtick_open = False
-                continue
-            backtick_open = True
-        segments.append((separator, command[start : m.start()]))
-        separator, start = operator, m.end()
-    segments.append((separator, command[start:]))
-    return segments
-
-
 def split_token_segments(tokens: list[str]) -> list[list[str]]:
     """Split a shlex-tokenized command on SEPARATORS, token level. A GLUED
     separator stays inside its token (`a&&b` is one token) and is not split on.
     A separator that is a token of its own IS split on, even when the source
     quoted or backslash-escaped it (`echo ";" x` tokenizes to
     `["echo", ";", "x"]`, which is indistinguishable from a real separator at
-    this level). Callers that need that quoting fidelity use the string-level
-    `split_segments`."""
+    this level). Callers that need that quoting fidelity use
+    `scan_commands`."""
     result: list[list[str]] = []
     current: list[str] = []
     for token in tokens:
@@ -299,69 +221,21 @@ def split_token_segments(tokens: list[str]) -> list[list[str]]:
     return result
 
 
-def peel_command(segment: str) -> tuple[int, list[str], list[str]]:
-    """Peel one segment down to its command word.
-
-    Returns `(index, tokens, wrappers)`: the index of the command word in
-    `tokens`, the segment's tokens (a quoted span stays fused into one token),
-    and the plain `WRAPPERS` names peeled. `index == len(tokens)` means empty.
-
-    `first_binary` wraps this. Callers needing the tokens after the command
-    word, or the peeled wrappers, call it directly: two copies of this peel
-    drifted apart once already, so it lives here, not in `first_binary`.
-    """
-    seg = segment.strip()
-    while opener := next((o for o in _SUBSHELL_OPENERS if seg.startswith(o)), ""):
-        seg = seg[len(opener) :].lstrip()
-    tokens = _TOKEN_RE.findall(seg)
-    wrappers: list[str] = []
-    i = 0
-    while i < len(tokens):
-        # Assignments are peeled here, not once before the loop, so that the
-        # `env VAR=value cmd` form after a wrapper is peeled too.
-        if _ENV_ASSIGN_RE.match(tokens[i]):
-            i += 1
-            continue
-        word = tokens[i]
-        if word in WRAPPERS:
-            wrappers.append(word)
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 1
-                if i < len(tokens) and tokens[i][:1] in ("'", '"'):
-                    i += 1
-            continue
-        if word in OPERAND_WRAPPERS:
-            skip_value_flags = OPERAND_WRAPPERS[word]
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                flag = tokens[i]
-                i += 1
-                if flag in skip_value_flags and i < len(tokens):
-                    i += 1
-            continue
-        if word in BARE_POSITIONAL_WRAPPERS:
-            i += 1
-            while i < len(tokens) and tokens[i].startswith("-"):
-                i += 1
-            if i < len(tokens):
-                i += 1  # the wrapper's own bare positional operand (DURATION)
-            continue
-        break
-    return i, tokens, wrappers
-
-
 def peel_words(words: Sequence[str]) -> tuple[int, list[str]]:
     """Peel already-split words (a `Command`'s) down to the command word.
 
-    Returns `(index, wrappers)`; `index == len(words)` means no command word.
-    Same rules as `peel_command`, except that a wrapper is matched by basename
-    (`/usr/bin/sudo` is reported as `sudo`), and the word after a wrapper flag
-    is skipped, quoted or not, only when `WRAPPER_VALUE_FLAGS` lists the flag.
+    Returns `(index, wrappers)`: the index of the command word, and the
+    `WRAPPERS` names peeled. `index == len(words)` means no command word.
+    Env-var assignments and wrappers are peeled. A wrapper is matched by
+    basename (`/usr/bin/sudo` is reported as `sudo`), and the word after a
+    wrapper flag is skipped, quoted or not, only when `WRAPPER_VALUE_FLAGS`
+    lists the flag.
     """
     wrappers: list[str] = []
     i = 0
     while i < len(words):
+        # Assignments are peeled here, not once before the loop, so that the
+        # `env VAR=value cmd` form after a wrapper is peeled too.
         if _ENV_ASSIGN_RE.match(words[i]):
             i += 1
             continue
@@ -734,12 +608,3 @@ def read_commands(text: str) -> Reading:
             texts.append(payload)
             remaining -= size
     return Reading(tuple(commands), tuple(texts), truncated, tuple(coarse_texts))
-
-
-def first_binary(segment: str) -> str:
-    """Resolve the effective first command of one segment: peel subshell
-    openers, env-var assignments (`FOO=bar`), and wrappers (with their operand
-    flags/positionals), then basename the result. Returns "" when the segment
-    has no command word left after peeling."""
-    i, tokens, _ = peel_command(segment)
-    return basename(tokens[i]) if i < len(tokens) else ""
