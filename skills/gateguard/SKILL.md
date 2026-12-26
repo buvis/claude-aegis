@@ -51,7 +51,14 @@ Same code-vs-config split as Edit, with creation-specific framing ("name the fil
 
 ### Destructive Bash Gate (every distinct destructive command)
 
-Triggers on: `rm -rf`, `git reset --hard`, `git push --force`, `git checkout --`, `git clean -f`, `drop table`, `delete from`, `truncate`, `dd if=`.
+Triggers on these commands, in any order and spelling of their flags (`rm -fr`, `rm -r --force`, `git clean -fd`):
+
+- files: `rm` with both a recursive and a force flag, `find ... -delete`, `truncate`, `dd if=` (also `gdd`)
+- git: `git reset --hard`, a forced `git push`, `git clean -f` (not with `-n`/`--dry-run`), `git restore` (not with only `--staged`), `git stash drop`, `git stash clear`, `git checkout` with `--`, `.`, `-f` or a long option that is not known to be safe (`--ours`), `git switch` with `-f` or `--discard-changes`
+- SQL: `drop table`, `delete from` or `truncate` in text that an SQL client can read (`psql`, `mysql`, `mariadb`, `sqlite3`, `duckdb`, `sqlcmd`, `clickhouse-client`), and a command that itself starts with `drop table` or `delete from`
+- a match of the operator pattern `GATEGUARD_BASH_EXTRA_DESTRUCTIVE`, and a command too large or too nested to read in full
+
+A command also counts behind a runner (`sudo`, `docker exec`) and in text that a shell runs (`bash -c`, `eval`, `ssh`, a here-document). A comment, quoted text that nothing runs, and the arguments of a text command (`echo`, `rg`) do not count. Each distinct command text costs one fact request per session.
 
 ```
 1. List all files/data this command will modify or delete
@@ -66,8 +73,11 @@ The hook silently allows:
 
 - edits to `.claude/settings*.json` files (avoid recursion when configuring hooks)
 - working-doc paths: `docs/dev/project-management/`, `~/.claude/plans|projects|scratch|sessions|cache/`, PRD `backlog|wip|done/`, plus `.md`, `.txt`, `.rst`, `.gitignore`, `.env.example`
+- temporary directories: paths below `/tmp/`, `/private/tmp/`, `/var/folders/`, `/private/var/folders/` or `$TMPDIR`, and paths with a `scratchpad/` or `docs/dev/tmp/` folder at any depth. `$TMPDIR` counts only if it is an absolute path and is not `/`, the home directory, the project directory or a parent of the project. A repository's own `tmp/` folder is gated.
 - read-only git introspection: `git status --porcelain`, `git diff --name-only`, `git log --oneline`, `git show <ref>`, `git branch --show-current`, `git rev-parse --abbrev-ref HEAD`
 - **Edit on a file already Read in this conversation** — if the transcript shows a prior `Read` tool_use against the same `file_path`, the gate skips. The investigation already happened.
+
+Path exemptions, `GATEGUARD_EXEMPT_GLOBS` included, judge the path after `..` is resolved: `docs/dev/tmp/../../../src/a.py` is gated as `src/a.py`. Symlinks are not followed.
 
 ## How to Respond When Gated
 

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **aegis**: a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid Python `re` pattern now blocks each Bash call with a message that names the variable, until the value is corrected or removed; before, gateguard ignored the value with a warning that the host does not show.
+- **gateguard**: `git clean -fd`, `git restore` (also of one file, but not with only `--staged`), `git stash drop`, `git stash clear` and edits in a repository folder `tmp` now ask for facts; the system temporary directories and a safe `$TMPDIR` stay free. A Bash command costs one fact request for each distinct command text.
 
 ### Fixed
 
@@ -21,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **block-force-push**: a forced push is now denied when it is glued to another command, grouped, inside a substitution or a nested shell command, written by `echo` or `printf` and then run by a shell, after a `#` inside a word, run through a quoted or escaped `git`, with `push` split by quotes, backslashes or `$'...'`, or written as `--mirror` or a shortened flag. Text holding a forced push is also denied when it is piped into any command that is not a known plain reader, or given as a here-document to one.
 - **block-force-push**: a plain push followed by `rm -f`, `echo git push -f` and `git stash push -f` are no longer denied, also after a `[[ ... ]]` test that holds parentheses.
 - **block-force-push**: in a command that the hook cannot read exactly, such as one with an array or a function, a forced push is now denied also when a substitution, backticks, or an apostrophe in a here-document stand before the force flag.
+- **gateguard**: destructive text in quotes (`git commit -m "say \"rm -rf x\" now"`), in a comment (`ls # rm -rf x`) or in a plain text argument (`echo rm -rf x`) is no longer gated. Other flag spellings (`rm -fr`, `rm -r -f`, `git push -f`, `git -C dir reset --hard`), quoted SQL for an SQL client (`psql -c "drop table x"`) and paths that leave an exempt folder through `..` no longer pass without a fact request. Accepted loss: words that only contain `truncate` (`cat truncate.log`) are no longer gated.
 
 ## [0.5.0] - 2026-12-22
 
