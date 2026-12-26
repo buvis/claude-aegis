@@ -96,6 +96,10 @@ _CHECKOUT_SAFE_LONG = frozenset({
 SQL_CLIENTS = ("psql", "mysql", "mariadb", "sqlite3", "duckdb", "sqlcmd", "clickhouse-client")
 _FILE_PROGRAMS = ("rm", "find", "truncate", "dd", "gdd")  # `gdd` takes the `dd` rule
 _SQL_RE = re.compile(r"\b(drop\s+table|delete\s+from|truncate)\b", re.IGNORECASE)
+# The flag in front of attached SQL: `-c`, `-e`, `-Q`, also in a group (`-tAc`).
+_SQL_FLAG_RE = re.compile(r"^-[A-Za-z]*?[ceQ]")
+# Programs, besides the shells, that run the lines of their input as commands.
+_INPUT_RUNNERS = ("su", "at", "batch", "parallel", "crontab")
 # Programs that are read again when their name is quoted. Not `truncate`: as a
 # quoted argument it is most often plain text, such as a commit message.
 _QUOTED_PROGRAMS = frozenset({"rm", "find", "dd", "git", *SHELL_NAMES, *SQL_CLIENTS})
@@ -186,11 +190,25 @@ def is_destructive_call(name: str, args: Sequence[str]) -> bool:
     return name == "truncate"
 
 
+def _piped_echoes(commands: Sequence[Command], texts: Sequence[str]) -> Iterator[str]:
+    """Yield the text of each `echo` or `printf` command, if the reading holds a pipe.
+
+    `texts` are the command texts of the reading: only they show a pipe into a
+    subshell or a group, because no record links the two sides of that pipe.
+    """
+    if not (any(command.previous for command in commands) or any("|" in t for t in texts)):
+        return
+    for command in commands:
+        index, _ = peel_words(command.words)
+        words = command.words[index:]
+        if words and os.path.basename(words[0]).lower() in ("echo", "printf"):
+            yield " ".join(words[1:])
+
+
 def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -> bool:
     """True if a command is destructive SQL, or an SQL client can read such SQL.
 
-    `texts` are the command texts of the reading: only they show a pipe into a
-    subshell, because no record links the two sides of that pipe.
+    `texts` are the command texts of the reading, as `_piped_echoes` needs them.
     """
     for command in commands:
         index, _ = peel_words(command.words)
@@ -203,26 +221,26 @@ def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -
     if not calls:
         return False
     # `-c'DROP TABLE u'` is one word: cut the flag, or `\b` misses the SQL.
-    sql = [
-        " ".join(arg[2:] if arg.startswith(("-c", "-e")) else arg for arg in call.args)
-        for call in calls
-    ]
-    has_pipe = any(command.previous for command in commands) or any("|" in t for t in texts)
+    sql = [" ".join(_SQL_FLAG_RE.sub("", arg) for arg in call.args) for call in calls]
     for command in commands:
         sql.extend(here_texts(command))
-        index, _ = peel_words(command.words)
-        words = command.words[index:]
-        if has_pipe and words and os.path.basename(words[0]).lower() in ("echo", "printf"):
-            sql.append(" ".join(words[1:]))
+    sql.extend(_piped_echoes(commands, texts))
     return any(_SQL_RE.search(text) for text in sql)
 
 
 def is_destructive_git(call: GitCall) -> bool:
-    """True if a git call destroys uncommitted work, stash entries or remote history."""
+    """True if a git call destroys uncommitted work, stash entries or remote history.
+
+    A `;` or `+` word can end a `find -exec` command, or be a plain argument of
+    git. The arguments are judged both ways, and either verdict gates.
+    """
     args = call.args
-    for end in (";", "+"):  # the end of a `find -exec` command
-        if end in args:
-            args = args[:args.index(end)]
+    end = next((i for i, arg in enumerate(args) if arg in (";", "+")), len(args))
+    return _git_args_destroy(call, args) or _git_args_destroy(call, args[:end])
+
+
+def _git_args_destroy(call: GitCall, args: Sequence[str]) -> bool:
+    """The rules of `is_destructive_git` for one reading of the arguments."""
     if call.subcommand == "clean":
         flags: list[str] = []
         words = iter(args)
@@ -276,9 +294,9 @@ def _quoted_runs(commands: Sequence[Command]) -> list[Command] | None:
     return runs
 
 
-def _runs_a_shell(commands: Sequence[Command]) -> bool:
-    """True if a command starts a shell, which can read a here-document."""
-    if any(invocations(commands, name) for name in (*SHELL_NAMES, "su", "at")):
+def _runs_input(commands: Sequence[Command]) -> bool:
+    """True if a command can run its input: a shell or a job runner."""
+    if any(invocations(commands, name) for name in (*SHELL_NAMES, *_INPUT_RUNNERS)):
         return True
     for command in commands:
         words = command.words
@@ -293,16 +311,19 @@ def _runs_a_shell(commands: Sequence[Command]) -> bool:
 
 
 def _extra_texts(reading: Reading, reread: Sequence[Command]) -> Iterator[str]:
-    """Yield the texts that a shell can run and that `read_commands` leaves out."""
+    """Yield the texts that can run as commands and that `read_commands` leaves out."""
     for command in reread:
         words = command.words
         if os.path.basename(words[0]).lower() not in SHELL_NAMES:
             continue
         flag = next((i for i, word in enumerate(words) if re.match(r"-(?!-).*c", word)), len(words))
         yield from (word for word in words[flag + 1:] if not word.startswith("-"))
-    if _runs_a_shell([*reading.commands, *reread]):
+    if _runs_input([*reading.commands, *reread]):
         for command in reading.commands:
             yield from here_texts(command)
+        # A `\n` of `printf` ends a line for the reader of the pipe.
+        for text in _piped_echoes(reading.commands, reading.texts):
+            yield text.replace("\\n", "\n")
 
 
 def _is_destructive_reading(reading: Reading, reread: Sequence[Command]) -> bool:
