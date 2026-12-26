@@ -420,6 +420,11 @@ class TestPollLoopCommands(unittest.TestCase):
             "first loop",
             "while pgrep x; do sleep 1; done; while read -r l; do echo a; done < f",
         ),
+        ("loop in an if body", "if true; then while pgrep x; do sleep 1; done; fi"),
+        ("sleep by path", "while pgrep x; do /bin/sleep 1; done"),
+        ("pgrep by path", "while /usr/bin/pgrep x; do sleep 1; done"),
+        ("kill -0 after sudo", "while sudo kill -0 42; do sleep 5; done"),
+        ("ps -p after another flag", "while ps -o stat= -p 1; do sleep 1; done"),
     ]
 
     DENIED_FILE_CHECKS = [
@@ -435,6 +440,13 @@ class TestPollLoopCommands(unittest.TestCase):
         ("*.output word", "until rg -q ok a.output; do sleep 2; done"),
         ("tasks/ word", "while ! rg -q ok /tmp/tasks/1.log; do sleep 2; done"),
         ("*.output redirect", "until read -r l < build.output; do sleep 1; done"),
+        (
+            "loop in a for body",
+            "for i in 1 2; do until stat f; do sleep 1; done; done",
+        ),
+        ("quoted *.output word", 'until rg -q ok "a.output"; do sleep 2; done'),
+        ("wc -l", "until wc -l f; do sleep 1; done"),
+        ("wc long flag", "until wc --bytes f; do sleep 1; done"),
     ]
 
     PASSED_TEXT = [
@@ -447,6 +459,9 @@ class TestPollLoopCommands(unittest.TestCase):
         ("pgrep as an argument", "while true; do echo pgrep; sleep 1; done"),
         ("quoted sleep", "while pgrep x; do echo 'sleep 1'; done"),
         ("quoted break", "while true; do wc -c f; echo 'break'; sleep 5; done"),
+        ("break as an argument", "while true; do wc -c f; echo break; sleep 5; done"),
+        ("sleep as an argument", "while pgrep x; do echo sleep; done"),
+        ("du as an argument", "until curl -sf localhost; do echo du; sleep 1; done"),
     ]
 
     # Near-misses: the shape of a denied row, with one part of the rule absent.
@@ -455,11 +470,16 @@ class TestPollLoopCommands(unittest.TestCase):
         ("ps with a pid column", "while true; do ps -o pid; sleep 1; done"),
         ("ps without -p inside bash -c", "bash -c 'while ps aux; do sleep 1; done'"),
         ("kill with another signal", "while kill -9 42; do sleep 5; done"),
+        ("kill with a named signal", "while kill -TERM 42; do sleep 5; done"),
+        ("kill without a signal", "while kill 42; do sleep 5; done"),
         ("pgrep as a name prefix", "while pgrep-all x; do sleep 1; done"),
         ("no sleep", "while pgrep x; do echo a; done"),
         ("no loop", "pgrep x; sleep 1"),
         ("for loop", "for i in 1 2; do pgrep x; sleep 1; done"),
         ("size check with no exit", "while true; do stat f; sleep 5; done"),
+        ("endless header :", "while :; do stat f; sleep 5; done"),
+        ("endless header [ true ]", "while [ true ]; do stat f; sleep 5; done"),
+        ("endless header [[ 1 ]]", "while [[ 1 ]]; do stat f; sleep 5; done"),
         ("output file with no exit", "while true; do wc a.output; sleep 5; done"),
         ("wc without a flag", "until wc f; do sleep 1; done"),
         ("longer suffix than .output", "until rg -q ok a.outputs; do sleep 2; done"),
