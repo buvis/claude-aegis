@@ -504,5 +504,179 @@ class TestNamesOfEachTool(unittest.TestCase):
                 self.assertEqual(protect_config.run(edit_payload(f"/repo/{name}")), (0, "", ""))
 
 
+RUFF_SECTION_TEXT = '[tool.ruff]\nselect = ["ALL"]\n'
+
+
+class TestRuffSectionOfAProject(unittest.TestCase):
+    """A new ruff file must not replace the ruff section of a project file above it."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def make_project(self, content: str | bytes, directory: str = ".") -> Path:
+        path = self.root / directory / "pyproject.toml"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content if isinstance(content, bytes) else content.encode())
+        return path
+
+    def assert_denied(self, name: str, content: str = VERSION_PIN) -> None:
+        path = str(self.root / name)
+        self.assertIs(protect_config.has_ruff_section(path), True)
+        code, out, err = protect_config.run(write_payload(path, content))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("BLOCKED", err)
+        self.assertIn(os.path.basename(name), err)
+
+    def assert_allowed(self, name: str) -> None:
+        path = str(self.root / name)
+        self.assertIs(protect_config.has_ruff_section(path), False)
+        self.assertEqual(protect_config.run(write_payload(path, VERSION_PIN)), (0, "", ""))
+
+    def test_denies_a_new_ruff_file_beside_a_project_with_a_ruff_section(self) -> None:
+        for project in (
+            RUFF_SECTION_TEXT,
+            '[tool.ruff.lint]\nselect = ["ALL"]\n',
+            '[project]\nname = "x"\n\n[tool.black]\n\n[tool.ruff.lint]\n\n[tool.mypy]\n',
+            "  \t[tool.ruff]\n",
+            "[project]\r\n[tool.ruff]\r\n",
+            "[project]\n[tool.ruff]",
+        ):
+            self.make_project(project)
+            for name in ("ruff.toml", ".ruff.toml", "Ruff.TOML"):
+                for content in (VERSION_PIN, ""):
+                    with self.subTest(project=project, name=name, content=content):
+                        self.assert_denied(name, content)
+
+    def test_denies_a_new_ruff_file_below_a_project_with_a_ruff_section(self) -> None:
+        (self.root / "src").mkdir()
+        for project in (RUFF_SECTION_TEXT, "[tool.ruff.lint]\n"):
+            self.make_project(project)
+            for name in ("src/ruff.toml", "src/new/deep/.ruff.toml"):
+                with self.subTest(project=project, name=name):
+                    self.assert_denied(name)
+
+    def test_looks_past_a_nearer_project_without_a_ruff_section(self) -> None:
+        self.make_project(RUFF_SECTION_TEXT)
+        self.make_project("[project]\n", "packages/one")
+        self.assert_denied("packages/one/ruff.toml")
+
+    def test_allows_a_new_ruff_file_when_the_project_has_no_ruff_section(self) -> None:
+        for project in (
+            "",
+            "[tool.ruffian]\n",
+            "[tool.ruff-extra]\n",
+            "[tool.ruf]\n",
+            "[tool.black]\n",
+            "[toolXruff]\n",
+            "# [tool.ruff]\n",
+            'name = "[tool.ruff]"\n',
+        ):
+            self.make_project(project)
+            for name in ("ruff.toml", "src/.ruff.toml"):
+                with self.subTest(project=project, name=name):
+                    self.assert_allowed(name)
+
+    def test_allows_a_new_ruff_file_when_no_project_file_is_above_it(self) -> None:
+        self.assert_allowed("ruff.toml")
+        self.make_project(RUFF_SECTION_TEXT, "app")
+        (self.root / "app" / "pyproject.toml.bak").write_text(RUFF_SECTION_TEXT)
+        for name in ("ruff.toml", "application/ruff.toml", "lib/.ruff.toml"):
+            with self.subTest(name=name):
+                self.assert_allowed(name)
+
+    def test_existing_ruff_file_keeps_the_version_pin_rule(self) -> None:
+        self.make_project(RUFF_SECTION_TEXT)
+        for name in ("ruff.toml", "src/.ruff.toml"):
+            path = self.root / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(VERSION_PIN)
+            with self.subTest(name=name):
+                pin = write_payload(str(path), 'target-version = "py311"\n')
+                self.assertEqual(protect_config.run(pin), (0, "", ""))
+                rules = write_payload(str(path), VERSION_PIN + "line-length = 500\n")
+                self.assertEqual(protect_config.run(rules)[0], 2)
+
+    def test_skips_a_project_file_that_is_not_utf_8(self) -> None:
+        section = RUFF_SECTION_TEXT.encode()
+        for label, project in (
+            ("bad byte first", b"# \xff\n" + section),
+            ("bad byte far after the section", section + b"# filler\n" * 20_000 + b"# \xff\n"),
+        ):
+            with self.subTest(project=label):
+                self.make_project(project, "app")
+                self.assert_allowed("app/ruff.toml")
+        self.make_project(RUFF_SECTION_TEXT)
+        self.assert_denied("app/ruff.toml")
+
+    def test_skips_a_project_file_that_may_not_be_read(self) -> None:
+        locked = self.make_project(RUFF_SECTION_TEXT, "app").resolve()
+        real_open = open
+
+        def deny_locked(file: object, *args: object, **kwargs: object) -> object:
+            if isinstance(file, (str, os.PathLike)) and Path(file).resolve() == locked:
+                raise PermissionError("denied")
+            return real_open(file, *args, **kwargs)
+
+        with mock.patch("builtins.open", side_effect=deny_locked):
+            self.assert_allowed("app/ruff.toml")
+            self.make_project(RUFF_SECTION_TEXT)
+            self.assert_denied("app/ruff.toml")
+
+    def test_skips_a_directory_with_the_name_of_a_project_file(self) -> None:
+        (self.root / "app" / "pyproject.toml").mkdir(parents=True)
+        self.assert_allowed("app/ruff.toml")
+        self.make_project(RUFF_SECTION_TEXT)
+        self.assert_denied("app/ruff.toml")
+
+    def test_long_line_neither_hides_nor_fakes_a_section(self) -> None:
+        for length in (4095, 4096, 4097, 8192):
+            filler = "#" + "x" * (length - 1)
+            with self.subTest(length=length, section="inside the line"):
+                self.make_project(f"{filler}[tool.ruff]\n")
+                self.assert_allowed("ruff.toml")
+            with self.subTest(length=length, section="on the next line"):
+                self.make_project(f"{filler}\n[tool.ruff]\n")
+                self.assert_denied("ruff.toml")
+
+    def test_denies_a_ruff_file_that_is_a_link(self) -> None:
+        target = self.root / "shared.toml"
+        target.write_text(VERSION_PIN)
+        for name in ("ruff.toml", ".ruff.toml"):
+            with self.subTest(name=name):
+                link = self.root / name
+                link.symlink_to(target)
+                code, _, err = protect_config.run(write_payload(str(link), VERSION_PIN))
+                self.assertEqual(code, 2)
+                self.assertIn(name, err)
+
+    def test_searches_above_the_real_directory_of_a_linked_directory(self) -> None:
+        self.make_project(RUFF_SECTION_TEXT, "app")
+        (self.root / "app" / "src").mkdir()
+        (self.root / "shortcut").symlink_to(self.root / "app" / "src")
+        self.assert_denied("shortcut/ruff.toml")
+
+    def test_searches_from_the_working_directory_for_a_relative_path(self) -> None:
+        self.make_project(RUFF_SECTION_TEXT, "app")
+        (self.root / "other").mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        for directory, code in (("app", 2), ("other", 0)):
+            with self.subTest(directory=directory):
+                os.chdir(self.root / directory)
+                self.assertIs(protect_config.has_ruff_section("ruff.toml"), code == 2)
+                self.assertEqual(protect_config.run(write_payload("ruff.toml", VERSION_PIN))[0], code)
+
+    def test_path_with_a_nul_has_no_ruff_section(self) -> None:
+        self.assertIs(protect_config.has_ruff_section("/repo\0/ruff.toml"), False)
+
+    def test_hook_process_denies_a_new_ruff_file_below_a_ruff_section(self) -> None:
+        self.make_project(RUFF_SECTION_TEXT)
+        r = run_hook(write_payload(str(self.root / "src" / "ruff.toml"), VERSION_PIN))
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("BLOCKED", r.stderr)
+        self.assertIn("ruff.toml", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()
