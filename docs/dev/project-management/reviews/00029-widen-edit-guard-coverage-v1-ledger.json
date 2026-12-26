@@ -1,0 +1,218 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "settled-deferral",
+    "severity": "🟠",
+    "issue": "A `# nosec` that covers more than before passes. When an ID is present, `_read_line` drops the test names (`return ids or names`), and bandit names without `_` are never read. Probed, all return `[]`: `# nosec B101` to `# nosec B101, hardcoded_password_string`, `# nosec B602` to `# nosec B602, pickle`, `B101` to `B101,exec_used`, `# nosec pickle` to bare `# nosec`, `# nosec pickle` to `# nosec B602`. Fix: keep IDs and names together as codes, including names without `_`.",
+    "file": "hooks/block_suppression_markers.py:175",
+    "reason": "the approved design accepts it (Risks, and non-blocker N1 of dispatch 5): an exact reading needs a constant with the bandit test names, which changes pinned verdict rows; about 200 local nosec comments with an id hold no such name"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Note for the gate, no code change: the fail-first replay block overstates the tests that pass at base, because its pytest run loses `subTest` failures. With unittest against base code, both `TestPluginPathWithASpace` tests fail (the acceptance criterion holds), only 6 `TestFormsOfEachLinter` tests pass (block says 14), and in test_protect_config.py the `TestVersionPinException` tests plus one version-pin test pass, which pin behavior the PRD keeps",
+    "file": "hooks/tests/test_hooks_json.py:184",
+    "reason": "verified: with unittest the tests fail against the base code; the replay loses subtest failures"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Not verified: the PRD Phase 1 exit criterion (hook tests on Python 3.10). warden blocked my `python3.10` calls (and `uvx`), and I did not work around it",
+    "file": "N/A",
+    "reason": "verified: both test modules pass on Python 3.10 and 3.13"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A widened mypy marker passes in the underscore spelling: `# mypy: disable_error_code=misc` to `disable_error_code=misc,arg-type` exits 0, because both sides read as blanket. mypy turns `-` into `_` (`mypy_comments_to_config_map`), so both spellings are the same option; accept `[-_]` in the marker pattern, the `_MYPY_OFF` pattern and the `-error-code` sign match",
+    "file": "hooks/block_suppression_markers.py:31",
+    "reason": "single-voice; this widening passed before this change too"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A new ruff file below a `[tool.ruff]` project is allowed when a directory on the given path is a link. `has_ruff_section` walks only the parents of the real path. Probed: `repo/pyproject.toml` has the section, `repo/sub` links outside the repo, Write of an empty `repo/sub/ruff.toml` exits 0. Fix: search the parents of both the given path and the real path.",
+    "file": "hooks/protect_config.py:157",
+    "reason": "single-voice; the design fixes the search to the parents of the real path"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A marker whose range grows but whose codes stay the same passes, against \"A marker that covers more than before counts as new\". Probed, all return `[]`: `eslint-disable-next-line x` to `eslint-disable x` in a block comment, `biome-ignore` to `biome-ignore-all` or `-start`, `pylint: disable-next=` to `disable=`, `#[allow(..)]` to `#![allow(..)]`, `@Suppress` to `@file:Suppress`, `NOLINTNEXTLINE(a)` to `NOLINTBEGIN(a)`. The PRD's pairing algorithm compares codes only, so this is also a gap in the PRD.",
+    "file": "hooks/block_suppression_markers.py:46",
+    "reason": "single-voice; the PRD compares codes only, and the design names this limit"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "An unchanged marker with an unreadable list counts as added when only code behind it changes, because the equality key is the next 2000 characters of text, not the list. Probed: a multi-line Java `@SuppressWarnings({... // why ...})`, or Rust `#[allow(dead_code /* why */)]`, with only a later line changed, is reported as 1 added marker. Such files then block ordinary Write and Edit calls.",
+    "file": "hooks/block_suppression_markers.py:149",
+    "reason": "single-voice; the design names this price in Risks"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A partial Edit still turns a coded marker into an all-codes marker, because only the two fragments are compared. `old_string` `: E501` with an empty `new_string` returns `[]`. Extending `E501` to `E501, F401` inside an existing marker has no marker in either fragment and also passes. This is the failure in the PRD's problem statement; only Write compares against the file on disk.",
+    "file": "hooks/block_suppression_markers.py:281",
+    "reason": "single-voice; the design names this limit in Risks, and the count-based check had it too"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A Ruff header split across the 4096-character read boundary is missed. Preserve the partial header after leading whitespace and test a header preceded by 4090 spaces.",
+    "file": "hooks/protect_config.py:166",
+    "reason": "single-voice; a header behind 4090 spaces is a contrived shape that the design log names"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_read_line` drops `ignore-errors=False` from every assigned and ESLint list. Restrict this exclusion to mypy markers, as the extraction contract requires.",
+    "file": "hooks/block_suppression_markers.py:186",
+    "reason": "single-voice; no other tool has a code with this text"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Truthy non-string marker input reaches `re.finditer` and raises TypeError. Validate text fields before scanning and test malformed Edit and MultiEdit payloads.",
+    "file": "hooks/block_suppression_markers.py:208",
+    "reason": "single-voice; the same error at the base, and the dispatcher then blocks the call"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`_read_codes` constructs two sets from the same items. Build one frozenset and reuse it for the blanket check and return value.",
+    "file": "hooks/block_suppression_markers.py:198",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Both new marker test modules define the same `java` helper. Export one helper from the existing marker test module.",
+    "file": "hooks/tests/test_block_suppression_markers_codes_find.py:42",
+    "reason": "duplicate of the second half of R3"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "`main` reaches 50 lines, exceeding the project's under-50 rule. Extract the Write branch's existing-file read and fallback into a named helper.",
+    "file": "hooks/block_suppression_markers.py:266",
+    "reason": "single-voice; main has 50 lines, at the limit of the review rubric and not above it"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The test substitutes the temporary path directly into shell source. Supply `CLAUDE_PLUGIN_ROOT` through the subprocess environment and execute the registered command unchanged.",
+    "file": "hooks/tests/test_hooks_json.py:169",
+    "reason": "single-voice; the PRD fixes this form: the test replaces the placeholder"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The configuration tests use Edit for the protected-name table and omit the PRD's named Write cases. Add Write coverage for `Biome.json`, `BIOME.JSON`, `.ESLintrc.json` and a link to `biome.json`.",
+    "file": "hooks/tests/test_protect_config.py:339",
+    "reason": "single-voice; the check does not depend on the tool name, and the dispatcher routes both tools"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The task-specific discovery patterns exclude the three new sibling test modules. Include them in the task verification patterns so the required suites run at each gate.",
+    "file": "hooks/tests/test_block_suppression_markers_codes.py:1",
+    "reason": "single-voice; the release gate runs every test module"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay reports 14 marker tests passing against the base despite missing patterns. Repeat the isolated base replay with `python3 -m unittest discover -s hooks/tests -p \"test_block_suppression_markers.py\" -k TestFormsOfEachLinter -v` and inspect individual subtest failures.",
+    "file": "hooks/tests/test_block_suppression_markers.py:393",
+    "reason": "verified: with unittest the new forms fail against the base code"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay reports 21 configuration tests passing against the base. Repeat the isolated base replay with `python3 -m unittest discover -s hooks/tests -p \"test_protect_config.py\" -v` and separate existing pin behavior from new name and section checks.",
+    "file": "hooks/tests/test_protect_config.py:251",
+    "reason": "verified: with unittest the new name and section tests fail against the base code"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "Pairing scans every remaining old marker for each uncovered new marker. Time `run_hook` with 10,000 same-label readable old markers containing `a` and 10,000 new markers containing `b` on one line against the five-second deadline. Existing timing rows largely cancel equal markers.",
+    "file": "hooks/block_suppression_markers.py:243",
+    "reason": "measured: 2.36 s for 10,000 against 10,000 markers, below the limit of 5 s; a timeout blocks the call"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "`test_every_entry_has_type_and_numeric_timeout` now pins `timeout == 5`, which the task did not ask for and the test name does not say; restore the type check or rename the test",
+    "file": "hooks/tests/test_hooks_json.py:128",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Some narrowing is denied as new, because codes are compared as exact strings. For example, biome `lint/suspicious` to `lint/suspicious/noDoubleEquals` is reported as added (probed). By the same subset test, a NOLINT glob narrowed to one check is denied.",
+    "file": "hooks/block_suppression_markers.py:244",
+    "reason": "single-voice; the design names this price in Risks"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The changelog adds five Fixed entries where the contract requires four. Combine the two suppression-marker entries.",
+    "file": "CHANGELOG.md:21",
+    "reason": "duplicate of R26"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "The changed allowed-neighbour test passes against the base because U+2070 was already allowed. This is an intentional compatibility assertion required by Task 2.",
+    "file": "hooks/tests/test_block_invisible_unicode.py:122",
+    "reason": "KNOWN: the PRD asks for this neighbour"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Bandit names added behind an ID and names without underscores remain undetected. The approved design explicitly accepts this limitation and excludes a Bandit name registry.",
+    "file": "hooks/block_suppression_markers.py:170",
+    "reason": "KNOWN: the same limit as R1, which is deferred"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Fragment-only edits and changes of suppression scope with equal codes remain undetected. The approved design limits comparison to complete markers and their code sets.",
+    "file": "hooks/block_suppression_markers.py:280",
+    "reason": "KNOWN: the design names both limits"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The Bandit branch extracts and sorts names even when IDs determine the result. Return immediately when `ids` is nonempty.",
+    "file": "hooks/block_suppression_markers.py:172",
+    "reason": "single-voice"
+  }
+]

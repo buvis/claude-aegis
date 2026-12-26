@@ -111,6 +111,14 @@
       "reason": "rework cap reached with this finding unresolved",
       "prd": "00028-widen-bash-guard-coverage-v1.md",
       "op_id": "5b28e1a0fd63-dd6"
+    },
+    {
+      "type": "design-limit",
+      "issue": "A `# nosec` that covers more than before passes. When an ID is present, `_read_line` drops the test names (`return ids or names`), and bandit names without `_` are never read. Probed, all return `[]`: `# nosec B101` to `# nosec B101, hardcoded_password_string`, `# nosec B602` to `# nosec B602, pickle`, `B101` to `B101,exec_used`, `# nosec pickle` to bare `# nosec`, `# nosec pickle` to `# nosec B602`. Fix: keep IDs and names together as codes, including names without `_`.",
+      "severity": "high",
+      "file": "hooks/block_suppression_markers.py:175",
+      "reason": "the approved design accepts it (Risks, and non-blocker N1 of dispatch 5): an exact reading needs a constant with the bandit test names, which changes pinned verdict rows; about 200 local nosec comments with an id hold no such name",
+      "prd": "00029-widen-edit-guard-coverage-v1.md"
     }
   ]
 }
