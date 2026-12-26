@@ -131,6 +131,10 @@ class TestPeelWords(unittest.TestCase):
                 # A value that looks like a wrapper or a flag is still a value.
                 ("sudo -u env cat f".split(), 3, "cat", ["sudo"]),
                 ("nice -n -5 cat f".split(), 3, "cat", []),
+                ("xargs -n 1 -P 4 rm".split(), 5, "rm", ["xargs"]),
+                ("xargs -n 1 -r rm".split(), 4, "rm", ["xargs"]),
+                ("sudo -u root -E rm".split(), 4, "rm", ["sudo"]),
+                ("sudo -u root -- rm x".split(), 4, "rm", ["sudo"]),
             ]
         )
 
@@ -140,13 +144,15 @@ class TestPeelWords(unittest.TestCase):
             {name: frozenset(flags.split()) for name, flags in VALUE_FLAGS.items()},
         )
 
-    def test_every_value_flag_of_a_wrapper_skips_the_flag_and_its_value(self) -> None:
+    def test_value_of_every_value_flag_is_skipped_separate_or_attached(self) -> None:
         for name, flags in VALUE_FLAGS.items():
             wrappers = [] if name in ("nice", "timeout") else [name]
             duration = ["5"] if name == "timeout" else []
             for flag in flags.split():
-                words = [name, flag, "value", *duration, "cat", "f"]
-                self.assert_peels([(words, len(words) - 2, "cat", wrappers)])
+                attached = flag + ("=value" if flag.startswith("--") else "value")
+                for head in ([name, flag, "value"], [name, attached]):
+                    words = [*head, *duration, "cat", "f"]
+                    self.assert_peels([(words, len(words) - 2, "cat", wrappers)])
 
     def test_flag_without_a_separate_value_skips_only_itself(self) -> None:
         self.assert_peels(
@@ -159,8 +165,15 @@ class TestPeelWords(unittest.TestCase):
                 ("sudo -n cat f".split(), 2, "cat", ["sudo"]),
                 ("xargs -p cat".split(), 2, "cat", ["xargs"]),
                 ("command -p cat f".split(), 2, "cat", ["command"]),
+                ("env -i rm x".split(), 2, "rm", ["env"]),
+                ("time -p rm x".split(), 2, "rm", ["time"]),
                 # Only the case of the letter differs from a value flag.
                 ("doas -U cat f".split(), 2, "cat", ["doas"]),
+                ("sudo -H rm x".split(), 2, "rm", ["sudo"]),
+                ("stdbuf -oL rm x".split(), 2, "rm", ["stdbuf"]),
+                ("nice -n5 rm x".split(), 2, "rm", []),
+                ("env --unset=FOO rm x".split(), 2, "rm", ["env"]),
+                ("sudo -- rm x".split(), 2, "rm", ["sudo"]),
             ]
         )
 
@@ -191,6 +204,7 @@ class TestPeelWords(unittest.TestCase):
             [
                 (["timeout", "--foreground", "5", "rm"], 3, "rm", []),
                 (["timeout", "5", "sudo", "rm"], 3, "rm", ["sudo"]),
+                (["sudo", "timeout", "5", "rm", "x"], 3, "rm", ["sudo"]),
             ]
         )
 
