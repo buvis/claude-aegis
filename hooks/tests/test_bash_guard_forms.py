@@ -296,6 +296,8 @@ class TestRedirectSpellings(unittest.TestCase):
         ("two dot-dots into the folder", "docs/a/b/../../dev/tmp/a"),
         ("triple slash", "docs///dev/tmp/a"),
         ("two dot segments", "docs/././dev/tmp/a"),
+        ("double slash before dot-dot out", "docs//dev/tmp/$x/../../a"),
+        ("dot segment before dot-dot out", "docs/./dev/tmp/$x/../../a"),
     ]
 
     PASSED_PATHS = [
