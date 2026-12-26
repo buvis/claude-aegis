@@ -4,6 +4,8 @@ The policy is to fix the source code rather than weaken the linter.
 Policy: aegis/rules/coding-style.md (Warnings section).
 """
 
+from __future__ import annotations
+
 import os
 import re
 import sys
@@ -42,29 +44,92 @@ PROTECTED_BASENAMES: frozenset[str] = frozenset({
     "prettier.config.js",
     "prettier.config.cjs",
     "prettier.config.mjs",
+    ".prettierrc.json5",
+    ".prettierrc.ts",
+    ".prettierrc.mjs",
+    ".prettierrc.mts",
+    ".prettierrc.cts",
+    ".prettierrc.toml",
+    "prettier.config.ts",
+    "prettier.config.mts",
+    "prettier.config.cts",
     # biome
     "biome.json",
     "biome.jsonc",
+    ".biome.json",
+    ".biome.jsonc",
     # ruff
     ".ruff.toml",
     "ruff.toml",
     # shellcheck
     ".shellcheckrc",
+    "shellcheckrc",
     # stylelint
     ".stylelintrc",
     ".stylelintrc.json",
     ".stylelintrc.yml",
+    ".stylelintrc.js",
+    ".stylelintrc.mjs",
+    ".stylelintrc.cjs",
+    ".stylelintrc.yaml",
+    "stylelint.config.js",
+    "stylelint.config.mjs",
+    "stylelint.config.cjs",
+    "stylelint.config.ts",
     # markdownlint
     ".markdownlint.json",
     ".markdownlint.yaml",
     ".markdownlintrc",
+    ".markdownlint.jsonc",
+    ".markdownlint.yml",
+    ".markdownlint.cjs",
+    ".markdownlint.mjs",
+    ".markdownlint-cli2.jsonc",
+    ".markdownlint-cli2.yaml",
+    ".markdownlint-cli2.cjs",
+    ".markdownlint-cli2.mjs",
     # clippy
     "clippy.toml",
     ".clippy.toml",
     # swiftlint
     ".swiftlint.yml",
     ".swiftlint.yaml",
+    # flake8
+    ".flake8",
+    # mypy
+    "mypy.ini",
+    ".mypy.ini",
+    # golangci-lint
+    ".golangci.yml",
+    ".golangci.yaml",
+    ".golangci.toml",
+    ".golangci.json",
+    # pylint
+    "pylintrc",
+    ".pylintrc",
+    "pylintrc.toml",
+    ".pylintrc.toml",
+    # pyright
+    "pyrightconfig.json",
+    # oxlint
+    ".oxlintrc.json",
+    ".oxlintrc.jsonc",
+    "oxlint.config.ts",
+    "oxlint.config.mts",
 })
+
+
+def protected_name(file_path: str) -> str | None:
+    """The lower-case protected name of the given path or of its real path, else None."""
+    # casefold, not lower: it matches how APFS folds names.
+    name = os.path.basename(file_path).casefold()
+    if name in PROTECTED_BASENAMES:
+        return name
+    try:
+        name = os.path.basename(os.path.realpath(file_path)).casefold()
+    except (OSError, ValueError):
+        return None
+    return name if name in PROTECTED_BASENAMES else None
 
 
 def only_version_pin(file_path: str, tool_input: dict) -> bool:
@@ -80,7 +145,7 @@ def only_version_pin(file_path: str, tool_input: dict) -> bool:
             texts.append(existing.read())
     except FileNotFoundError:
         pass
-    except (OSError, UnicodeDecodeError):
+    except (OSError, ValueError):  # not UTF-8, or a NUL in the path
         return False
     return all(PIN_LINE.match(line) for text in texts for line in text.splitlines())
 
@@ -96,9 +161,13 @@ def main() -> None:
     if not file_path:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     basename = os.path.basename(file_path)
-    if basename in RUFF_CONFIGS and only_version_pin(file_path, tool_input):
+    if (
+        basename.casefold() in RUFF_CONFIGS
+        and not os.path.islink(file_path)
+        and only_version_pin(file_path, tool_input)
+    ):
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    if basename in PROTECTED_BASENAMES:
+    if protected_name(file_path):
         emit(
             "block",
             f"BLOCKED: editing {basename} is not allowed. "
