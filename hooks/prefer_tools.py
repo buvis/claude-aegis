@@ -24,10 +24,12 @@ from __future__ import annotations
 
 import re
 import sys
+from collections.abc import Sequence
+from os.path import basename
 
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
-from shell_parse import first_binary, peel_command, split_segments
+from shell_parse import peel_words, scan_commands
 
 _HOOK_ID = "prefer_tools"
 
@@ -70,33 +72,8 @@ _SEPARATE_COUNT_FLAGS = {"-n", "-c", "--lines", "--bytes"}
 # `+2`): `+N` trims from the start instead of the end, but is still just a count.
 _COUNT_RE = re.compile(r"^(['\"]?)\+?\d+\1$")
 
-# An output redirect (`>`, `2>`, `1>&2`, `2>/dev/null`, ...): targets the
-# command's own stdout/stderr, never a file operand it reads. A `<` glued into
-# the token is an input redirect (`2>/dev/null<FILE`), so it does not match.
-_REDIRECT_RE = re.compile(r"^\d*>{1,2}[^<]*$")
 
-
-def _tokens_after_first(segment: str) -> list[str]:
-    """Return the raw tokens after the command word.
-
-    A trailing `)` closes an enclosing `$(...)` and is not part of the segment.
-    """
-    i, tokens, _ = peel_command(segment.rstrip().rstrip(")"))
-    return tokens[i + 1 :]
-
-
-def _wrapped_by_xargs(segment: str) -> bool:
-    """True when `xargs` is among the wrappers peeled to reach the command word.
-
-    `xargs` turns piped-in names into file operands, so a head/tail it feeds
-    is never reading the pipe directly - the stream-consumer exception must
-    not apply (e.g. `ls | xargs tail -5`, `ls | sudo xargs tail -5`).
-    """
-    _, _, wrappers = peel_command(segment)
-    return "xargs" in wrappers
-
-
-def _is_stream_consumer(rest: list[str]) -> bool:
+def _is_stream_consumer(rest: Sequence[str]) -> bool:
     """True when head/tail gets only count flags, so it reads stdin, not a file."""
     i = 0
     while i < len(rest):
@@ -104,18 +81,6 @@ def _is_stream_consumer(rest: list[str]) -> bool:
         if tok == "--":
             # End of flags: anything after it is a file operand.
             return i == len(rest) - 1
-        if _REDIRECT_RE.match(tok):
-            # The rest targets head/tail's own stdout/stderr, not a file to
-            # read, e.g. `tail -5 2>/dev/null` or `tail -5 > out.txt`. Skip
-            # just this token (and, for the bare `>`/`>>` form, the separate
-            # target token after it) and keep scanning what follows.
-            i += 1
-            if re.match(r"^\d*>{1,2}$", tok) and i < len(rest):
-                if "<" in rest[i]:
-                    # `> out<FILE`: the target carries an input redirect.
-                    return False
-                i += 1
-            continue
         if not _HEAD_TAIL_FLAG_RE.match(tok):
             return False
         if (
@@ -136,23 +101,34 @@ def main() -> None:
     ctx = {"tool": "Bash", "target": cmd}
     if not cmd:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
-    segments = split_segments(cmd)
-    for i, (separator, segment) in enumerate(segments):
-        first = first_binary(segment)
+    commands = scan_commands(cmd)
+    for i, command in enumerate(commands):
+        index, wrappers = peel_words(command.words)
+        if index == len(command.words):
+            continue
+        first = basename(command.words[index])
         target = DENY.get(first)
         if target:
-            next_sep = segments[i + 1][0] if i + 1 < len(segments) else ""
+            # The coarse reading cuts a substitution operand (`tail $(..)`) off
+            # into the next command.
+            operand_cut_off = (
+                command.coarse
+                and i + 1 < len(commands)
+                and commands[i + 1].operator in ("$(", "`")
+            )
             # A pipe-fed head/tail with no file operand has no tool replacement.
-            # A following `$(`/backtick segment may supply an operand: deny.
+            # `xargs` turns the piped names into file operands, and an input
+            # redirect replaces the pipe: deny both.
             if (
-                separator == "|"
+                not operand_cut_off
                 and first in ("head", "tail")
-                and not _wrapped_by_xargs(segment)
-                and next_sep not in ("$(", "`")
-                and _is_stream_consumer(_tokens_after_first(segment))
+                and command.operator == "|"
+                and "xargs" not in wrappers
+                and not any("<" in r.operator for r in command.redirects)
+                and _is_stream_consumer(command.words[index + 1 :])
             ):
                 continue
-            if first == "grep" and separator == "|":
+            if first == "grep" and command.operator == "|":
                 target = DENY_GREP_PIPE
             reason = (
                 f"{target}\n"
