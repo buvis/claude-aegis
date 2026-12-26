@@ -9,6 +9,7 @@ subprocess call.
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -340,6 +341,272 @@ class TestRunParity(unittest.TestCase):
             {"tool_name": "Write", "tool_input": {"file_path": ""}},
         ]
         self.assertEqual(self.assert_parity(payloads), {0})
+
+
+RUST_ALLOW = "Rust " + marker("[allow(...)] / ") + marker("![allow(...)]")
+RUST_EXPECT = "Rust " + marker("[expect(...)] / ") + marker("![expect(...)]")
+TYPE_IGNORE = "Python " + marker(" type: ignore")
+PYRIGHT = "Python " + marker(" pyright: ignore")
+MYPY = "Python " + marker(" mypy: ignore / disable")
+NOQA = "Python " + marker(" noqa")
+FILE_NOQA = "Python " + marker(" ruff/flake8: noqa (file-level)")
+RUFF = "Python " + marker(" ruff: ignore / disable")
+PYLINT = "Python " + marker(" pylint: disable")
+NOSEC = "Python " + marker(" nosec (bandit)")
+ESLINT_LINE = "JS/TS " + marker(" eslint-disable", "//")
+ESLINT_BLOCK = "JS/TS " + marker(" eslint-disable */", "/*")
+BIOME_LINE = "JS/TS " + marker(" biome-ignore", "//")
+BIOME_BLOCK = "JS/TS " + marker(" biome-ignore */", "/*")
+TS_IGNORE = "TS " + marker(" @ts-ignore", "//")
+TS_NOCHECK = "TS " + marker(" @ts-nocheck", "//")
+TS_EXPECT_ERROR = "TS " + marker(" @ts-expect-error", "//")
+JAVA = "Java " + marker("SuppressWarnings", "@")
+KOTLIN = "Kotlin " + marker("Suppress", "@")
+GO = "Go " + marker("nolint", "//")
+CLANG_TIDY = "C/C++ " + marker(" NOLINT", "//")
+
+
+class TestFormsOfEachLinter(unittest.TestCase):
+    """Each form that a linter accepts is a marker; its near misses are not."""
+
+    def verdict(self, payload: dict) -> tuple[int, list[tuple[str, int]]]:
+        """The exit code, and each (label, count) that the block message lists."""
+        code, _, err = block_suppression_markers.run(payload)
+        found = re.findall(r"^  \+ (.+) \(x(\d+), in \w+\)$", err, re.MULTILINE)
+        return code, [(label, int(count)) for label, count in found]
+
+    def assert_blocked(self, label: str, forms: list[str]) -> None:
+        for form in forms:
+            with self.subTest(form=form):
+                got = self.verdict(edit("a\nb\n", f"a\n{form}\nb\n"))
+                self.assertEqual(got, (2, [(label, 1)]))
+
+    def assert_allowed(self, texts: list[str]) -> None:
+        for text in texts:
+            with self.subTest(text=text):
+                got = self.verdict(edit("a\nb\n", f"a\n{text}\nb\n"))
+                self.assertEqual(got, (0, []))
+
+    def test_noqa_blocks_in_each_letter_case(self) -> None:
+        self.assert_blocked(
+            NOQA,
+            [marker(" noqa"), marker("noqa"), marker(" NOQA"), marker(" NoQA: E501")],
+        )
+        self.assert_blocked(
+            FILE_NOQA,
+            [
+                marker(" ruff: noqa"),
+                marker(" ruff: NOQA: E501"),
+                marker(" RUFF: NoQA"),
+                marker(" flake8: noqa"),
+                marker(" flake8: NOQA"),
+                marker(" Flake8:noqa"),
+            ],
+        )
+        self.assert_allowed([marker(" no qa"), marker(" ruff: qa"), "NOQA = 1"])
+
+    def test_ruff_ignore_forms_block_only_with_a_code_list(self) -> None:
+        self.assert_blocked(
+            RUFF,
+            [
+                marker(" ruff: ignore[E501]"),
+                marker(" ruff: file-ignore[F401, E501]"),
+                marker(" ruff: disable[E501]"),
+                marker("ruff:disable[F401]"),
+            ],
+        )
+        self.assert_allowed(
+            [
+                marker(" ruff: enable[E501]"),
+                marker(" ruff: ignore"),
+                marker(" ruff: disable the rule"),
+                marker(" Ruff: ignore[E501]"),
+            ]
+        )
+
+    def test_type_checker_markers_block_only_in_lower_case(self) -> None:
+        self.assert_blocked(
+            TYPE_IGNORE, [marker(" type: ignore"), marker("type:ignore[arg-type]")]
+        )
+        self.assert_blocked(
+            PYRIGHT,
+            [marker(" pyright: ignore"), marker(" pyright: ignore[reportAny]")],
+        )
+        self.assert_allowed(
+            [
+                marker(" Type: ignore"),
+                marker(" TYPE: IGNORE"),
+                marker(" type: int"),
+                marker(" Pyright: ignore"),
+                marker(" pyright: strict"),
+            ]
+        )
+
+    def test_mypy_blocks_unless_ignore_errors_is_only_switched_off(self) -> None:
+        self.assert_blocked(
+            MYPY,
+            [
+                marker(" mypy: ignore"),
+                marker(" mypy: ignore-errors"),
+                marker(" mypy: ignore-errors = True"),
+                marker(' mypy: disable-error-code="misc"'),
+                marker(' mypy: ignore-errors=False, disable-error-code="misc"'),
+            ],
+        )
+        self.assert_allowed(
+            [
+                marker(" mypy: ignore-errors=False"),
+                marker(" mypy: ignore-errors = false"),
+                marker(" mypy: ignore-errors=False, ignore-errors=False"),
+                marker(" mypy: disallow-untyped-defs"),
+                marker(" Mypy: ignore-errors"),
+            ]
+        )
+
+    def test_pylint_blocks_disable_and_disable_next(self) -> None:
+        self.assert_blocked(
+            PYLINT,
+            [
+                marker(" pylint: disable=unused-import"),
+                marker(" pylint: disable-next=invalid-name"),
+            ],
+        )
+        self.assert_allowed(
+            [marker(" pylint: enable=unused-import"), marker(" Pylint: disable=all")]
+        )
+
+    def test_nosec_blocks_only_in_lower_case(self) -> None:
+        self.assert_blocked(NOSEC, [marker(" nosec"), marker("nosec B602")])
+        self.assert_allowed([marker(" NoSec"), marker(" NOSEC"), marker(" no sec")])
+
+    def test_eslint_blocks_each_disable_form_behind_both_comment_leads(self) -> None:
+        names = ["eslint-disable", "eslint-disable-line", "eslint-disable-next-line"]
+        self.assert_blocked(
+            ESLINT_LINE, [marker(f" {name} no-console", "//") for name in names]
+        )
+        self.assert_blocked(
+            ESLINT_BLOCK, [marker(f" {name} no-console */", "/*") for name in names]
+        )
+        self.assert_allowed(
+            [
+                marker(" eslint-enable no-console", "//"),
+                marker(" eslint-enable */", "/*"),
+                marker(" eslint-env node */", "/*"),
+            ]
+        )
+
+    def test_biome_blocks_each_ignore_form_but_not_the_end_of_a_range(self) -> None:
+        names = ["biome-ignore", "biome-ignore-all", "biome-ignore-start"]
+        self.assert_blocked(
+            BIOME_LINE, [marker(f" {name} lint: why", "//") for name in names]
+        )
+        self.assert_blocked(
+            BIOME_BLOCK, [marker(f" {name} lint: why */", "/*") for name in names]
+        )
+        self.assert_allowed(
+            [
+                marker(" biome-ignore-end lint: why", "//"),
+                marker(" biome-ignore-end lint: why */", "/*"),
+            ]
+        )
+
+    def test_typescript_line_markers_block_in_each_comment_form(self) -> None:
+        for label, name in (
+            (TS_IGNORE, "@ts-ignore"),
+            (TS_EXPECT_ERROR, "@ts-expect-error"),
+        ):
+            self.assert_blocked(
+                label,
+                [
+                    marker(f" {name}", "//"),
+                    marker(name, "//"),
+                    marker(f" {name}", "///"),
+                    marker(f" {name} */", "/*"),
+                    marker(f" {name} */", "/**"),
+                    f"/*\n * The reason.\n * {name}\n */",
+                    f"/*\n   The reason.\n   {name}\n*/",
+                    f"/*\nThe reason.\n{name} */",
+                ],
+            )
+            self.assert_allowed(
+                [f"see the {name} docs", f'const s = "{name}"', f" * Use {name} here"]
+            )
+
+    def test_ts_nocheck_blocks_only_behind_a_line_comment(self) -> None:
+        self.assert_blocked(
+            TS_NOCHECK,
+            [marker(" @ts-nocheck", "//"), marker(" @ts-nocheck", "///")],
+        )
+        self.assert_allowed(
+            [marker(" @ts-nocheck */", "/*"), marker(" @ts-check", "//")]
+        )
+
+    def test_rust_blocks_allow_and_expect_attributes(self) -> None:
+        self.assert_blocked(
+            RUST_ALLOW, [marker("[allow(dead_code)]"), marker("![allow (unused)]")]
+        )
+        self.assert_blocked(
+            RUST_EXPECT, [marker("[expect(dead_code)]"), marker("![expect(unused)]")]
+        )
+        self.assert_allowed(
+            [
+                marker("[deny(dead_code)]"),
+                marker("[expected(dead_code)]"),
+                marker("[allow_internal(x)]"),
+                marker('[should_panic(expected = "x")]'),
+                "result.expect(message)",
+            ]
+        )
+
+    def test_java_and_kotlin_annotations_keep_their_own_labels(self) -> None:
+        self.assert_blocked(JAVA, [marker('SuppressWarnings("unchecked")', "@")])
+        self.assert_blocked(
+            KOTLIN,
+            [marker('Suppress("UNUSED")', "@"), marker('file:Suppress("UNUSED")', "@")],
+        )
+        self.assert_allowed([marker('Suppressed("UNUSED")', "@"), 'Suppress("UNUSED")'])
+
+    def test_go_and_clang_tidy_markers_differ_by_letter_case(self) -> None:
+        self.assert_blocked(
+            GO, [marker("nolint", "//"), marker(" nolint:errcheck", "//")]
+        )
+        names = ["NOLINT", "NOLINTNEXTLINE(cert-err58-cpp)", "NOLINTBEGIN(cert-*)"]
+        self.assert_blocked(CLANG_TIDY, [marker(f" {name}", "//") for name in names])
+        self.assert_blocked(CLANG_TIDY, [marker(f" {name} */", "/*") for name in names])
+        self.assert_allowed(
+            [
+                marker(" NOLINTEND(cert-*)", "//"),
+                marker(" NOLINTEND */", "/*"),
+                marker(" Nolint", "//"),
+            ]
+        )
+
+    def test_reports_each_added_marker_with_its_count_in_pattern_order(self) -> None:
+        text = "\n".join(
+            [
+                marker('Suppress("UNUSED")', "@"),
+                marker(" @ts-ignore", "//"),
+                marker(" NOQA"),
+                marker(" noqa: E501"),
+                marker("[expect(dead_code)]"),
+                " * @ts-ignore",
+            ]
+        )
+        self.assertEqual(
+            self.verdict(edit("", text)),
+            (2, [(RUST_EXPECT, 1), (NOQA, 2), (TS_IGNORE, 2), (KOTLIN, 1)]),
+        )
+        self.assertEqual(self.verdict(edit(text, "")), (0, []))
+
+    def test_write_counts_only_the_markers_that_the_file_did_not_have(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "module.py"
+            old = "x = 1  " + marker(" NOQA") + "\n"
+            path.write_text(old, encoding="utf-8")
+            kept = self.verdict(write_payload(str(path), "import os\n" + old))
+            added = self.verdict(write_payload(str(path), old + old))
+        self.assertEqual(kept, (0, []))
+        self.assertEqual(added, (2, [(NOQA, 1)]))
 
 
 if __name__ == "__main__":
