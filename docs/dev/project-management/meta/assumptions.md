@@ -632,3 +632,14 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - For client arguments that start with `-c` or `-e`, only the text with those two characters cut is matched. Attached SQL behind other flags (`-tAc'...'`, `-Be'...'`, `-Q'...'`) is not gated (Pat LOW, for the review phase).
 - `echo` and `printf` are matched on the lower-cased basename of the command word.
 - Pat ran as a native Sonnet agent: the `sonnet-run.sh` lane failed on OAuth in the sandbox.
+
+### 4: real-place path exemptions
+
+- `temp_roots()` reads TMPDIR, HOME, CLAUDE_PROJECT_DIR and the working directory on each call; relative paths are judged as text.
+- With HOME unset, the home directory comes from the password database.
+- A `$TMPDIR` that is a parent of home but not of the project is accepted, as the contract refuses only home itself.
+- Pat's 5 LOW findings stay for the review phase (two merged `if` blocks, duplicate tests, a test name, a stale `/tmp/` comment).
+
+### 5: documentation
+
+- One changelog bullet each for Changed and Fixed. A whole-word unquoted `truncate` argument is still gated.
