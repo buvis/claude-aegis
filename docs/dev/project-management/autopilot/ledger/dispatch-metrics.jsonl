@@ -1034,3 +1034,13 @@
 {"id":"5ee765d9","kind":"pat","task":"5","queued_at":1798317847,"prompt_bytes":9381}
 {"id":"5ee765d9","ended_at":1798317962,"elapsed_s":115,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"review","edge":"leave","at":1798318030,"phase":"review","prd":"00027-bound-bash-scan-time-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798318044,"phase":"review","prd":"00027-bound-bash-scan-time-v1.md"}
+{"id":"85ffffe7","kind":"bob","task":"review-00027c2","queued_at":1798318126,"prompt_bytes":34947}
+{"id":"e70d61b5","kind":"carl","task":"review-00027c2","queued_at":1798318126,"prompt_bytes":28155}
+{"id":"85ffffe7","ended_at":1798318736,"elapsed_s":610,"outcome":"ok","detail":null}
+{"id":"e70d61b5","ended_at":1798318737,"elapsed_s":611,"outcome":"error","detail":"exit 1"}
+{"id":"c66eb580","kind":"carl","task":"review-00027c2","queued_at":1798318738,"detail":"retry of e70d61b5"}
+{"id":"c66eb580","ended_at":1798318756,"elapsed_s":18,"outcome":"error","detail":"retry: exit 1"}
+{"id":"85ffffe7","ended_at":1798318848,"elapsed_s":722,"outcome":"ok","detail":null}
+{"id":"c66eb580","ended_at":1798318848,"elapsed_s":110,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798318871,"phase":"review","prd":"00027-bound-bash-scan-time-v1.md"}

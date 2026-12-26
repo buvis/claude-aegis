@@ -190,5 +190,69 @@
     "issue": "Commit message extraction still scans the entire command, so inert message text can invalidate a real commit. The PRD explicitly assigns extraction changes to 00028.",
     "file": "hooks/validate_commit_msg.py:77",
     "reason": "single-voice; the PRD assigns it to PRD 00028"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟠",
+    "issue": "The arrow exception can remove a real redirect. In `a=(1); cd docs/dev/tmp/ && echo $(pwd) -> notes:` Bash writes to `notes:`. The regex removes the operator, and the recorded target lacks the directory prefix. Restrict the exception to inert text and add this denial case.",
+    "file": "hooks/block_working_document_redirects.py:28",
+    "reason": "refuted by execution: the target `notes:` holds no guarded path, so the PRD rule allows it; the same command without the array is allowed at the PRD base, at cycle 1 and at HEAD, and the exception needs a bare `name:`, so it cannot hide a guarded path"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "A quoted command that a shell runs is not read as a payload, so the redirect guard allows it: `$SHELL -c 'echo x > docs/dev/tmp/y'`, and the same with `$BASH -c`, `runuser -c`, `flock /tmp/l -c` and `script -c` (all probed; `bash -c` is denied). `$SHELL -c 'git commit -m \"wip\"'` and `flock /tmp/l -c 'git commit -m \"wip\"'` also pass the commit check",
+    "file": "hooks/shell_parse.py:604",
+    "reason": "single-voice; allowed at the PRD base too for the shapes probed ($SHELL -c, flock -c)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The commit check now skips commits from here-documents that a shell runs: `source /dev/stdin <<'EOF'`, `{ bash; } <<'EOF'`, `(bash) <<'EOF'` and `su <<'EOF'` with body `git commit -m \"wip\"` are all allowed, and `(bash) <<'EOF'` with a `fix:` commit gives no reminder. The spec allows only here-documents that no shell reads",
+    "file": "hooks/validate_commit_msg.py:94",
+    "reason": "single-voice; same reader gap as the settled cycle 1 finding on hooks/shell_parse.py:443, recorded as a deferred decision"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The descriptor exception treats a backtick as an operand boundary. Bash concatenates an adjacent command substitution with the preceding digits, which can produce a filename. Remove the backtick from the boundary class and test a substituted filename.",
+    "file": "hooks/block_working_document_redirects.py:27",
+    "reason": "single-voice; no guarded path is in the target, and the PRD base allows the command too"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The truncated fallback still denies a harmless final `bash -c 'ls docs/dev/tmp/ 2>/dev/null'` after 70 distinct payloads. The closing quote prevents the `/dev/null` match. Handle the enclosing payload delimiter and add a truncated-read regression test.",
+    "file": "hooks/block_working_document_redirects.py:55",
+    "reason": "single-voice; same closing-quote defect as R1, which the tail sweep fixes"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The mixed redirect test uses a literal guarded target that the record check can detect before the new regex runs. Add `a=(1); ls 2>&1; echo x > $(pwd)/docs/dev/tmp/y 2>/dev/null` to exercise the fallback with both harmless and real redirects.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:496",
+    "reason": "single-voice; the proposed command is denied at HEAD (probed)"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "🟡",
+    "issue": "The replay reports both new methods passing against `4020d7fc6218`. The denial method preserves existing behavior. Replay `test_allows_unreadable_read_whose_redirects_write_no_file` with unittest against that base and confirm individual failures for all three required allow cases, including `>&2`.",
+    "file": "hooks/tests/test_block_working_document_redirects.py:483",
+    "reason": "resolved: the unittest replay fails for all seven rows at 4020d7f; pytest hides failures that are only in subtests"
+  },
+  {
+    "cycle": 2,
+    "disposition": "discarded",
+    "severity": "⚪",
+    "issue": "Dispatch IDs `2b652264` and `a3ad302a` each have two completion records with conflicting elapsed times in both metrics files. The automation generates these records outside the redirect guard's scope.",
+    "file": "docs/dev/project-management/autopilot/dispatch-metrics.jsonl:1030",
+    "reason": "single-voice; written by the automation, outside this PRD"
   }
 ]
