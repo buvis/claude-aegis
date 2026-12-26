@@ -624,8 +624,10 @@ def _payloads(text: str, commands: Sequence[Command]) -> Iterator[Sequence[str]]
         # A shell may run what a substitution writes.
         if command.parent is not None and _command_word(command)[0] in _WRITERS:
             yield _command_word(command)[1]
-        for call in invocations((command,), "eval"):
-            yield call.args
+        # A builtin: only the shell runs it, so `yq eval ...` runs no text.
+        if command.coarse or _command_word(command)[0] in ("eval", "builtin"):
+            for call in invocations((command,), "eval"):
+                yield call.args
         yield from _command_word_payloads(command)
 
 

@@ -519,7 +519,10 @@ class TestReadCommands(unittest.TestCase):
         self.assert_payload(
             ["eval rm x", "eval 'rm x'", "eval 'rm' \"x\"", "ls && eval rm x"]
         )
+        self.assert_payload(["builtin eval 'rm x'", "command eval 'rm x'"])
         self.assert_no_payload(["eval", "eval ''", "evaluate 'rm x'", "echo eval rm x"])
+        # `eval` is a builtin of the shell, so no other program runs it.
+        self.assert_no_payload(["yq eval 'rm x' a.yaml", "node cli.cjs eval --json 'rm x'"])
 
     def test_words_after_the_ssh_host_are_read(self) -> None:
         self.assert_payload(

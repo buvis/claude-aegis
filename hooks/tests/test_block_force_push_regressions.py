@@ -29,6 +29,12 @@ DENIED = {
     "past_payload_limit": _MANY_SUBSTITUTIONS + "bash <<'X'\ngit push -f\nX",
     "past_call_limit": "find . " + "git " * 64 + "-exec git push --force \\;",
     "upper_case_quoted_git": 'exec "GIT" push -f',
+    "eval_behind_a_keyword": "if eval 'git push -f'; then :; fi",
+    "eval_in_a_loop": "ls | while read l; do eval 'git push -f'; done",
+    "eval_in_a_case_arm": "case x in x) eval 'git push -f';; esac",
+    "eval_behind_builtin": "builtin eval 'git push -f'",
+    "eval_behind_a_wrapper": "time command eval 'git push -f'",
+    "eval_in_a_coarse_text": "f() { eval 'git push -f'; }; f",
     "nested_compound_pipe": "bash -c 'echo git push -f | { bash; }'",
 }
 
@@ -184,6 +190,7 @@ ALLOWED = {
     "dot_argument_of_request": (
         "gh pr create --body \"$(cat <<'EOF'\nnever git push -f\nEOF\n)\" -- ."
     ),
+    "subcommand_named_eval": 'node dist/cli.cjs eval --json "git push --force"',
     "escaped_backslash_ends_a_line": (
         "gh pr create -F - <<'EOF'\ngit push origin a\\\\\nrm -f x\nEOF"
     ),
