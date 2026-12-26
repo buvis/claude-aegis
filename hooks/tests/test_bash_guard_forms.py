@@ -1,12 +1,17 @@
 """Shell forms that the Bash guard hooks must read the same way as bash."""
 
+import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+HOOKS_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(HOOKS_DIR))
 
 import block_poll_loops
 import block_working_document_redirects
@@ -513,6 +518,92 @@ class TestPollLoopCommands(unittest.TestCase):
 
     def test_passes_a_command_without_every_part_of_a_poll_loop(self) -> None:
         self.assert_all_passed(self.PASSED_COMMANDS)
+
+
+class TestMonitorRoutes(unittest.TestCase):
+    """The dispatcher runs the data guards, and only those, on a Monitor call."""
+
+    # Text that only the denial of this guard has.
+    GUARD_TEXT = {
+        "redirect": block_working_document_redirects.REDIRECT_MSG,
+        "poll loop": "poll loop detected",
+        "force push": "BLOCKED: force push",
+        "gateguard": "Destructive command detected",
+    }
+
+    # (subtest name, command, guards that must deny)
+    DENIED = [
+        ("force push", "git push -f", {"force push", "gateguard"}),
+        ("recursive delete", "rm -rf build", {"gateguard"}),
+        ("redirect", "echo x > docs/dev/tmp/a", {"redirect"}),
+        ("poll loop", "while pgrep x; do sleep 1; done", {"poll loop"}),
+        (
+            "one command for every guard",
+            "echo x > docs/dev/tmp/a; while pgrep x; do sleep 1; done; git push -f",
+            {"redirect", "poll loop", "force push", "gateguard"},
+        ),
+    ]
+
+    PASSED = [
+        # prefer_tools and validate_commit_msg deny these two on a Bash call.
+        ("stream readers", "tail -f a.log | grep --line-buffered x"),
+        ("bad commit subject", "git commit -m wip"),
+        # Near-misses: the shape of a denied row, with nothing to deny.
+        ("push without force", "git push"),
+        ("delete of one file", "rm build"),
+        ("redirect to another folder", "echo x > docs/guide.md"),
+        ("loop without sleep", "while pgrep x; do echo a; done"),
+        ("empty command", ""),
+    ]
+
+    def run_monitor(self, cmd: str) -> tuple[int, str, str, str]:
+        """Return the exit code, stdout, stderr and gateguard state of one call."""
+        session_id = f"monitor-{uuid.uuid4().hex}"
+        payload = {
+            "tool_name": "Monitor",
+            "tool_input": {"command": cmd},
+            "session_id": session_id,
+        }
+        env = {k: v for k, v in NO_LOOP_ENV.items() if not k.startswith("GATEGUARD_")}
+        with tempfile.TemporaryDirectory() as state_dir:
+            proc = subprocess.run(
+                [sys.executable, str(HOOKS_DIR / "dispatch.py")],
+                input=json.dumps(payload),
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env={**env, "GATEGUARD_STATE_DIR": state_dir},
+            )
+            state = [p.name for p in Path(state_dir).iterdir() if session_id in p.name]
+        return proc.returncode, proc.stdout, proc.stderr, "".join(state)
+
+    def read_denial(self, code: int, out: str, err: str) -> str:
+        """Return the reason that the host shows: stderr on exit 2, else the JSON."""
+        if code == 2:
+            self.assertEqual(out, "")
+            return err
+        self.assertEqual((code, err), (0, ""))
+        self.assertNotEqual(out, "", "the call passed")
+        verdict = json.loads(out)["hookSpecificOutput"]
+        self.assertEqual(verdict["permissionDecision"], "deny")
+        return verdict["permissionDecisionReason"]
+
+    def test_denies_with_the_message_of_the_right_guards(self) -> None:
+        for name, cmd, guards in self.DENIED:
+            with self.subTest(name, cmd=cmd):
+                code, out, err, _ = self.run_monitor(cmd)
+                reason = self.read_denial(code, out, err)
+                found = {g for g, text in self.GUARD_TEXT.items() if text in reason}
+                self.assertEqual(found, guards)
+
+    def test_passes_a_command_that_no_data_guard_denies(self) -> None:
+        for name, cmd in self.PASSED:
+            with self.subTest(name, cmd=cmd):
+                self.assertEqual(self.run_monitor(cmd)[:3], (0, "", ""))
+
+    def test_gateguard_records_the_session_in_the_new_state_directory(self) -> None:
+        *_, state = self.run_monitor("rm -rf build")
+        self.assertNotEqual(state, "")
 
 
 if __name__ == "__main__":

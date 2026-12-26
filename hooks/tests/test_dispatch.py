@@ -145,7 +145,15 @@ class TestRoutesTable(unittest.TestCase):
                 "gateguard_fact_force",
             ],
         )
-        self.assertEqual(dispatch.ROUTES["Monitor"], ["block_poll_loops"])
+        self.assertEqual(
+            dispatch.ROUTES["Monitor"],
+            [
+                "block_working_document_redirects",
+                "block_poll_loops",
+                "block_force_push",
+                "gateguard_fact_force",
+            ],
+        )
 
     def test_gateguard_fact_force_stays_routed_from_both_bash_and_edit_matchers(self):
         self.assertIn("gateguard_fact_force", dispatch.ROUTES["Bash"])
