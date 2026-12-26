@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **aegis**: a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid Python `re` pattern now blocks each Bash call with a message that names the variable, until the value is corrected or removed; before, gateguard ignored the value with a warning that the host does not show.
 - **gateguard**: `git clean -fd`, `git restore` (also of one file, but not with only `--staged`), `git stash drop`, `git stash clear` and edits in a repository folder `tmp` now ask for facts; the system temporary directories and a safe `$TMPDIR` stay free. A Bash command costs one fact request for each distinct command text.
+- **block-invisible-unicode**: a large Edit or Write is now scanned much faster.
 
 ### Fixed
 

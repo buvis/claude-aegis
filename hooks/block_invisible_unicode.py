@@ -11,6 +11,7 @@ smuggling case using them appears.
 
 Exit 0 = allow, Exit 2 = block."""
 
+import re
 import sys
 import unicodedata
 from typing import NamedTuple
@@ -32,6 +33,10 @@ BLOCKED_RANGES: list[tuple[int, int]] = [
     (0x2061, 0x2064),    # invisible math operators
 ]
 
+BLOCKED_RE = re.compile(
+    "[" + "".join(f"{chr(start)}-{chr(end)}" for start, end in BLOCKED_RANGES) + "]"
+)
+
 BOM_CODEPOINT = 0xFEFF
 
 MAX_REPORTED_VIOLATIONS = 10
@@ -42,20 +47,15 @@ class Violation(NamedTuple):
     offset: int
 
 
-def _is_blocked(codepoint: int) -> bool:
-    return any(start <= codepoint <= end for start, end in BLOCKED_RANGES)
-
-
 def _line_number(text: str, offset: int) -> int:
     return 1 + text.count("\n", 0, offset)
 
 
 def find_violations(text: str, bom_exempt: bool) -> list[Violation]:
     violations: list[Violation] = []
-    for offset, ch in enumerate(text):
-        cp = ord(ch)
-        if not _is_blocked(cp):
-            continue
+    for match in BLOCKED_RE.finditer(text):
+        cp = ord(match.group())
+        offset = match.start()
         if bom_exempt and cp == BOM_CODEPOINT and offset == 0:
             continue
         violations.append(Violation(cp, offset))
