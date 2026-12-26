@@ -702,3 +702,24 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - A path with `$` or a backtick is searched with `//` and `/./` collapsed and `..` kept, beside the contract's normalized match.
 - For the review phase (guard bypass to judge, Pat re-run MEDIUM): `..` inside an unexpanded brace word (`tee docs/dev/tmp/f{x,/../../y}`) may be normalized out of the folder and pass; not run.
 - Pat LOW for review: `path.lower()` is redundant beside `re.IGNORECASE`.
+
+### 5: poll-loop guard on the scanner
+
+- A relative `tasks/x` path does not match (`TASK_OUTPUT_RE` unchanged). A here-document body counts as a redirect target.
+- In a coarse, `time` or `function` command one header starts at the first unquoted loop word; no test row covers this path (Pat LOW).
+- Pat LOW for review: the docstring line on quoted text is wider than the code (a quoted `*.output` word counts).
+
+### 6: Monitor route
+
+- `git push -f` on Monitor shows both the force-push and the gateguard denial.
+- Pat ran as native `autopilot:pat` for tasks 5-7. Pat LOW for review: `run_monitor` returns a 4-tuple for one test.
+
+### 7: old readers removed
+
+- Devon's gaps in `peel_words`/`strip_quoted` coverage are restored; M5-M10 style gaps that predate the removal are not.
+- A comment above `_QUOTED_RE` in `shell_parse.py` is stale (names copies that may no longer exist); left for review.
+
+### 8: documentation
+
+- No Devon (docs-only). One changelog line each for new denials and for text that passes now.
+- The docs writer named, but did not add: `git commit -F - <<< "$(cat <<EOF ...)"` and a reader after `;` in a here-document fed to `bash` now pass (design accepts both); for the review phase.
