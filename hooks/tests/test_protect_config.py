@@ -252,6 +252,65 @@ def write_payload(file_path: str, content: str) -> dict:
     return {"tool_name": "Write", "tool_input": {"file_path": file_path, "content": content}}
 
 
+class TestVersionPinException(unittest.TestCase):
+    """A ruff config passes only while it and the call hold nothing but the version pin."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "ruff.toml"
+
+    def run_tool(self, tool: str, **tool_input: object) -> tuple[int, str, str]:
+        return protect_config.run(
+            {"tool_name": tool, "tool_input": {"file_path": str(self.path), **tool_input}}
+        )
+
+    def test_allows_a_new_dot_ruff_toml_that_only_pins_the_version(self) -> None:
+        path = str(self.path.with_name(".ruff.toml"))
+        self.assertEqual(protect_config.run(write_payload(path, VERSION_PIN)), (0, "", ""))
+
+    def test_denies_a_pin_that_comes_with_any_other_setting(self) -> None:
+        for setting in (
+            "line-length = 500",
+            'exclude = ["src"]',
+            '    ignore = ["UP017"]',
+            'extend = "../base.toml"',
+            "preview = true",
+        ):
+            with self.subTest(setting=setting):
+                code, _, err = self.run_tool("Write", content=f"{VERSION_PIN}{setting}\n")
+                self.assertEqual(code, 2)
+                self.assertIn("BLOCKED", err)
+
+    def test_denies_an_edit_that_adds_a_rule_to_a_pin_only_file(self) -> None:
+        self.path.write_text(VERSION_PIN)
+        pin = VERSION_PIN.strip()
+        new_pin = {"old_string": pin, "new_string": 'target-version = "py311"'}
+        new_rule = {"old_string": pin, "new_string": '[lint]\nignore = ["UP017"]\n'}
+        for tool, tool_input, code in (
+            ("Edit", new_pin, 0),
+            ("Edit", new_rule, 2),
+            ("MultiEdit", {"edits": [new_pin, new_pin]}, 0),
+            ("MultiEdit", {"edits": [new_rule]}, 2),
+            ("MultiEdit", {"edits": [new_pin, new_rule]}, 2),
+        ):
+            with self.subTest(tool=tool, tool_input=tool_input):
+                self.assertEqual(self.run_tool(tool, **tool_input)[0], code)
+
+    def test_denies_a_pin_over_a_file_that_may_not_be_read(self) -> None:
+        self.path.write_text('[lint]\nselect = ["ALL"]\n')
+        with mock.patch("builtins.open", side_effect=PermissionError("denied")):
+            code, _, err = self.run_tool("Write", content=VERSION_PIN)
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED", err)
+
+    def test_denies_a_pin_over_a_file_that_is_not_utf_8(self) -> None:
+        self.path.write_bytes(b"\xff")
+        code, _, err = self.run_tool("Write", content=VERSION_PIN)
+        self.assertEqual(code, 2)
+        self.assertIn("BLOCKED", err)
+
+
 class TestOtherSpellingsOfAName(unittest.TestCase):
     """Another letter case or a link must not get past the check."""
 
@@ -288,8 +347,14 @@ class TestOtherSpellingsOfAName(unittest.TestCase):
                 self.assert_denied_as(given)
 
     def test_folds_letters_that_lower_leaves_alone(self) -> None:
-        # U+017F (long s) opens the same file as "s" on APFS.
-        self.assertEqual(protect_config.protected_name("/repo/.eslintrc.j\u017f"), ".eslintrc.js")
+        # APFS opens the same file for U+017F (long s) as for "s", and for a ligature as for its letters.
+        for given, name in (
+            ("/repo/.eslintrc.j\u017f", ".eslintrc.js"),
+            ("/repo/.\ufb02ake8", ".flake8"),
+            ("/repo/eslint.con\ufb01g.js", "eslint.config.js"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(protect_config.protected_name(given), name)
 
     def test_allows_another_letter_case_of_a_near_miss(self) -> None:
         for given in ("/repo/ESLintRC-Helper.js", "/repo/Biome.JSON.bak", "/repo/.ESLintRC.js/Notes.md", ""):
@@ -349,6 +414,15 @@ class TestOtherSpellingsOfAName(unittest.TestCase):
         link = self.make_link("notes.toml", self.root / "ruff.toml")
         self.assertEqual(protect_config.run(write_payload(link, VERSION_PIN))[0], 2)
 
+    def test_version_pin_does_not_pass_through_a_ruff_name_that_is_a_link(self) -> None:
+        target = self.root / "biome.json"
+        link = self.make_link("ruff.toml", target)
+        with self.subTest(target="missing"):
+            self.assertEqual(protect_config.run(write_payload(link, VERSION_PIN))[0], 2)
+        target.write_text("")
+        with self.subTest(target="empty"):
+            self.assertEqual(protect_config.run(write_payload(link, VERSION_PIN))[0], 2)
+
     def test_path_with_a_nul_is_judged_by_its_given_name(self) -> None:
         self.assertEqual(protect_config.protected_name("/repo\0/.eslintrc.js"), ".eslintrc.js")
         self.assertIsNone(protect_config.protected_name("/repo\0/foo.py"))
@@ -366,20 +440,32 @@ class TestOtherSpellingsOfAName(unittest.TestCase):
 
 
 NAMES_OF_EACH_TOOL = {
+    "eslint": """
+        .eslintrc .eslintrc.js .eslintrc.cjs .eslintrc.json .eslintrc.yml .eslintrc.yaml
+        eslint.config.js eslint.config.mjs eslint.config.cjs
+        eslint.config.ts eslint.config.mts eslint.config.cts
+    """,
+    "ruff": ".ruff.toml ruff.toml",
+    "clippy": "clippy.toml .clippy.toml",
+    "swiftlint": ".swiftlint.yml .swiftlint.yaml",
     "stylelint": """
+        .stylelintrc .stylelintrc.json .stylelintrc.yml
         .stylelintrc.js .stylelintrc.mjs .stylelintrc.cjs .stylelintrc.yaml
         stylelint.config.js stylelint.config.mjs stylelint.config.cjs stylelint.config.ts
     """,
     "prettier": """
+        .prettierrc .prettierrc.js .prettierrc.cjs .prettierrc.json .prettierrc.yml .prettierrc.yaml
+        prettier.config.js prettier.config.cjs prettier.config.mjs
         .prettierrc.json5 .prettierrc.ts .prettierrc.mjs .prettierrc.mts .prettierrc.cts .prettierrc.toml
         prettier.config.ts prettier.config.mts prettier.config.cts
     """,
     "markdownlint": """
+        .markdownlint.json .markdownlint.yaml .markdownlintrc
         .markdownlint.jsonc .markdownlint.yml .markdownlint.cjs .markdownlint.mjs
         .markdownlint-cli2.jsonc .markdownlint-cli2.yaml .markdownlint-cli2.cjs .markdownlint-cli2.mjs
     """,
-    "biome": ".biome.json .biome.jsonc",
-    "shellcheck": "shellcheckrc",
+    "biome": "biome.json biome.jsonc .biome.json .biome.jsonc",
+    "shellcheck": ".shellcheckrc shellcheckrc",
     "flake8": ".flake8",
     "mypy": "mypy.ini .mypy.ini",
     "golangci-lint": ".golangci.yml .golangci.yaml .golangci.toml .golangci.json",
