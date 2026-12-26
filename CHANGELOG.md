@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **protect-config**: a linter config is now protected also in another letter case or through a link, and more config names of the tools are protected.
+- **protect-config**: a linter config is now protected also in another letter case or through a link, and more config names of the tools are protected. A new `ruff.toml` below a `pyproject.toml` with a `[tool.ruff]` section is denied.
 - **block-invisible-unicode**: more invisible characters are now denied, among them U+00AD, U+061C, U+200E, U+200F and U+FFF9 to U+FFFB.
 - **aegis**: the hooks now start when the plugin path holds a space; before, each edit, Bash and Monitor call was blocked.
 - **shell-parse**: guards that read the command word now find it behind a wrapper flag with a separate value (`sudo -u root cat f`, `xargs -n 1 cat`); before, they took the value for the command.

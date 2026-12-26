@@ -19,6 +19,7 @@ _HOOK_ID = "protect_config"
 # fixes the supported version cannot run (such as datetime.UTC before 3.11).
 RUFF_CONFIGS: frozenset[str] = frozenset({".ruff.toml", "ruff.toml"})
 PIN_LINE = re.compile(r'^\s*(?:target-version\s*=\s*"py3\d+"\s*)?(?:#.*)?$')
+RUFF_SECTION = re.compile(r"\s*\[tool\.ruff[\].]")
 
 PROTECTED_BASENAMES: frozenset[str] = frozenset({
     # eslint
@@ -150,6 +151,32 @@ def only_version_pin(file_path: str, tool_input: dict) -> bool:
     return all(PIN_LINE.match(line) for text in texts for line in text.splitlines())
 
 
+def has_ruff_section(file_path: str) -> bool:
+    """Whether a pyproject.toml in the file's directory or a parent has a [tool.ruff] section."""
+    try:
+        directory = os.path.dirname(os.path.realpath(file_path))
+    except (OSError, ValueError):
+        return False
+    while True:
+        project = os.path.join(directory, "pyproject.toml")
+        if os.path.isfile(project):
+            found, starts_line = False, True
+            try:
+                with open(project, encoding="utf-8") as lines:
+                    # Read to the end: a file with a bad byte anywhere is skipped.
+                    while chunk := lines.readline(4096):
+                        found = found or (starts_line and bool(RUFF_SECTION.match(chunk)))
+                        starts_line = chunk.endswith("\n")
+            except (OSError, UnicodeDecodeError):
+                found = False
+            if found:
+                return True
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return False
+        directory = parent
+
+
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
@@ -165,6 +192,8 @@ def main() -> None:
         basename.casefold() in RUFF_CONFIGS
         and not os.path.islink(file_path)
         and only_version_pin(file_path, tool_input)
+        # A new ruff file, even an empty one, replaces the project's ruff section.
+        and (os.path.exists(file_path) or not has_ruff_section(file_path))
     ):
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if protected_name(file_path):
