@@ -895,3 +895,18 @@
 {"id":"66770319","ended_at":1798279640,"elapsed_s":120,"outcome":"error","detail":"exit 1"}
 {"id":"dbfb6dd1","kind":"carl","task":"review-00025-c9","queued_at":1798279641,"detail":"retry of 66770319"}
 {"id":"dbfb6dd1","ended_at":1798279716,"elapsed_s":75,"outcome":"error","detail":"retry: exit 1"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798280174,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"kind":"handoff","site":"build","edge":"resume","at":1798280178,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}
+{"id":"beeccfa1","kind":"tess","task":"1","queued_at":1798281125,"prompt_bytes":21934}
+{"id":"beeccfa1","ended_at":1798281163,"elapsed_s":38,"outcome":"ok","detail":"blocked: verdict table missing from the brief"}
+{"id":"25809be1","kind":"tess","task":"1","queued_at":1798281166,"prompt_bytes":23603}
+{"id":"25809be1","ended_at":1798281302,"elapsed_s":136,"outcome":"ok","detail":null}
+{"id":"d6095fb7","kind":"devon","task":"1","queued_at":1798281316,"prompt_bytes":1940}
+{"id":"d6095fb7","ended_at":1798281438,"elapsed_s":122,"outcome":"ok","detail":null}
+{"id":"6f5b9936","kind":"tess","task":"1","queued_at":1798281441,"prompt_bytes":23603}
+{"id":"6f5b9936","ended_at":1798281471,"elapsed_s":30,"outcome":"ok","detail":null}
+{"id":"f08298a4","kind":"ivan","task":"1","queued_at":1798281473,"prompt_bytes":19815}
+{"id":"f08298a4","ended_at":1798281582,"elapsed_s":109,"outcome":"ok","detail":null}
+{"id":"6beb3ae5","kind":"pat","task":"1","queued_at":1798281608,"prompt_bytes":24908}
+{"id":"6beb3ae5","ended_at":1798281656,"elapsed_s":48,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"leave","at":1798281684,"phase":"build","prd":"00026-gate-destructive-commands-by-words-v1.md"}

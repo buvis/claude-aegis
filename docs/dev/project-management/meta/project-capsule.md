@@ -17,6 +17,13 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 - GitHub: v0.5.0 latest, 22 commits on origin since; no open issues or PRs; CodeQL green. Older `test` runs failed on 2026-12-22/23.
 - Related context (topic "guard force push by words"): `prds/backlog/00026-...:1-7 — 0.0325` next consumer of the word parser; `prds/wip/00025-...:77-90 — 0.0164` the contract; portfolio: `claude-autopilot` hold PRD 00371 push guard — 0.0164 (unrelated mechanism). `engram status --scope portfolio`: stale/dead rows (prd 9/853, code 129/690).
 
+## Catchup for PRD 00026 (2026-12-26, batch 202612261116, latest)
+
+- 00023, 00024, 00025 and 00029 are in done/ or hold/ per the lifecycle dirs; backlog holds 00027, 00028, 00030. 00026 is in wip/ (design, plan, work to do).
+- 00025 delivered `read_commands`, `invocations`, `git_calls`, `GitCall`, `is_forced_push`, `truncated`, `coarse` for 00026 to reuse. Its open mediums are review 9 R1-R15 (triage step 9 of the worktree plan).
+- HEAD d24c534; no open issues or PRs; CodeQL green; latest release v0.5.0, 22 unreleased commits on origin.
+- Related context (topic "Gate destructive commands by their words"): only self-hits in `prds/wip/00026-...:8-12` (0.0328); portfolio gives nothing relevant. `engram status --scope portfolio`: stale/dead rows (prd 12/535, code 188/690).
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.

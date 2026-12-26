@@ -623,3 +623,12 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - For review cycle 2: substitution `echo` payloads share the 64-payload budget with `bash -c` payloads.
 - For review cycle 2: the 64-call cap of `invocations` fails open for unquoted `git`; `git pu$'sh' -f` passes the push shortcut.
 - For review cycle 2: `echo p | { bash; }`, `echo p | (cat; bash)` and `| sudo -u bob -s` may not be read (not run).
+
+## PRD 00026 (batch 202612261116)
+
+### 1: file and SQL command rules
+
+- `peel_words` returns `(index, wrappers)`; only the index is used.
+- For client arguments that start with `-c` or `-e`, only the text with those two characters cut is matched. Attached SQL behind other flags (`-tAc'...'`, `-Be'...'`, `-Q'...'`) is not gated (Pat LOW, for the review phase).
+- `echo` and `printf` are matched on the lower-cased basename of the command word.
+- Pat ran as a native Sonnet agent: the `sonnet-run.sh` lane failed on OAuth in the sandbox.
