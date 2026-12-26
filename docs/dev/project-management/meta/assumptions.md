@@ -651,3 +651,24 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - "10 MB" is 10*1024*1024 characters; "under 1 s" is the wall time of one `find_violations` call.
 - Adversarial strengthening replaced the sampled tests and merged duplicates to stay under 800 lines, so "present tests pass without a change" does not hold for the test file.
 - Pat ran as a native Sonnet agent: the `sonnet-run.sh` lane failed on OAuth in the sandbox. Pat's 2 LOW findings (a subsumed range test, the `subprocess_result` wrapper) stay for the review phase.
+
+### 2: commit calls read by the scanner
+
+- `eval` and `bash <<'EOF'` commits count as real commit calls.
+- Messages still come from the whole command, so a valid commit after text naming a bad one is still denied.
+- Tess saw the design contract through an `rg` hit in `state.json` after writing the first tests.
+- Pat's 2 LOW findings stay for the review phase (changelog line omits the nag hook, a repeated assert).
+
+### 3: real redirect and tee targets
+
+- `<>` and `>&` count as write operators; `>& file` was let through before.
+- A command that cannot be read exactly is denied when its text holds a tree path and any `>`.
+- Pat's 2 LOW findings stay for the review phase (two `emit` branches, a repeated payload string in tests).
+
+### 4: whole-call time test
+
+- The pinned verdicts in `test_scan_time.py` are those of the hooks as they were; refusal means exit 2 or a stdout deny.
+- `_with_calls` prefilters gateguard passes. Pat's MEDIUM (shared call cap) is rejected: `_MAX_CALLS` is per command (`shell_parse.py:339-356`).
+- On Python 3.9 the slowest shape is nested `eval` at 1.70 s of 2.0 s.
+- Seen, not in this PRD: `cat` after a newline or a comment line passes `prefer_tools`.
+- Pat's LOW finding stays for the review phase (`calling` reassigned).

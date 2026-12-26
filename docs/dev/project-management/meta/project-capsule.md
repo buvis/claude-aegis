@@ -32,6 +32,8 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 - Hooks fail closed on internal errors through `dispatch.py` (since 0.5.0); the "fail-open" invariant below covers only empty or malformed stdin.
 - Related context (topic "Bound the scan time of a large command"): `prds/done/00024-...:34-35` 0.0161 (scanner contract); `hooks/tests/test_shell_scan_linear.py:1-27` 0.0159 (existing linear-time tests); portfolio `claude-warden/prds/done/00105-bound-script-scanner-regex-time-v1.md:44-50` 0.0159. `engram status --scope portfolio`: stale/dead rows (prd 13/567, code 166/690).
 
+- Resume 2026-12-26 (batch 202612262039): HEAD 3e8afb5, task 1 done (compiled class in `block_invisible_unicode`), tasks 2-4 pending. No open issues or PRs; latest CodeQL green; v0.5.0 latest, 22 unreleased commits on origin. Related: `prds/backlog/00028-...:1-7` (0.033) depends on this; `engram status --scope portfolio`: stale/dead rows (prd 13/567, code 166/690).
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.
