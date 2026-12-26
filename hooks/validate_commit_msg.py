@@ -12,12 +12,15 @@ checked on its own. A commit with no message in its words (`-F file`, an editor
 commit) is allowed. An unquoted type prefix (`-m fix: ok`) is allowed as well:
 git takes only `fix:` as the message there.
 
-Text that the shell scanner cannot parse gets a coarse reading, whose words do
-not give the message. There a regex over the whole text finds the quoted
-messages, and boilerplate or a heredoc anywhere in the text is refused. The
-words of each commit are also read from the text, with quoted separators kept in
-their word and comments skipped, to find a sign-off or a boilerplate
-`--trailer`.
+Text that the shell scanner cannot parse (an array, a function, quotes inside
+`${...}`, an open quote) gets a coarse reading, whose words do not give the
+message. There a regex over the whole text finds the quoted messages, and
+boilerplate or a heredoc anywhere in the text is refused. The words of each
+commit are also read from the text, with quoted separators kept in their word
+and comments skipped, to find a sign-off or a boilerplate `--trailer`. Commits
+read this way are not each checked: an unquoted message (`-m wip`) is not
+checked, and only the first quoted subject of all commits is checked. This is
+accepted by design.
 
 Policy: aegis/rules/development-workflow.md (Commit Messages section).
 """
