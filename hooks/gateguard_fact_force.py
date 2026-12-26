@@ -196,6 +196,16 @@ def is_destructive_call(name: str, args: Sequence[str]) -> bool:
     return name == "truncate"
 
 
+def _with_calls(commands: Sequence[Command], names: Sequence[str]) -> list[Command]:
+    """Return the commands that hold a call of one of `names`.
+
+    One pass. A pass for each name, which the cap on calls needs, then reads
+    only these commands and not each command of a large text.
+    """
+    numbers = {call.command for call in invocations(commands, *names)}
+    return [command for number, command in enumerate(commands) if number in numbers]
+
+
 def _piped_texts(commands: Sequence[Command], texts: Sequence[str]) -> Iterator[str]:
     """Yield each text that a command writes, but not to a file, if there is a pipe.
 
@@ -220,7 +230,8 @@ def is_destructive_sql(commands: Sequence[Command], texts: Sequence[str] = ()) -
         if command.coarse and _SQL_RE.search(" ".join(command.words)):
             return True
 
-    calls = [call for name in SQL_CLIENTS for call in invocations(commands, name)]
+    calling = _with_calls(commands, SQL_CLIENTS)
+    calls = [call for name in SQL_CLIENTS for call in invocations(calling, name)]
     if not calls:
         return False
     sql = [" ".join(call.args) for call in calls]
@@ -310,7 +321,7 @@ def _quoted_runs(commands: Sequence[Command]) -> list[Command] | None:
 
 def _runs_input(commands: Sequence[Command]) -> bool:
     """True if a command can run its input: a shell or a job runner."""
-    if any(invocations(commands, name) for name in (*SHELL_NAMES, *_INPUT_RUNNERS)):
+    if invocations(commands, *SHELL_NAMES, *_INPUT_RUNNERS):
         return True
     for command in commands:
         words = command.words
@@ -345,16 +356,17 @@ def _is_destructive_reading(reading: Reading, commands: Sequence[Command]) -> bo
     extra = _extra_destructive_pattern()
     if extra is not None and any(extra.search(strip_quoted(text)) for text in reading.texts):
         return True
+    names = (*_FILE_PROGRAMS, "git", *SQL_CLIENTS)
+    calling = _with_calls(commands, names)
     for name in _FILE_PROGRAMS:
-        if any(is_destructive_call(call.name, call.args) for call in invocations(commands, name)):
+        if any(is_destructive_call(call.name, call.args) for call in invocations(calling, name)):
             return True
-    if any(is_destructive_git(call) for call in git_calls(commands)):
+    if any(is_destructive_git(call) for call in git_calls(calling)):
         return True
     if is_destructive_sql(commands, reading.texts):
         return True
-    return any(
-        cuts_off_calls(reading.commands, name) for name in (*_FILE_PROGRAMS, "git", *SQL_CLIENTS)
-    )
+    calling = _with_calls(reading.commands, names)
+    return any(cuts_off_calls(calling, name) for name in names)
 
 
 def _is_destructive(command: str) -> bool:
