@@ -18,6 +18,7 @@ _HOOK_ID = "block_suppression_markers"
 
 # This mypy setting switches a suppression off, so it is not a marker.
 _MYPY_OFF = r"ignore-errors[ \t]*=[ \t]*[Ff]alse"
+_MYPY_WORDS = r"(?:ignore-errors|disable-error-code|ignore|disable)"
 
 # (pattern, label, style). The style tells how the codes behind the marker are read.
 # Letter case is ignored only for noqa: the other tools accept one case only.
@@ -27,15 +28,16 @@ SUPPRESSION_PATTERNS = [
     (r"#\s*type:\s*ignore", "Python # type: ignore", "square"),
     (r"#\s*pyright:\s*ignore", "Python # pyright: ignore", "square"),
     (
-        rf"#\s*mypy:\s*(?:{_MYPY_OFF}[ \t]*,[ \t]*)*(?!{_MYPY_OFF})"
-        r"(?:ignore-errors|disable-error-code|ignore|disable)",
+        # Behind a switched-off setting, other options may stand before the marker.
+        rf"#\s*mypy:\s*(?:{_MYPY_OFF}[ \t]*,[ \t]*"
+        rf"(?:(?![ \t]|{_MYPY_WORDS})[^,#\n]*,[ \t]*)*)*(?!{_MYPY_OFF}){_MYPY_WORDS}",
         "Python # mypy: ignore / disable",
         "assign",
     ),
     (r"#\s*(?i:noqa)", "Python # noqa", "noqa"),
     (r"#\s*(?i:(?:ruff|flake8):\s*noqa)", "Python # ruff/flake8: noqa (file-level)", "noqa"),
     (
-        r"#\s*ruff:\s*(?:file-ignore|ignore|disable)(?=\[)",
+        r"#\s*ruff:\s*(?:file-ignore|ignore|disable)(?=[ \t]*\[)",
         "Python # ruff: ignore / disable",
         "square",
     ),
@@ -164,9 +166,9 @@ def _read_line(marker: str, style: str, window: str) -> list[str] | str:
     line = window[: end.start()] if end else window
     if style == "noqa":
         run = re.match(
-            r"[ \t]*:[ \t]*([A-Za-z]+[0-9]+(?:[ \t,]+[A-Za-z]+[0-9]+)*)", line
+            r"[ \t]*:[ \t]*([A-Za-z]+[0-9]+(?:[ \t,]*[A-Za-z]+[0-9]+)*)", line
         )
-        return re.findall(r"[A-Za-z0-9]+", run[1]) if run else []
+        return re.findall(r"[A-Za-z]+[0-9]+", run[1]) if run else []
     if style == "nosec":
         line = re.split(r"#|--", line)[0]
         ids = re.findall(r"(?<![A-Za-z0-9_])B[0-9]+(?![A-Za-z0-9_])", line)
