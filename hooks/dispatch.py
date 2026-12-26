@@ -162,11 +162,11 @@ def _aggregate(results: list[tuple[int, str, str]], names: list[str]) -> int:
                 deny_reasons.append(inner.get("permissionDecisionReason", ""))
             errors.extend(_merge_inner(merged, inner, name))
     if exit_code == 2:
-        # On exit 2 the host reads stderr and drops stdout, so a denial that a
-        # check made through JSON would lose its reason behind the other block.
+        # With a JSON denial on stdout the host shows only that one, and the
+        # agent retries a call that stays blocked. So all reasons go to stderr.
         errors.extend(f"\n{reason}\n" for reason in deny_reasons if reason)
     print("".join(plain), end="")
-    if merged:
+    if merged and exit_code != 2:
         print(json.dumps({"hookSpecificOutput": merged}))
     print("".join(errors), end="", file=sys.stderr)
     return exit_code

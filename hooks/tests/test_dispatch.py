@@ -310,8 +310,9 @@ class TestAggregate(unittest.TestCase):
         )
 
     def test_exit_two_also_writes_a_json_denial_reason_to_stderr(self):
-        # On exit 2 the host reads stderr and drops stdout. A check that
-        # denies through JSON must not lose its reason behind another block.
+        # The host shows either the JSON denial or stderr, never both, and it
+        # prefers the JSON. On exit 2 all reasons go to stderr and no JSON is
+        # written, or the agent sees only "retry" for a call that stays blocked.
         block = (2, "", "BLOCKED: suppression marker\n")
         deny = (
             0,
@@ -323,8 +324,9 @@ class TestAggregate(unittest.TestCase):
         )
         for label, results in (("block-first", [block, deny]), ("deny-first", [deny, block])):
             with self.subTest(order=label):
-                code, _, err = self.aggregate(results)
+                code, out, err = self.aggregate(results)
                 self.assertEqual(code, 2)
+                self.assertEqual(out, "")
                 self.assertIn("BLOCKED: suppression marker\n", err)
                 self.assertIn("[Fact-Forcing Gate] list the importers\n", err)
 
@@ -1109,7 +1111,7 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
         self.assertEqual(proc.returncode, 2)
         self.assertIn("Blocked bash `cat`", proc.stderr)
         self.assertIn("Destructive command detected", proc.stderr)
-        self.assertNotIn('"allow"', proc.stdout)
+        self.assertEqual(proc.stdout, "")
 
     def test_fact_request_reaches_stderr_when_another_check_blocks_the_same_edit(self):
         # gateguard marks the file as checked on this call, so the retry
@@ -1143,6 +1145,7 @@ class TestRealCheckOverlapSubprocess(unittest.TestCase):
         self.assertIn("invisible", proc.stderr)
         self.assertIn("[Fact-Forcing Gate]", proc.stderr)
         self.assertIn("/proj/mod.py", proc.stderr)
+        self.assertEqual(proc.stdout, "")
 
 
 if __name__ == "__main__":
