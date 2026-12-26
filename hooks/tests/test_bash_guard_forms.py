@@ -55,6 +55,9 @@ class TestReaderPositions(unittest.TestCase):
         ("piped tail with a non-count flag", "cmd | tail -f", "tail"),
         ("piped tail with here-string", "cmd | tail -5 <<< text", "tail"),
         ("case arm", "case x in a) cat f ;& b) ls ;; esac", "cat"),
+        # An array makes the hook read the command coarsely.
+        ("coarse piped tail substitution", "a=(1); ls | tail $(echo f)", "tail"),
+        ("coarse piped head substitution", "a=(1); ls | head $(echo g)", "head"),
     ]
 
     PASSED = [
@@ -70,6 +73,7 @@ class TestReaderPositions(unittest.TestCase):
         ("pipe right before head in subshell", "(a | head -5)"),
         ("reader name as rg pattern", "rg cat src/"),
         ("empty command", ""),
+        ("coarse piped tail with a count", "a=(1); ls | tail -n 5"),
     ]
 
     def test_denies_reader_in_command_position(self) -> None:
@@ -418,11 +422,29 @@ class TestRedirectSpellings(unittest.TestCase):
             + "; bash -c 'echo x > Docs/Dev/Tmp/a'",
             block_working_document_redirects.REDIRECT_MSG,
         ),
+        # bash expands the braces, so tee gets one word inside the folder.
+        (
+            "tee to a brace word in tmp",
+            "echo x | tee docs/dev/tmp/f{x,/../../y}",
+            block_working_document_redirects.TEE_MSG,
+        ),
+        (
+            "tee to a brace word in project-management",
+            "echo x | tee docs/dev/project-management/f{x,/../../y}",
+            block_working_document_redirects.TEE_MSG,
+        ),
+        (
+            "second tee file, inside path in the last brace part",
+            "echo x | tee docs/guide.md docs/dev/tmp/g{/../../z,w}",
+            block_working_document_redirects.TEE_MSG,
+        ),
     ]
 
     PASSED_COMMANDS = [
         ("unread case, other file", "case x in a) echo x > Docs/a ;& b) ls ;; esac"),
         ("folder is only read", "wc -l Docs/Dev/Tmp/a > out.txt"),
+        ("brace word beside tmp", "echo x | tee docs/dev/tmpfiles/f{x,/../../y}"),
+        ("brace word in another folder", "echo x | tee docs/guide{a,b}.md"),
         ("empty command", ""),
     ]
 
