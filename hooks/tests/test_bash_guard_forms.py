@@ -36,6 +36,17 @@ class TestReaderPositions(unittest.TestCase):
         ("head in piped brace group", "a | { head -5; }", "head"),
         ("substitution operand", "tail $(echo f)", "tail"),
         ("piped substitution operand", "a | tail $(echo f)", "tail"),
+        ("reader after a passing piped head", "ls | head -5; cat f", "cat"),
+        ("for body", 'for f in a b; do cat "$f"; done', "cat"),
+        ("else body", "if false; then :; else cat f; fi", "cat"),
+        ("negation", "! cat f", "cat"),
+        ("after and-list operator", "ls && find . -name x", "find"),
+        ("xargs -I value", "xargs -I {} cat {}", "cat"),
+        ("nice -n value", "nice -n 5 cat f", "cat"),
+        ("stdbuf -o value", "stdbuf -o L cat f", "cat"),
+        ("piped tail with a non-count flag", "cmd | tail -f", "tail"),
+        ("piped tail with here-string", "cmd | tail -5 <<< text", "tail"),
+        ("case arm", "case x in a) cat f ;& b) ls ;; esac", "cat"),
     ]
 
     PASSED = [
@@ -49,6 +60,7 @@ class TestReaderPositions(unittest.TestCase):
         ("rg in subshell", "(rg x /etc/hosts)"),
         ("reader name as sudo flag value", "sudo -u cat rg x f"),
         ("pipe right before head in subshell", "(a | head -5)"),
+        ("reader name as rg pattern", "rg cat src/"),
         ("empty command", ""),
     ]
 
