@@ -50,6 +50,15 @@ class TestScanIsLinear(unittest.TestCase):
                 shell_parse.scan_commands(text)
                 self.assertLess(time.perf_counter() - start, LIMIT_SECONDS)
 
+    def test_reads_300_kb_of_cut_git_calls_within_the_limit(self):
+        for unit in ("git $(a) ", "git -C $(a)", "git -C $(", "git `", "git $(a)'b'", "(git `)"):
+            with self.subTest(unit):
+                text = "a=(1); " + _fill(unit)
+                shell_parse.scan_commands.cache_clear()
+                start = time.perf_counter()
+                shell_parse.git_calls(shell_parse.scan_commands(text))
+                self.assertLess(time.perf_counter() - start, LIMIT_SECONDS)
+
     def test_reads_a_long_delimiter_and_many_lines_in_a_substitution_within_the_limit(self):
         # About 3 MB: one half is the delimiter (twice), one half is the lines.
         delimiter = "d" * 750_000

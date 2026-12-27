@@ -570,6 +570,20 @@ class TestQuotesAndComments(GateVerdictTestCase):
         self.assertGated('echo "rm -rf x')
         self.assertPassed('echo "rm -rf x"')
 
+    def test_gates_git_with_a_substitution_as_its_folder_beside_an_array(self):
+        self.assertGated(
+            'files=(a.py b.py)\ngit -C "$(pwd)" reset --hard',
+            'f=(a); git -C "$(git rev-parse --show-toplevel)" clean -fd',
+            'root() { pwd; }; git -C "$(root)/sub" checkout -- .',
+            'f=(a); git --git-dir="$(pwd)/.git" stash drop',
+        )
+        self.assertPassed(
+            'files=(a.py b.py)\ngit -C "$(pwd)" status',
+            'f=(a); git -C "$(git rev-parse --show-toplevel)" clean -n',
+            'root() { pwd; }; git -C "$(root)/sub" checkout main',
+            'f=(a); git --git-dir="$(pwd)/.git" stash list',
+        )
+
     def test_reads_a_quoted_argument_as_the_shell_passes_it(self):
         self.assertGated(
             "git clean -f -e '-name'",

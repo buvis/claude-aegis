@@ -5,6 +5,8 @@ Stdlib only, same-directory import."""
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from os.path import basename
 from typing import NamedTuple
 
 # The unified separator set: && || ; | & (single `&` closes the A6
@@ -30,6 +32,32 @@ _TIME_WORDS = _KEYWORDS | {"time", "-p", "--"}
 _REDIRECT_RE = re.compile(r"&>>|<<-|<<<|&>|>>|>\||<>|>&|<&|<<|[<>]")
 _DESCRIPTOR_RE = re.compile(r"[0-9]+")
 _ASSIGNMENT_RE = re.compile(r"[A-Za-z_]\w*(?:\[[\s\S]*\])?\+?=")
+
+# git global options that take the next word. Their `=` forms are one word.
+_GIT_OPERAND_FLAGS = frozenset(
+    {
+        "-C",
+        "-c",
+        "--git-dir",
+        "--work-tree",
+        "--namespace",
+        "--config-env",
+        "--attr-source",
+    },
+)
+
+# Most words of a cut git call that `_CutGitCalls` repeats. The cap keeps the
+# time linear when a long text repeats `git $(a)`.
+_MAX_CUT_WORDS = 10
+
+
+def skip_git_options(args: Sequence[str]) -> int:
+    """The index of the subcommand in `args`, the words after `git`. It is
+    `len(args)` or more when they hold none."""
+    i = 0
+    while i < len(args) and args[i].startswith(("-", "$", "`")):
+        i += 2 if args[i] in _GIT_OPERAND_FLAGS else 1
+    return i
 
 
 class Redirect(NamedTuple):
@@ -131,3 +159,38 @@ class _Draft:
             coarse=False,
             in_quotes=self.in_quotes,
         )
+
+
+class _CutGitCalls:
+    """The open parentheses and backticks of a coarse reading, each with the
+    words of the git call that it cuts before the subcommand, as in
+    `git -C "$(pwd)" push`."""
+
+    def __init__(self):
+        self.levels: list[tuple[str, list[str]]] = []
+
+    def pass_separator(self, separator: str, words: list[str]) -> list[str]:
+        """Go past `separator`, with `words` before it. Returns the words that
+        the text behind it goes on with: a cut git call, or none."""
+        in_backticks = bool(self.levels) and self.levels[-1][0] == "`"
+        if separator in ("(", "$(") or (separator == "`" and not in_backticks):
+            is_cut = separator != "(" and self._is_cut(words)
+            self.levels.append((separator, words if is_cut else []))
+            return []
+        if separator not in (")", "`"):
+            return []
+        # A stray backtick ends with the parentheses around it.
+        while separator == ")" and self.levels and self.levels[-1][0] == "`":
+            self.levels.pop()
+        cut = self.levels.pop()[1] if self.levels else []
+        return [*cut, "$()"] if cut else []
+
+    @staticmethod
+    def _is_cut(words: list[str]) -> bool:
+        """True if the last git in `words` has no subcommand yet."""
+        if len(words) > _MAX_CUT_WORDS:
+            return False
+        for i in range(len(words), 0, -1):
+            if basename(words[i - 1]).lower() == "git":
+                return skip_git_options(words[i:]) >= len(words[i:])
+        return False

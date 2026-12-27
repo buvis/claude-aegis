@@ -22,6 +22,8 @@ from collections.abc import Iterator, Sequence
 from os.path import basename
 from typing import NamedTuple
 
+from shell_records import skip_git_options
+
 # `X as X` marks a re-export.
 from shell_scan import SEPARATORS
 from shell_scan import Command as Command
@@ -160,19 +162,6 @@ _OUTPUT_RUNNERS = SHELL_NAMES | {"ssh", "su", "$shell"}
 # ssh options that always take the next word.
 _SSH_OPERAND_FLAGS = frozenset(f"-{letter}" for letter in "BbcDEeFIiJLlmOoPpQRSWw")
 
-# git global options that take the next word. Their `=` forms are one word.
-_GIT_OPERAND_FLAGS = frozenset(
-    {
-        "-C",
-        "-c",
-        "--git-dir",
-        "--work-tree",
-        "--namespace",
-        "--config-env",
-        "--attr-source",
-    },
-)
-
 # Redirects whose target is the text itself, not a file name.
 _HERE_OPERATORS = frozenset({"<<", "<<-", "<<<"})
 
@@ -304,9 +293,7 @@ def git_calls(commands: Sequence[Command]) -> tuple[GitCall, ...]:
     (`$OPTS`), which may hold options. `invocations` decides what is a call."""
     calls: list[GitCall] = []
     for _, args, command in invocations(commands, "git"):
-        i = 0
-        while i < len(args) and args[i].startswith(("-", "$", "`")):
-            i += 2 if args[i] in _GIT_OPERAND_FLAGS else 1
+        i = skip_git_options(args)
         if i < len(args):
             calls.append(GitCall(args[i], args[i + 1 :], command))
     return tuple(calls)

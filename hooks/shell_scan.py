@@ -17,6 +17,7 @@ from shell_records import (
     SEPARATORS,
     Command,
     Redirect,
+    _CutGitCalls,
     _Draft,
 )
 
@@ -103,6 +104,8 @@ _COARSE_TOKEN_RE = re.compile(
     rf"|(?P<word>(?:[^ \t\n;&|()<>`$]+|\$(?!{_COARSE_OPENER}))+)",
 )
 _COARSE_OPERATORS = {_PIPE_STDERR: "|", "${": "$("}
+# The rest of the word that a substitution stands in, as `/b"` in `"$(a)/b"`.
+_WORD_REST_RE = re.compile(r"[^ \t\n;&|()<>`$]*")
 # A `#` that can begin a comment; the coarse reading does not track quotes.
 _COMMENT_START_RE = re.compile(r"(?:^|[ \t;&|()<>`])#")
 
@@ -716,27 +719,40 @@ def _join_lines(text: str) -> str:
     return "".join(joined)
 
 
+def _start_draft(operator: str, commands: list[Command], words: list[str]) -> _Draft:
+    """The coarse draft behind `operator`, which starts with `words`."""
+    is_piped = operator == "|" and commands
+    draft = _Draft(operator, None, len(commands) - 1 if is_piped else None)
+    for word in words:
+        draft.add_word(word, quoted=False)
+    return draft
+
+
 def _coarse_commands(text: str) -> tuple[Command, ...]:
     """A best-effort reading of a text that `_Scanner` refuses. It splits at
     every separator, also inside quotes, and never raises."""
     # The added newline ends the last command.
-    text = _ESCAPED_ANGLE_RE.sub("  ", _join_lines(text))
-    text = text.translate(_QUOTING_TO_BLANKS) + "\n"
+    quoted_text = _ESCAPED_ANGLE_RE.sub("  ", _join_lines(text)) + "\n"
+    text = quoted_text.translate(_QUOTING_TO_BLANKS)
     commands: list[Command] = []
     draft = _Draft("", None, None)
     needs_target = False  # the last redirect has no target yet
+    cuts = _CutGitCalls()
+    repeated: list[str] = []  # the cut git call that the draft starts with
+    rest_end = 0  # where the word around its substitution ends
     for token in _COARSE_TOKEN_RE.finditer(text):
         part = token.group()
         if token.lastgroup == "separator":
             operator = draft.operator
-            if draft.keywords or draft.words or draft.redirects:
+            if draft.keywords or len(draft.words) > len(repeated) or draft.redirects:
                 commands.append(draft.build()._replace(coarse=True))
                 operator = ""
+            repeated = cuts.pass_separator(part, draft.words)
             # As in `_Scanner._separate`.
             if part != "\n" or (commands and not operator):
                 operator = _COARSE_OPERATORS.get(part, part)
-            is_piped = operator == "|" and commands
-            draft = _Draft(operator, None, len(commands) - 1 if is_piped else None)
+            draft = _start_draft(operator, commands, repeated)
+            rest_end = _WORD_REST_RE.match(quoted_text, token.end()).end() if repeated else 0
             needs_target = False
         elif token.lastgroup == "redirect":
             draft.redirects.append(Redirect(part, ""))
@@ -744,6 +760,8 @@ def _coarse_commands(text: str) -> tuple[Command, ...]:
         elif needs_target:
             draft.redirects[-1] = draft.redirects[-1]._replace(target=part)
             needs_target = False
+        elif token.start() < rest_end:
+            continue
         elif (part == "do" and draft.is_loop_head()) or (
             # The `[[` can be in an earlier command: `[[ a && b ]]` is split.
             part in _AFTER_COMPOUND and draft.words and draft.words[-1] == "]]"

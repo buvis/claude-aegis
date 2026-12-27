@@ -80,6 +80,7 @@ class TestReaderPositions(unittest.TestCase):
         ("reader name as rg pattern", "rg cat src/"),
         ("empty command", ""),
         ("coarse piped tail with a count", "a=(1); ls | tail -n 5"),
+        ("coarse git grep", 'a=(1); git -C "$(pwd)" grep x'),
         # In quotes, a substitution passes text on: no tool does that.
         ("file as a quoted argument", 'gh issue create --body "$(cat body.md)"'),
         (
@@ -149,6 +150,12 @@ class TestCommitForms(unittest.TestCase):
         ("empty first message", 'git commit -m "" -m "wip"', "wip"),
         ("double-quoted prefix only", 'git commit -m "fix:"', "fix:"),
         ("single-quoted prefix only", "git commit -m 'feat:'", "feat:"),
+        # A function makes the hook read the command coarsely.
+        (
+            "coarse, folder from a substitution",
+            'root() { pwd; }\ngit -C "$(root)" commit -m "Update stuff"',
+            "Update stuff",
+        ),
     ]
 
     FORBIDDEN_TRAILER = [
@@ -217,6 +224,14 @@ class TestCommitForms(unittest.TestCase):
             'f=(a); env -C /home/u/git git commit -m "fix: a" -s',
         ),
         ("apostrophe in a comment", 'a=(1) # don\'t\ngit commit -m "fix: a" -s'),
+        (
+            "-s, folder from a substitution",
+            'f=(a)\ngit -C "$(git rev-parse --show-toplevel)" commit -s -m "fix: a"',
+        ),
+        (
+            "--trailer, folder from a substitution",
+            'f=(a); git -C "$(pwd)" commit -m "fix: a" --trailer "Co-Authored-By: x"',
+        ),
     ]
 
     PASSED = [
@@ -264,6 +279,9 @@ class TestCommitForms(unittest.TestCase):
             "boilerplate as a search text",
             'f=(a); git commit -m "fix(core): a"; git log --grep "Co-Authored-By"',
         ),
+        ("good commit, folder from a substitution", 'f=(a); git -C "$(pwd)" commit -m "fix: a"'),
+        ("other call, folder from a substitution", 'f=(a); git -C "$(pwd)" log -s -m "Bad"'),
+        ("printed, folder from a substitution", 'f=(a); echo "git -C $(pwd) commit -s"'),
         # Accepted loss: the coarse reading cuts the commit at the parenthesis.
         ("coarse sign-off behind a scope", 'f=(a); git commit -m "fix(core): a" -s'),
     ]

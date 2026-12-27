@@ -144,6 +144,54 @@ class TestGitCalls(unittest.TestCase):
             ]
         )
 
+    def assert_coarse_calls(self, rows: list[tuple[str, list[tuple]]]) -> None:
+        """Each row is (text, calls) as in `assert_git`, without the command."""
+        for text, calls in rows:
+            with self.subTest(text=text):
+                commands = shell_parse.scan_commands("a=(1)\n" + text)
+                self.assertTrue(all(command.coarse for command in commands))
+                found = shell_parse.git_calls(commands)
+                self.assertEqual([(c.subcommand, c.args) for c in found], calls)
+
+    def test_coarse_git_call_goes_on_behind_the_value_of_an_option(self) -> None:
+        push = ("push", ("-f",))
+        top = ("rev-parse", ("--show-toplevel",))
+        self.assert_coarse_calls(
+            [
+                ('git -C "$(pwd)" push -f', [push]),
+                ("git -C $(pwd) push -f", [push]),
+                ("git -C `pwd` push -f", [push]),
+                ('git -C "$(git rev-parse --show-toplevel)" push -f', [top, push]),
+                ('git -C "$(dirname "$(pwd)")" push -f', [push]),
+                ('git -C "$(dirname `pwd`)" push -f', [push]),
+                ('git -C "$( (cd a; pwd) )" push -f', [push]),
+                ("git -C $(a)$(b) push -f", [push]),
+                ('git -C "$(a)" -c "b=$(c)" --no-pager push -f', [push]),
+                ("git $(opts) push -f", [push]),
+                ('sudo -u root /usr/bin/git -C "$(pwd)" push -f', [push]),
+                # The text that touches the value belongs to it.
+                ('git -C "$(pwd)/sub" push -f', [push]),
+                ('git -C "$(pwd)"/sub push -f', [push]),
+                ("git -C $(pwd)/'a'\"b\"/c push -f", [push]),
+                ('git --git-dir="$(pwd)/.git" push -f', [push]),
+            ]
+        )
+
+    def test_coarse_git_call_ends_at_a_separator_that_is_no_substitution(self) -> None:
+        self.assert_coarse_calls(
+            [
+                ('git -C "$(pwd)"; push -f', []),
+                ('git -C "$(pwd)" | push -f', []),
+                ('git -C "$(pwd)"\npush -f', []),
+                ('git -C "$(pwd; push -f)"', []),
+                ("(git) push -f", []),
+                ("git -C (a) push -f", []),
+                # A subcommand stands before the substitution.
+                ("git log $(a) push -f", [("log", ())]),
+                ("echo $(a) push -f", []),
+            ]
+        )
+
     def test_each_command_gives_its_first_64_git_calls_at_most(self) -> None:
         for count, expected in ((64, 64), (65, 64)):
             calls = [("x", ("git", "x") * (count - 1 - i), 0) for i in range(expected)]

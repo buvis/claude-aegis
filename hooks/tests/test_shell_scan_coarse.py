@@ -558,6 +558,39 @@ class TestNotParsed(_ScanTestCase):
         for keyword in _OTHER_KEYWORDS:
             self.assert_scans([(f'a ]] {keyword} c "', _coarse("a", "]]", keyword, "c"))])
 
+    def test_a_cut_git_call_is_repeated_behind_the_substitution(self):
+        cut = _coarse("git", "-C", operator=";")
+        array = (_coarse("x="), _coarse("1", operator="("))
+        inner = _coarse("a", operator="$(")
+        self.assert_scans(
+            [
+                (
+                    'x=(1); git -C "$(a)" push 2>f; b',
+                    *array,
+                    cut,
+                    inner,
+                    _coarse("git", "-C", "$()", "push", operator=")", to=[(">", "f")]),
+                    _coarse("b", operator=";"),
+                ),
+                # Nothing stands behind the substitution, so nothing is repeated.
+                ('x=(1); git -C "$(a)"/b; b', *array, cut, inner, _coarse("b", operator=";")),
+                # Only the words of a git call without a subcommand are repeated.
+                (
+                    "x=(1); c -C $(a) push",
+                    *array,
+                    _coarse("c", "-C", operator=";"),
+                    inner,
+                    _coarse("push", operator=")"),
+                ),
+            ]
+        )
+
+    def test_a_cut_git_call_of_more_than_10_words_is_not_repeated(self):
+        for count, words in ((9, ("git", *["-p"] * 9, "$()", "a")), (10, ("a",))):
+            with self.subTest(count=count):
+                text = "x=(1); git " + "-p " * count + "$(b) a"
+                self.assertEqual(shell_parse.scan_commands(text)[-1].words, words)
+
     def test_no_input_raises_and_a_reading_is_coarse_as_a_whole(self):
         fragments = (
             "a", "2", " ", "\n", "\\", "'", '"', "$", "`", "(", ")", "$((", "{", "}", "${", "[",
