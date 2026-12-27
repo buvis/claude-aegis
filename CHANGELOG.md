@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **aegis**: the reminder after a fix commit has new text and now honors `BUVIS_DISABLED_HOOKS` (hook id `nag_sweep_fix`) and `BUVIS_HOOK_DRY_RUN`.
 - **aegis**: each gateguard message now ends with a line that names the `aegis:gateguard` skill.
 - **aegis**: a `BUVIS_HOOK_DRY_RUN` preview now shows the first line of the reason and at most 200 characters of the target, then `... (<n> characters)`.
-- **aegis**: each denial now starts with the recovery step and names its policy; the poll-loop denial names the completion notification instead of a retired tool.
+- **aegis**: each denial now starts with the recovery step and names its policy; the poll-loop denial names the completion notification instead of a retired tool; a denied `cat` that writes a file now says to use Write.
 
 ### Fixed
 

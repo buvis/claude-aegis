@@ -33,8 +33,12 @@ from os.path import basename
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
 from shell_parse import peel_words, scan_commands
+from shell_records import Redirect
 
 _HOOK_ID = "prefer_tools"
+
+CAT_WRITE_ADVICE = "Use the Write tool to create the file."
+CAT_APPEND_ADVICE = "To append, use Edit and keep the present content."
 
 DENY = {
     "grep": (
@@ -96,6 +100,25 @@ def _is_stream_consumer(rest: Sequence[str]) -> bool:
     return True
 
 
+def _cat_advice(redirects: Sequence[Redirect]) -> str:
+    """The first line(s) of a `cat` denial: Write if it writes a file, else Read."""
+    writing = set()
+    for r in redirects:
+        to_file = not r.target.startswith("/dev/")
+        if (
+            r.operator in ("<<", "<<-")
+            or (r.operator in (">", ">>", ">|", "&>", "&>>") and to_file)
+            # `>&2`, `>&1-` and `>&-` move or close a descriptor, not a file.
+            or (r.operator == ">&" and not re.fullmatch(r"\d+-?|-", r.target) and to_file)
+        ):
+            writing.add(r.operator)
+    if not writing:
+        return DENY["cat"]
+    if writing & {">>", "&>>"}:
+        return f"{CAT_WRITE_ADVICE}\n{CAT_APPEND_ADVICE}"
+    return CAT_WRITE_ADVICE
+
+
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
@@ -133,6 +156,8 @@ def main() -> None:
                 continue
             if first == "grep" and command.operator == "|":
                 target = DENY_GREP_PIPE
+            if first == "cat":
+                target = _cat_advice(command.redirects)
             reason = (
                 f"{target}\n"
                 f"Blocked bash `{first}`. "
