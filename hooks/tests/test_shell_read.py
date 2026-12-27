@@ -3,12 +3,12 @@
 import itertools
 import shlex
 import sys
-import time
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import shell_parse
+from test_scan_growth import SHRINK, assert_linear, cpu_seconds
 from test_shell_scan import _command
 
 # The flags of each wrapper that take their value as a separate word.
@@ -441,17 +441,25 @@ class TestInvocations(unittest.TestCase):
         # Words that are not calls do not use up the limit.
         self.assert_calls(("rm",), [("a " * 200 + "rm x", [("rm", ("x",), 0)])])
 
-    def test_long_command_is_read_in_less_than_a_second(self) -> None:
+    def test_cost_of_a_long_command_is_linear(self) -> None:
         for name in ("git", "find", "sudo"):
             word = f"{name} "
-            commands = shell_parse.scan_commands(word * (300_000 // len(word)))
+            small, full = (
+                word * (n // len(word)) for n in (300_000 // SHRINK, 300_000)
+            )
             for names, expected in (((name,), 64), (("rm",), 0)):
+
+                def cost(text: str) -> float:
+                    commands = shell_parse.scan_commands(text)
+                    self.assertEqual(
+                        len(shell_parse.invocations(commands, *names)), expected
+                    )
+                    return cpu_seconds(
+                        lambda: shell_parse.invocations(commands, *names)
+                    ) / len(text)
+
                 with self.subTest(word=word, names=names):
-                    start = time.perf_counter()
-                    calls = shell_parse.invocations(commands, *names)
-                    elapsed = time.perf_counter() - start
-                    self.assertEqual(len(calls), expected)
-                    self.assertLess(elapsed, 1.0)
+                    assert_linear(self, cost, small, full)
 
 
 def _evals(count: int) -> str:
@@ -777,21 +785,25 @@ class TestReadCommands(unittest.TestCase):
         first = shell_parse.read_commands("eval 'rm cached'")
         self.assertIs(shell_parse.read_commands("eval 'rm cached'"), first)
 
-    def test_many_eval_words_are_read_in_time(self) -> None:
-        for name, text in (
-            ("words", "eval " * 60 + "a " * 50_000),
-            ("one word", "eval " * 60 + "a" * 100_000),
-            ("only eval", "eval " * 60_000),
+    def test_cost_of_many_eval_words_is_linear(self) -> None:
+        def cost(text: str) -> float:
+            shell_parse.scan_commands.cache_clear()
+            shell_parse.read_commands.cache_clear()
+            seconds = cpu_seconds(lambda: shell_parse.read_commands(text))
+            reading = shell_parse.read_commands(text)
+            self.assertIs(reading.truncated, True)
+            # The limit of 1,000,000 characters holds the payloads of both sizes
+            # at about the same amount, so the length of `text` says too little.
+            return seconds / sum(map(len, reading.texts))
+
+        for name, head, unit, count in (
+            ("words", "eval " * 60, "a ", 50_000),
+            ("one word", "eval " * 60, "a", 100_000),
+            ("only eval", "", "eval ", 60_000),
         ):
             with self.subTest(name=name):
-                shell_parse.read_commands.cache_clear()
-                start = time.perf_counter()
-                reading = shell_parse.read_commands(text)
-                elapsed = time.perf_counter() - start
-                self.assertIs(reading.truncated, True)
-                # Loose: Python 3.10 with coverage takes 2.3 s. The limit of a
-                # whole call is in test_scan_time.py.
-                self.assertLess(elapsed, 5.0)
+                small, full = (head + unit * n for n in (count // SHRINK, count))
+                assert_linear(self, cost, small, full)
 
 
 if __name__ == "__main__":

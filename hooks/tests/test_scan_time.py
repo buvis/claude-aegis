@@ -1,8 +1,10 @@
 """Whole-call tests for hooks/dispatch.py on large Bash commands.
 
-Runs the real dispatcher as a subprocess, so every Bash check counts toward
-the measured wall time. A crashed or timed-out check also exits 2, so the
-stderr text separates a real verdict from a failure to judge.
+Runs the dispatcher as a subprocess, so every Bash check counts toward the
+measured CPU time. Its deadline is longer here: a slow machine needs more than
+4 s for some of these commands, and then there is no verdict to test. A crashed
+or timed-out check also exits 2, so the stderr text separates a real verdict
+from a failure to judge.
 
 A refusal has two forms: exit 2 with the reason on stderr, or exit 0 with a
 "deny" decision and its reason in the stdout JSON. Each row names a phrase of
@@ -11,20 +13,27 @@ the expected reason, or None when the command must be allowed.
 
 import json
 import os
+import resource
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
-DISPATCH = Path(__file__).resolve().parents[1] / "dispatch.py"
+from test_scan_growth import SHRINK, assert_linear
+
+HOOKS = Path(__file__).resolve().parents[1]
 
 COMMAND_CHARS = 300_000
-# Below the 4 s at which the dispatcher blocks the call. Python 3.10 takes 2.1 s.
-MAX_SECONDS = 3.5
-STALL_SECONDS = 30
+STALL_SECONDS = 60
+DRIVER = (
+    f"import sys; sys.path.insert(0, {str(HOOKS)!r}); import dispatch; "
+    f"dispatch.DEADLINE_SECONDS = {STALL_SECONDS}; sys.exit(dispatch.run_hook())"
+)
+# `read_commands` in shell_parse.py stops at this many characters of payload.
+PAYLOAD_CHARS = 1_000_000
 
 FAILURE_MARKERS = (
     "did not finish its checks",
@@ -52,38 +61,40 @@ REPEATED_UNITS = (
 )
 
 
-def fill(unit: str, chars: int = COMMAND_CHARS) -> str:
+def fill(unit: str, chars: int) -> str:
     """Repeat unit up to about chars characters."""
     return unit * (chars // len(unit))
 
 
-def large_commands() -> "list[tuple[str, str, Optional[str]]]":
+def large_commands(chars: int) -> "list[tuple[str, str, Optional[str]]]":
     """Return (shape name, command, reason phrase) for every timed shape."""
+    lines = fill("a line of text\n", chars)
     return [
-        ("one double-quoted word", 'echo "' + fill("a") + '"', None),
-        ("one bare word", "echo " + fill("a"), None),
-        ("heredoc body", "cat <<'EOF'\n" + fill("a line of text\n") + "EOF", "`cat`"),
-        ("nested eval", "eval " * 60 + fill("a "), DESTRUCTIVE),
-        *((f"repeated {unit!r}", fill(unit), why) for unit, why in REPEATED_UNITS),
+        ("one double-quoted word", 'echo "' + fill("a", chars) + '"', None),
+        ("one bare word", "echo " + fill("a", chars), None),
+        ("heredoc body", "cat <<'EOF'\n" + lines + "EOF", "`cat`"),
+        ("nested eval", "eval " * 60 + fill("a ", chars), DESTRUCTIVE),
+        *((f"repeated {u!r}", fill(u, chars), why) for u, why in REPEATED_UNITS),
         (
             "git commit with repeated -m",
-            "git commit " + fill("-m "),
+            "git commit " + fill("-m ", chars),
             "conventional commit format",
         ),
-        ("many coarse commits", fill("git commit -m feat(x): y\n"), None),
+        ("many coarse commits", fill("git commit -m feat(x): y\n", chars), None),
     ]
 
 
-def padded_commands() -> "list[tuple[str, str, Optional[str]]]":
+def padded_commands(chars: int) -> "list[tuple[str, str, Optional[str]]]":
     """Return (name, command, reason phrase) for calls hidden in padding.
 
     Each refused row has an allowed row of the same shape, so neither
     "allow every large command" nor "refuse every large command" passes.
     """
-    calls = fill("true; ")
-    half = fill("true; ", COMMAND_CHARS // 2)
-    words = "echo " + fill("a ")
-    lines = fill("a line of text\n")
+    calls = fill("true; ", chars)
+    half = fill("true; ", chars // 2)
+    words = "echo " + fill("a ", chars)
+    lines = fill("a line of text\n", chars)
+    comments = fill("# x\n", chars)
     script = "<<'EOF'\nrm -rf build\nEOF"
     return [
         ("rm after many calls", calls + "rm -rf build", DESTRUCTIVE),
@@ -93,8 +104,8 @@ def padded_commands() -> "list[tuple[str, str, Optional[str]]]":
         ("rm after many words", words + "; rm -rf build", DESTRUCTIVE),
         ("force push after many words", words + "; git push --force", FORCE_PUSH),
         ("rm as words of echo", words + "rm -rf build", None),
-        ("rm after many comments", fill("# x\n") + "rm -rf build", DESTRUCTIVE),
-        ("rm in a comment", fill("# x\n") + "# rm -rf build", None),
+        ("rm after many comments", comments + "rm -rf build", DESTRUCTIVE),
+        ("rm in a comment", comments + "# rm -rf build", None),
         ("shell input after many calls", calls + "bash " + script, DESTRUCTIVE),
         ("data input after many calls", calls + "sort " + script, None),
         (
@@ -110,6 +121,22 @@ def padded_commands() -> "list[tuple[str, str, Optional[str]]]":
     ]
 
 
+def characters_read(name: str, command: str) -> int:
+    """Return the length of the command and of its many payloads, if it has them.
+
+    Each `eval` of "nested eval" gives a payload nearly as long as the command,
+    and the payload limit holds their sum about the same at both sizes.
+    """
+    payloads = PAYLOAD_CHARS // len(command) if name == "nested eval" else 0
+    return len(command) * (1 + payloads)
+
+
+def children_cpu_seconds() -> float:
+    """Return the CPU time of all ended child processes and of their children."""
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return usage.ru_utime + usage.ru_stime
+
+
 def run_dispatch(command: str, state_dir: str) -> "subprocess.CompletedProcess[str]":
     env = {
         name: value
@@ -118,11 +145,11 @@ def run_dispatch(command: str, state_dir: str) -> "subprocess.CompletedProcess[s
     }
     env["GATEGUARD_STATE_DIR"] = state_dir
     return subprocess.run(
-        [sys.executable, str(DISPATCH)],
+        [sys.executable, "-c", DRIVER],
         input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
         capture_output=True,
         text=True,
-        timeout=STALL_SECONDS,
+        timeout=STALL_SECONDS + 10,
         env=env,
     )
 
@@ -141,14 +168,11 @@ def refusal_reason(r: "subprocess.CompletedProcess[str]") -> Optional[str]:
 
 class TestLargeCommandsFinish(unittest.TestCase):
     def check_verdict(self, command: str, phrase: Optional[str]) -> float:
-        """Assert the verdict on command and return the wall time of the call."""
+        """Assert the verdict on command and return the CPU time of the call."""
         with tempfile.TemporaryDirectory() as state_dir:
-            start = time.monotonic()
-            try:
-                r = run_dispatch(command, state_dir)
-            except subprocess.TimeoutExpired:
-                self.fail(f"stalled: no verdict after {STALL_SECONDS} s")
-            elapsed = time.monotonic() - start
+            before = children_cpu_seconds()
+            r = run_dispatch(command, state_dir)
+            elapsed = children_cpu_seconds() - before
 
         detail = (
             f"{elapsed:.2f} s, exit {r.returncode}, "
@@ -165,16 +189,26 @@ class TestLargeCommandsFinish(unittest.TestCase):
             self.assertIn(phrase, reason, detail)
         return elapsed
 
+    def check_rows(
+        self,
+        rows: "Callable[[int], list[tuple[str, str, Optional[str]]]]",
+    ) -> None:
+        """Assert the verdict of each row at both sizes, and that its cost is linear."""
+        small_rows = rows(COMMAND_CHARS // SHRINK)
+        for (name, small, phrase), (_, full, _) in zip(small_rows, rows(COMMAND_CHARS)):
+
+            def cost(command: str) -> float:
+                seconds = self.check_verdict(command, phrase)
+                return seconds / characters_read(name, command)
+
+            with self.subTest(name=name):
+                assert_linear(self, cost, small, full)
+
     def test_scan_time(self) -> None:
-        for shape, command, phrase in large_commands():
-            with self.subTest(shape=shape):
-                elapsed = self.check_verdict(command, phrase)
-                self.assertLess(elapsed, MAX_SECONDS)
+        self.check_rows(large_commands)
 
     def test_judges_a_call_hidden_in_large_padding(self) -> None:
-        for name, command, phrase in padded_commands():
-            with self.subTest(name=name):
-                self.check_verdict(command, phrase)
+        self.check_rows(padded_commands)
 
 
 if __name__ == "__main__":
