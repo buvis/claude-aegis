@@ -154,19 +154,25 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    The first push (`f089b62`, run 52118008268) failed in one test on `macos-26-intel, 3.13`: a chain of 3000 `eval` words took more than the 5 s timeout of `test_gateguard_fact_force_eval.py`. `74a52de` judges its growth too, and that of the test of many substitutions in `test_block_force_push_regressions.py`.
    Checked at `74a52de`, load 7 to 8: the exact pytest command gives 1489 passed on 3.10 and on 3.13, and `dev/bin/release-checks` is green.
    No independent review read `f089b62` and `74a52de`. They change tests only.
->>> 20. Release aegis with the B29 change
+20. Release aegis with the B29 change DONE 2026-12-27.
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash and Monitor call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
    The release also publishes the changes of steps 8, 10, 13, 14, 16 and 17, with the agent choices that step 8 and the two triage records name.
    The release is public. 0.5.0 worked in a live session on 2026-12-24 (step 2).
-   After the release, check `ceac3f6` on the host: a call that a check blocks while gateguard asks for facts must show both messages.
-21. Run /run-agoge on aegis
+   Result: the owner approved it, and v0.6.0 is public since 2026-12-27 (`2ef304d`, marketplace `686611d`). The live check is step 21.
+>>> 21. Check aegis 0.6.0 in a live session (waiting for the installed plugin to update)
+   Wait check: jq -e '.plugins["aegis@buvis-plugins"][0].version == "0.6.0"' ~/.claude/plugins/installed_plugins.json
+   Why: no live Claude Code host ran this version before the release.
+   Do: in a new session, run a normal Bash call, an edit, and `cat` on a file. The first two follow the normal gate, the third is denied with a recovery step.
+   Do: check `ceac3f6`: a call that a check blocks while gateguard asks for facts must show both messages.
+   Order: `buvis-plugins` updates by itself at a Claude start. A running autoclaude loop then halts with "plugin version drift" and needs a re-pin to 0.6.0.
+22. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
-22. Split gateguard_fact_force.py if it is over 800 lines
+23. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
    Do: run `wc -l hooks/gateguard_fact_force.py`. Over 800: write a PRD for the split. At 800 or below: finish this step with the number.
    Order: PRD 00026 deletes the old parser of this file, and PRD 00023 adds to it, so a number from before the batch decides nothing.
-23. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
+24. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
    Wait check: `gh issue view 15291 --repo actions/runner-images --json state --jq .state | grep -q CLOSED`
    Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
