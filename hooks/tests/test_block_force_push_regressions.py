@@ -1,13 +1,18 @@
 """Forced pushes that the word-based reader let through (PRD 00025 review)."""
 
 import sys
-import time
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 from shell_parse import read_commands
 from test_block_force_push import run_hook
+from test_scan_growth import (
+    SHRINK,
+    STALL_SECONDS,
+    assert_linear,
+    children_cpu_seconds,
+)
 
 _MANY_SUBSTITUTIONS = "".join(f"v{i}=$(echo {i})\n" for i in range(64))
 
@@ -215,11 +220,17 @@ class TestForcePushRegressions(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(run_hook(command).returncode, 0)
 
-    def test_many_substitutions_stay_within_the_hook_timeout(self) -> None:
-        command = "git push origin master; x " + "$(cat <<<x) " * 5000
-        start = time.monotonic()
-        self.assertEqual(run_hook(command).returncode, 0)
-        self.assertLess(time.monotonic() - start, 2.0)
+    def test_cost_of_many_substitutions_is_linear(self) -> None:
+        def cost(command: str) -> float:
+            before = children_cpu_seconds()
+            self.assertEqual(run_hook(command, STALL_SECONDS).returncode, 0)
+            return (children_cpu_seconds() - before) / len(command)
+
+        small, full = (
+            "git push origin master; x " + "$(cat <<<x) " * count
+            for count in (5000 // SHRINK, 5000)
+        )
+        assert_linear(self, cost, small, full)
 
 
 if __name__ == "__main__":

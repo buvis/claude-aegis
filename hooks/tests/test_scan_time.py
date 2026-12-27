@@ -13,7 +13,6 @@ the expected reason, or None when the command must be allowed.
 
 import json
 import os
-import resource
 import subprocess
 import sys
 import tempfile
@@ -22,12 +21,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Optional
 
-from test_scan_growth import SHRINK, assert_linear
+from test_scan_growth import (
+    SHRINK,
+    STALL_SECONDS,
+    assert_linear,
+    children_cpu_seconds,
+)
 
 HOOKS = Path(__file__).resolve().parents[1]
 
 COMMAND_CHARS = 300_000
-STALL_SECONDS = 60
 DRIVER = (
     f"import sys; sys.path.insert(0, {str(HOOKS)!r}); import dispatch; "
     f"dispatch.DEADLINE_SECONDS = {STALL_SECONDS}; sys.exit(dispatch.run_hook())"
@@ -129,12 +132,6 @@ def characters_read(name: str, command: str) -> int:
     """
     payloads = PAYLOAD_CHARS // len(command) if name == "nested eval" else 0
     return len(command) * (1 + payloads)
-
-
-def children_cpu_seconds() -> float:
-    """Return the CPU time of all ended child processes and of their children."""
-    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-    return usage.ru_utime + usage.ru_stime
 
 
 def run_dispatch(command: str, state_dir: str) -> "subprocess.CompletedProcess[str]":

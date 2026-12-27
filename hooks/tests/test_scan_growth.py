@@ -7,6 +7,7 @@ cost of one character.
 """
 
 import gc
+import resource
 import time
 import unittest
 from collections.abc import Callable
@@ -19,6 +20,8 @@ MAX_SLOWDOWN = 2.0
 # Other work on the machine only adds time, so the lowest cost of some runs is
 # the true one.
 ATTEMPTS = 5
+# Stops a process that hangs. It is no limit on the speed of a scan.
+STALL_SECONDS = 60
 
 
 def cpu_seconds(work: Callable[[], object]) -> float:
@@ -34,6 +37,12 @@ def cpu_seconds(work: Callable[[], object]) -> float:
         return time.process_time() - start
     finally:
         gc.enable()
+
+
+def children_cpu_seconds() -> float:
+    """Return the CPU time of all ended child processes and of their children."""
+    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return usage.ru_utime + usage.ru_stime
 
 
 def assert_linear(

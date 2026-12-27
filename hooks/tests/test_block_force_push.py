@@ -13,14 +13,14 @@ import block_force_push
 from shell_parse import GitCall, git_calls, read_commands, tokenize
 
 
-def run_hook(cmd: str) -> subprocess.CompletedProcess[str]:
+def run_hook(cmd: str, timeout: float = 5) -> subprocess.CompletedProcess[str]:
     payload = json.dumps({"tool_input": {"command": cmd}})
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=payload,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=timeout,
     )
 
 

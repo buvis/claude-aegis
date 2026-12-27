@@ -4,6 +4,7 @@ Sibling of test_gateguard_fact_force.py, split out to keep both files under
 the 800-line limit. Shares fixtures from that module.
 """
 
+import itertools
 import json
 import subprocess
 import sys
@@ -12,6 +13,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_gateguard_fact_force import GateGuardTestCase, HOOK
+from test_scan_growth import (
+    SHRINK,
+    STALL_SECONDS,
+    assert_linear,
+    children_cpu_seconds,
+)
 
 
 class TestEvalDestructive(GateGuardTestCase):
@@ -58,13 +65,13 @@ class TestEvalDestructive(GateGuardTestCase):
         self.assertEqual(r.stderr, "", f"traceback on stderr: {r.stderr!r}")
         self.assertDenied(r, contains=["rollback"])
 
-    def _run_timed(self, command, session):
+    def _run_timed(self, command, session, timeout=5):
         return subprocess.run(
             [sys.executable, str(HOOK)],
             input=json.dumps(self.bash(command, session=session)),
             capture_output=True,
             text=True,
-            timeout=5,
+            timeout=timeout,
             env=self._env(),
         )
 
@@ -83,12 +90,24 @@ class TestEvalDestructive(GateGuardTestCase):
         # Too deep to analyze: the gate asks for facts, with exit 0 and no
         # traceback, and does not parse without bound. 65 `eval` words hold
         # 65 distinct payloads, one more than the bound.
-        for words in (65, 100, 3000):
+        sessions = (f"ev10-{number}" for number in itertools.count())
+
+        def cost(command):
+            before = children_cpu_seconds()
+            r = self._run_timed(command, next(sessions), STALL_SECONDS)
+            seconds = children_cpu_seconds() - before
+            self.assertEqual(r.returncode, 0)
+            self.assertEqual(r.stderr, "")
+            self.assertDenied(r, contains=["rollback"])
+            return seconds / len(command)
+
+        for words in (65, 100):
             with self.subTest(words=words):
-                r = self._run_timed("eval " * words + "echo hi", f"ev10-{words}")
-                self.assertEqual(r.returncode, 0)
-                self.assertEqual(r.stderr, "")
-                self.assertDenied(r, contains=["rollback"])
+                cost("eval " * words + "echo hi")
+        # Without the bound, the payloads grow with the square of the words.
+        with self.subTest(words=3000):
+            small, full = ("eval " * n + "echo hi" for n in (3000 // SHRINK, 3000))
+            assert_linear(self, cost, small, full)
 
     def test_payload_bound_counts_distinct_payloads_only(self):
         # 64 `eval` words hold 64 distinct payloads: at the bound, not past it.
