@@ -635,17 +635,25 @@ class TestLineOneAndClosingLine(GateGuardTestCase):
         "Unattended: gather the facts from the file itself, present them, "
         "retry once; if still denied, skip and record the denial"
     )
+    _CLOSING_SHORT = (
+        "Unattended: gather the facts, present them, "
+        "retry once; if still denied, skip and record the denial"
+    )
+    _SKILL_LINE = "How to answer: the `aegis:gateguard` skill."
 
-    def _assert_pinned(self, r):
+    def _assert_pinned(self, r, closing=_CLOSING_SHORT):
         reason = self.assertDenied(r)
         self.assertEqual(reason.splitlines()[0], self._LINE1)
-        self.assertEqual(reason.splitlines()[-1], self._CLOSING)
+        self.assertEqual(reason.splitlines()[-2:], [closing, self._SKILL_LINE])
+        self.assertEqual(reason.count("Unattended:"), 1)
+        self.assertEqual(reason.count("aegis:gateguard"), 1)
 
     def test_edit_code_branch(self):
-        self._assert_pinned(self.run_hook(self.edit("/proj/mod.py", session="pin1")))
+        self._assert_pinned(self.run_hook(self.edit("/proj/mod.py", session="pin1")), self._CLOSING)
 
     def test_edit_non_code_branch(self):
-        self._assert_pinned(self.run_hook(self.edit("/proj/config.yaml", session="pin2")))
+        r = self.run_hook(self.edit("/proj/config.yaml", session="pin2"))
+        self._assert_pinned(r, self._CLOSING)
 
     def test_multiedit(self):
         payload = {
@@ -656,7 +664,14 @@ class TestLineOneAndClosingLine(GateGuardTestCase):
             },
             "session_id": "pin3",
         }
-        self._assert_pinned(self.run_hook(payload))
+        self._assert_pinned(self.run_hook(payload), self._CLOSING)
+
+    def test_multiedit_message_for_several_files(self):
+        env = mock.patch.dict(os.environ, {"GATEGUARD_STATE_DIR": str(self.state_dir)})
+        path = mock.patch.object(sys, "path", [str(HOOK.parent), *sys.path])
+        with env, path:
+            msg = _load_gateguard_module().multiedit_gate_msg(["/proj/a.py", "/proj/b.yaml"])
+        self.assertEqual(msg.splitlines()[-2:], [self._CLOSING, self._SKILL_LINE])
 
     def test_write_code_branch(self):
         self._assert_pinned(self.run_hook(self.edit("/proj/new_mod.py", session="pin4", tool="Write")))

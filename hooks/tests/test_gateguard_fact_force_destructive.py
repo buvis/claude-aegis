@@ -231,7 +231,9 @@ class TestDestructiveBash(GateGuardTestCase):
                     # Reached through the module: a class imported by name
                     # is collected again by this module's test discovery.
                     self.assertEqual(lines[0], base.TestLineOneAndClosingLine._LINE1)
-                    self.assertEqual(lines[-1], base.TestLineOneAndClosingLine._CLOSING)
+                    closing = base.TestLineOneAndClosingLine._CLOSING_SHORT
+                    skill_line = base.TestLineOneAndClosingLine._SKILL_LINE
+                    self.assertEqual(lines[-2:], [closing, skill_line])
                 else:
                     self.assertAllowed(r)
 
