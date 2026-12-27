@@ -60,7 +60,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    The backlog review of 2026-12-25 gives GO: `audit-results/backlog-review-2026-12-25.md`.
    An agent made some choices in these PRDs, not the owner: log entries Q2 to Q7 and Q9 in `intake/processed/00023-qa-round-2026-12-14/discovery.md`. To reverse one, change its PRD before the start.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
-   Check: the loop has ended, and `prds/backlog/` is empty or the report names why a PRD stayed. Step 10 handles a stalled PRD, step 15 checks CI.
+   Check: the loop has ended, and `prds/backlog/` is empty or the report names why a PRD stayed. Step 10 handles a stalled PRD, step 17 checks CI.
    Order: the PRDs run in number order. 00025 to 00028 each wait for the PRD before them, and 00030 waits for 00028 and 00029 (frontmatter `eligibility`). If 00024 stalls, only 00023 and 00029 can run.
 9. Run the rest of the batch: PRDs 00026, 00027 and 00028 DONE 2026-12-26.
    Why: they waited for PRD 00025, which is done since 2026-12-26 (`7b7d4fb`). Step 8 ended without them.
@@ -96,29 +96,42 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Why: 00027 waits for 00026 in `prds/done/`, 00028 for 00027, and 00030 for 00028 and 00029.
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and the four PRDs are in `prds/done/` or the report names why one stayed. Then triage the batch as in step 10.
->>> 14. Triage batch 202612262039: PRDs 00028 and 00029 in hold, 00030 not run, stubs 00031-00037
+14. Triage batch 202612262039: PRDs 00028 and 00029 in hold, 00030 not run, stubs 00031-00037 DONE 2026-12-27.
    Ran as batch 202612262039. Report: `autopilot/reports/202612262039-report.md`.
    Result: 00027 is done. 00028 and 00029 stalled at the rework cap with their code on local master.
    00030 did not run: it waits for 00028 and 00029 in `prds/done/`.
    Do: as step 10. Read `autopilot/deferred/202612262039-deferred.json`. Use a fresh session.
-   Check: `prds/hold/` is empty. Then 00030 can run.
-15. Push master and check the test run
+   Record: `reviews/202612262039-triage.md`. The QA run of the batch was stopped (rc 143, empty log) and not repeated: step 19 does it.
+   Result: the stubs 00031 to 00037 are closed. The fixes are `2787f63`, `4091e1b`, `d59a122` and `790a7f3`. `prds/hold/` keeps 00028 and 00029 until step 15.
+>>> 15. Review the triage fixes, then move PRDs 00028 and 00029 to done
+   Why: the session of step 14 wrote these changes and did not review them. Use a fresh session.
+   Do: run `/autopilot:review-work-completion` on PRD 00028 with `--since bff46edb32336e91c072b1e2f37a02965695649a`. Code to read: `2787f63` (prefer-tools and the scanner), `4091e1b` (commit check) and `790a7f3` (poll loops).
+   Do: run the same command on PRD 00029, with the same base. Code to read: `d59a122` (marker check).
+   Read first: `reviews/202612262039-triage.md`. It names what each new rule gives up.
+   Judge this point: `2787f63` lets a reader in a double-quoted substitution pass, against the literal words "for each command" of PRD 00028.
+   No critical or high: `git mv` the PRD to `prds/done/`. A high in a pattern that failed before: do not add a case to it, report it.
+   Run the time tests when the load of the machine is low. At a load of 60 they fail by wall time only.
+16. Run PRD 00030
+   Why: it waits for 00028 and 00029 in `prds/done/` (step 15).
+   Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
+   Check: the loop has ended, and the PRD is in `prds/done/` or the report names why it stayed. Then triage the batch as in step 10.
+17. Push master and check the test run
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
    Check: the four `test` cells and the job `python-3-9` are green on that commit. If `TestLargeCommandsFinish` is too slow in a cell, see the first risk of PRD 00027.
-16. Release aegis with the B29 change
+18. Release aegis with the B29 change
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
-   The release also publishes the changes of steps 8, 10 and 13, with the agent choices that step 8 names.
+   The release also publishes the changes of steps 8, 10, 13, 14 and 16, with the agent choices that step 8 and the two triage records name.
    The release is public. 0.5.0 worked in a live session on 2026-12-24 (step 2).
    After the release, check `ceac3f6` on the host: a call that a check blocks while gateguard asks for facts must show both messages.
-17. Run /run-agoge on aegis
+19. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
-18. Split gateguard_fact_force.py if it is over 800 lines
+20. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
    Do: run `wc -l hooks/gateguard_fact_force.py`. Over 800: write a PRD for the split. At 800 or below: finish this step with the number.
    Order: PRD 00026 deletes the old parser of this file, and PRD 00023 adds to it, so a number from before the batch decides nothing.
-19. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
+21. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
    Wait check: `gh issue view 15291 --repo actions/runner-images --json state --jq .state | grep -q CLOSED`
    Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
