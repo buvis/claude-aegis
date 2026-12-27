@@ -254,6 +254,10 @@ class TestCommitForms(unittest.TestCase):
         # Coarsely read, forbidden words that belong to no commit.
         ("printed sign-off", 'f=(a); git commit -m "fix: a"; echo git commit -s'),
         ("searched sign-off", 'f=(a); git commit -m "fix: a"; rg "git commit -s" src'),
+        (
+            "other option before a trailer key",
+            'f=(a); git commit -m "docs: explain --track generated-by refs"',
+        ),
         ("printed bad subject", 'f=(a); printf "%s" git commit -m "Bad"'),
         ("-s of another command", 'f=(a); git commit -m "fix(core): a"; curl -s x'),
         (

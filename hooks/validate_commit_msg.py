@@ -56,7 +56,9 @@ _BOILERPLATE = r"(?:co-authored-by|signed-off-by|generated-by|generated with)"
 BOILERPLATE_RE = re.compile(rf"(?:^|\n)[^A-Za-z\n]*{_BOILERPLATE}", re.IGNORECASE)
 # A boilerplate `--trailer`, or a shortened form of it, in a text with a coarse
 # reading: only blanks, quotes, `=` and the like stand before its value.
-_COARSE_TRAILER_RE = re.compile(rf"--tr[a-z]*[^A-Za-z]+{_BOILERPLATE}", re.IGNORECASE)
+_COARSE_TRAILER_RE = re.compile(
+    rf"--tr(?:ailer|aile|ail|ai|a)?[^A-Za-z]+{_BOILERPLATE}", re.IGNORECASE
+)
 # A real heredoc command-substitution (`$(cat <<DELIM ... )`). Policy forbids
 # heredoc commits outright, so detecting the construction is enough - the body
 # is not parsed. The `$(` requirement avoids firing on a literal "cat <<" that
