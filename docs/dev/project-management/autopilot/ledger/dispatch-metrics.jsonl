@@ -1300,3 +1300,11 @@
 {"id":"e9628951","kind":"carl","task":"review-00029c3","queued_at":1798359316,"prompt_bytes":24764}
 {"id":"e9628951","ended_at":1798359383,"elapsed_s":67,"outcome":"error","detail":"exit 1"}
 {"id":"4fa90b68","ended_at":1798359475,"elapsed_s":160,"outcome":"ok","detail":null}
+{"kind":"handoff","site":"build","edge":"resume","at":1798362803,"phase":"build","prd":"00030-correct-messages-and-documents-v1.md"}
+{"id":"9748b806","kind":"tess","task":"1","queued_at":1798363969,"prompt_bytes":21452}
+{"id":"9748b806","ended_at":1798364017,"elapsed_s":48,"outcome":"ok","detail":null}
+{"id":"bf19d76e","kind":"ivan","task":"1","queued_at":1798364028,"prompt_bytes":21930}
+{"id":"bf19d76e","ended_at":1798364064,"elapsed_s":36,"outcome":"ok","detail":null}
+{"id":"4f7e8aec","kind":"pat","task":"1","queued_at":1798364077,"prompt_bytes":13956}
+{"id":"4f7e8aec","ended_at":1798364090,"elapsed_s":13,"outcome":"ok","detail":"nested sonnet-run failed on Keychain auth; native pat agent used"}
+{"kind":"handoff","site":"build","edge":"leave","at":1798364118,"phase":"build","prd":"00030-correct-messages-and-documents-v1.md"}

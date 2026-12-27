@@ -34,6 +34,13 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 - Resume 2026-12-26 (batch 202612262039): HEAD 3e8afb5, task 1 done (compiled class in `block_invisible_unicode`), tasks 2-4 pending. No open issues or PRs; latest CodeQL green; v0.5.0 latest, 22 unreleased commits on origin. Related: `prds/backlog/00028-...:1-7` (0.033) depends on this; `engram status --scope portfolio`: stale/dead rows (prd 13/567, code 166/690).
 
+## Catchup for PRD 00030 (2026-12-27, batch 202612271015, latest)
+
+- 00027, 00028 and 00029 are in done/; 00030 (messages and documents) is the only PRD in wip/ or backlog/.
+- HEAD 76e781b; no open issues or PRs; latest CodeQL green; v0.5.0 latest, 22 unreleased commits on origin, local master further ahead (push is plan step 17).
+- Messages are pinned by `hooks/tests/test_deny_first_line.py`; hooks now fail closed via `dispatch.py` (the "fail-open" invariant below covers only empty or malformed stdin).
+- Related context: engram index refreshed; no query beyond the PRD's own text was needed (P8 builds on 00023-00029).
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.

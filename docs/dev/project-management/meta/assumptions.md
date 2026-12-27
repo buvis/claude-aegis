@@ -747,3 +747,11 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - 9: `in_code()` moved with `java()` and `verdict()`.
 - Pat ran as a native Sonnet worker. Pat LOW, not fixed: the `_rework` test file name.
 - 9: the fact-forcing gate refused an Edit of `test_block_suppression_markers.py`; Ivan replaced `self.verdict(` there with a `python3` one-liner, outside that gate. The diff was checked and is a plain rename.
+
+## PRD 00030 (batch 202612271015)
+
+### 1: reminder text and flags
+
+- Disabled wins when both flags are set; a blank `BUVIS_HOOK_DRY_RUN` counts as unset.
+- The CHANGELOG line names the hook id `nag_sweep_fix`.
+- Pat ran as native `autopilot:pat`: `sonnet-run.sh` cannot save its login to the Keychain here.
