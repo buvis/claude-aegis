@@ -1,3 +1,4 @@
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -339,7 +340,7 @@ class TestScanSubstitutions(_ScanTestCase):
             'p "$(q $(q `q`))"',
             "p $(p \"$(q)\" '$(x)')",
             'p "$(( $(q) ))" $(( $(p) ))',
-            'p; (( $(p) )); p "$(q)"',
+            'p "$(q)"; (( $(p) )); p "$(q)"',
             'p "$(q <<E\n$(q)\nE\n)"',
             'p "$(q)" <<E\n$(p)\nE',
         ):
@@ -349,7 +350,7 @@ class TestScanSubstitutions(_ScanTestCase):
                 self.assertEqual(
                     [c.in_quotes for c in named], [c.words[0] == "q" for c in named]
                 )
-                self.assertGreater(len(named), 1)
+                self.assertEqual([c.words[0] for c in named], re.findall("[pq]", text))
 
     def test_arithmetic_is_one_word_and_its_shift_is_not_a_here_document(self):
         self.assert_scans(
