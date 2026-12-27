@@ -21,7 +21,8 @@ from _common import read_input
 from lib.hook_flags import is_disabled, is_dry_run
 from shell_parse import git_calls, read_commands
 
-COMMIT_LINE_RE = re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
+_HOOK_ID = "nag_sweep_fix"
+COMMIT_LINE_RE =re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
 FIX_SUBJECT_RE = re.compile(r"^fix(\([a-zA-Z0-9_./-]+\))?!?: ")
 
 
@@ -52,7 +53,7 @@ def is_fix_commit(cmd: Optional[str], output: Optional[str]) -> Optional[str]:
 
 
 def main() -> None:
-    if is_disabled("nag_sweep_fix"):
+    if is_disabled(_HOOK_ID):
         sys.exit(0)
     try:
         data = read_input()
@@ -67,7 +68,7 @@ def main() -> None:
             )
             if is_dry_run():
                 print(
-                    f"[DryRun] nag_sweep_fix would remind: {reminder}",
+                    f"[DryRun] {_HOOK_ID} would remind: {reminder}",
                     file=sys.stderr,
                 )
             else:
