@@ -22,7 +22,8 @@ from typing import Optional
 DISPATCH = Path(__file__).resolve().parents[1] / "dispatch.py"
 
 COMMAND_CHARS = 300_000
-MAX_SECONDS = 2.0
+# Below the 4 s at which the dispatcher blocks the call. Python 3.10 takes 2.1 s.
+MAX_SECONDS = 3.5
 STALL_SECONDS = 30
 
 FAILURE_MARKERS = (

@@ -778,10 +778,10 @@ class TestReadCommands(unittest.TestCase):
         self.assertIs(shell_parse.read_commands("eval 'rm cached'"), first)
 
     def test_many_eval_words_are_read_in_time(self) -> None:
-        for name, text, limit in (
-            ("words", "eval " * 60 + "a " * 50_000, 1.0),
-            ("one word", "eval " * 60 + "a" * 100_000, 1.0),
-            ("only eval", "eval " * 60_000, 1.5),
+        for name, text in (
+            ("words", "eval " * 60 + "a " * 50_000),
+            ("one word", "eval " * 60 + "a" * 100_000),
+            ("only eval", "eval " * 60_000),
         ):
             with self.subTest(name=name):
                 shell_parse.read_commands.cache_clear()
@@ -789,7 +789,9 @@ class TestReadCommands(unittest.TestCase):
                 reading = shell_parse.read_commands(text)
                 elapsed = time.perf_counter() - start
                 self.assertIs(reading.truncated, True)
-                self.assertLess(elapsed, limit)
+                # Loose: Python 3.10 with coverage takes 2.3 s. The limit of a
+                # whole call is in test_scan_time.py.
+                self.assertLess(elapsed, 5.0)
 
 
 if __name__ == "__main__":
