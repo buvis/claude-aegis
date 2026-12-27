@@ -1,7 +1,7 @@
 """PreToolUse hook: block Edit/Write to linter and formatter config files.
 
 The policy is to fix the source code rather than weaken the linter.
-Policy: aegis/rules/coding-style.md (Warnings section).
+Policy: aegis/rules/coding-style.md (Linter Configs section).
 """
 
 from __future__ import annotations
@@ -199,8 +199,10 @@ def main() -> None:
     if protected_name(file_path):
         emit(
             "block",
+            f"Fix the source code and leave {basename} as it is.\n"
             f"BLOCKED: editing {basename} is not allowed. "
-            "Fix the source code instead of weakening linter/formatter config.",
+            "Fix the source code instead of weakening linter/formatter config.\n"
+            "Policy: aegis/rules/coding-style.md (Linter Configs section).",
             hook_id=_HOOK_ID,
             ctx=ctx,
         )

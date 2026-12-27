@@ -45,7 +45,7 @@ That shape is a hand-rolled wait for a background task to finish. It is wrong tw
 
 ## Use instead
 
-Background tasks notify on completion; wait for the task-notification, then `Read` the task's output file. (`TaskOutput` still exists but is deprecated in current builds.)
+Background tasks notify on completion; wait for the task-notification, then `Read` the task's output file.
 
 The scope is deliberately tight: it catches task-completion polling, not every loop. A legitimate `Monitor` poll loop (`while true` polling a remote API, or emitting a metric with no completion `break`) is not affected.
 

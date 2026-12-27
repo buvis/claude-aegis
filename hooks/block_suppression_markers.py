@@ -308,7 +308,11 @@ def main() -> None:
     if not additions:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
-    lines = ["BLOCKED: change adds lint/type-checker suppression markers.", ""]
+    lines = [
+        "Fix the cause of the warning and remove the marker, then retry.",
+        "BLOCKED: change adds lint/type-checker suppression markers.",
+        "",
+    ]
     lines += [f"  + {label} (x{n}, in {where})" for label, n, where in additions]
     lines += [
         "",

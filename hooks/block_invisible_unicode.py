@@ -73,7 +73,11 @@ def find_violations(text: str, bom_exempt: bool) -> list[Violation]:
 
 
 def _format_report(text: str, violations: list[Violation]) -> str:
-    lines = ["BLOCKED: content contains invisible/format Unicode code points.", ""]
+    lines = [
+        "Remove the invisible characters and retry.",
+        "BLOCKED: content contains invisible/format Unicode code points.",
+        "",
+    ]
     shown = violations[:MAX_REPORTED_VIOLATIONS]
     for v in shown:
         name = unicodedata.name(chr(v.codepoint), "<unnamed>")
@@ -82,7 +86,7 @@ def _format_report(text: str, violations: list[Violation]) -> str:
     remaining = len(violations) - len(shown)
     if remaining > 0:
         lines.append(f"  ... and {remaining} more")
-    lines += ["", "Remove the invisible characters and retry."]
+    lines += ["", "Policy: aegis/rules/coding-style.md (Invisible Unicode section)."]
     return "\n".join(lines)
 
 

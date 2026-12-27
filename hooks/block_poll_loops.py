@@ -8,8 +8,7 @@ technique:
 - The shell control flow cannot be statically analyzed, so it forces a
   permission prompt that stalls an unattended autopilot run.
 
-The `TaskOutput` tool already does this correctly: it blocks until the
-task completes or the deadline and returns status.
+A background task sends a notification when it completes; no loop is needed.
 
 What counts as the antipattern (all must hold):
 
@@ -51,7 +50,7 @@ INFINITE_HEADER = r"true\b|:|\[\s*1\s*\]|\[\s*true\s*\]|\[\[\s*1\s*\]\]|\(\(\s*1
 EXIT_RE = re.compile(rf"\bbreak\b|\buntil\b|\bwhile\s+(?!{INFINITE_HEADER})")
 
 MSG = """\
-Use the TaskOutput tool instead: TaskOutput(task_id, block=true, timeout=600000), then Read the task's output file.
+Wait for the completion notification of the background task, then Read its output file.
 BLOCKED: hand-rolled task-completion poll loop detected.
 
 Polling a background task in a shell loop (`while`/`until` + `sleep`, with a
@@ -60,8 +59,7 @@ or a `kill -0` / `pgrep` process-liveness check) is fragile - a slow stream
 looks "stable" and you read a truncated result - and its shell control flow
 forces a permission prompt that stalls unattended runs.
 
-TaskOutput blocks until the task completes or the deadline (600000 ms = 10 min,
-the max per call) and returns status.
+A background task sends a notification when it completes; no loop is needed.
 Policy: aegis/rules/tools.md."""
 
 

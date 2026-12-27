@@ -94,23 +94,30 @@ _LONG_VALUE_OPTIONS = frozenset(
 )
 
 NOT_CONVENTIONAL_TEMPLATE = """\
+Rewrite the subject as `<type>(<scope>): <lowercase description>` and commit again.
 BLOCKED: commit message does not follow conventional commit format.
   Got: "{subject}"
   Expected: <type>(<scope>): <lowercase description>
   Types: fix|feat|perf|refactor|style|test|docs|build|ops|chore
-  Rules: imperative present tense, no capital, no period, one line"""
+  Rules: imperative present tense, no capital, no period, one line
+Policy: aegis/rules/development-workflow.md (Commit Messages section)."""
 
 TRAILING_PERIOD_TEMPLATE = """\
+Remove the period at the end of the subject and commit again.
 BLOCKED: commit message must not end with a period.
-  Got: "{subject}\""""
+  Got: "{subject}"
+Policy: aegis/rules/development-workflow.md (Commit Messages section)."""
 
 BOILERPLATE_MSG = (
+    "Remove the trailer or the generated-by text and commit again.\n"
     "BLOCKED: commit message contains forbidden boilerplate "
     "(Co-Authored-By, Signed-Off-By, etc). Policy: do not include "
-    "generated-by or co-authored-by trailers."
+    "generated-by or co-authored-by trailers.\n"
+    "Policy: aegis/rules/development-workflow.md (Commit Messages section)."
 )
 
 HEREDOC_MSG = (
+    'Commit again with a single-line `git commit -m "<message>"`.\n'
     "BLOCKED: heredoc commit construction is not allowed. Use a simple "
     'single-line `git commit -m "<message>"`. '
     "Policy: aegis/rules/development-workflow.md (Commit Messages section)."

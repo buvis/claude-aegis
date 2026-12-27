@@ -1,6 +1,6 @@
 # Coding Style
 
-Two hooks enforce sections of this rule file: `block_suppression_markers.py` (Warnings) and `protect_config.py` (Linter Configs).
+Three hooks enforce sections of this rule file: `block_suppression_markers.py` (Warnings), `protect_config.py` (Linter Configs) and `block_invisible_unicode.py` (Invisible Unicode).
 
 ## Warnings section
 
@@ -21,3 +21,13 @@ The hook blocks Edit/Write/MultiEdit on a fixed list of well-known linter and fo
 A Ruff config file that only pins `target-version` is allowed. A new Ruff config file below a `pyproject.toml` with a `[tool.ruff]` section is denied even then, because it replaces that section.
 
 To intentionally change linter policy, do so outside an agent session. The block is here to prevent the model from quietly relaxing rules to make warnings go away.
+
+## Invisible Unicode section
+
+Do not write invisible or format code points in content.
+
+A reviewer cannot see them. They can hide instructions or reorder code.
+
+Exceptions: U+200D, variation selectors, and a leading byte order mark in a `Write`.
+
+The list of blocked code points is `BLOCKED_RANGES` in `hooks/block_invisible_unicode.py`.
