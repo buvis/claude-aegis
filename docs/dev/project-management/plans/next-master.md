@@ -174,13 +174,22 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] `ceac3f6`: `cat <file>; git -C <scratch repo> clean -fd` was denied with both messages, first the `cat` denial, then the fact request.
    - [x] `git clean -fd` alone in the empty scratch repo: a fact request that ends with the `aegis:gateguard` line. The retry after the facts ran.
    Not seen live: the fact request for an edit, because the scratchpad is free of it. Not run: the Monitor tool and the other checks.
->>> 22. Run /run-agoge on aegis
+>>> 22. Make the timed tests stable: the test run of the release commit failed in three jobs
+   Why: run 52126024623 on `2ef304d` is red, and the same hook and test code was green in run 52120486427. Only timed tests fail.
+   - [ ] `test_block_invisible_unicode.py`: the scan of 10 MB of ASCII text took 1.06 s (`macos-26-intel, 3.10`) and 1.02 s (`macos-26-intel, 3.13`), limit 1.0 s.
+     Do: judge the growth, as the other timed tests do.
+   - [ ] `test_shell_read.py`, `test_cost_of_a_long_command_is_linear`: the rows `git ` and `find ` grew 2.11 and 2.08 times on `ubuntu-latest, 3.13`, limit 2.0.
+     Do: measure first whether `invocations` is linear (a quadratic scan gives about 4). Then choose a limit with a margin on both sides, and repeat a measurement that fails before the test fails.
+   - [ ] Check all other timed tests for the same small margin.
+   Check: each changed test fails on a scan that is quadratic on purpose. The run on GitHub is green, and one rerun of it is green too.
+   Limits: tests only, no hook code, at most three pushes, no release.
+23. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
-23. Split gateguard_fact_force.py if it is over 800 lines
+24. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
    Do: run `wc -l hooks/gateguard_fact_force.py`. Over 800: write a PRD for the split. At 800 or below: finish this step with the number.
    Order: PRD 00026 deletes the old parser of this file, and PRD 00023 adds to it, so a number from before the batch decides nothing.
-24. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
+25. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
    Wait check: `gh issue view 15291 --repo actions/runner-images --json state --jq .state | grep -q CLOSED`
    Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
