@@ -173,7 +173,7 @@ dispatch 1 (claude): cardinal-sin 0, blocker 3, non-blocker 7, question 1
 dispatch 2 (codex): cardinal-sin 0, blocker 2, non-blocker 3, question 1
 - dispatch 3 non-blocker: the wording on unquoted values overstated the old regex limit (fixed).
 dispatch 3 (codex): cardinal-sin 0, blocker 0, non-blocker 1, question 0
-- changed 2026-12-27 in the triage of batch 202612262039, by an agent, not reviewed yet. Record: `reviews/202612262039-triage.md`. These rules replace the text above:
+- changed 2026-12-27 in the triage of batch 202612262039, by an agent. Record: `reviews/202612262039-triage.md`. Reviewed 2026-12-27 with no high finding: `reviews/00028-widen-bash-guard-coverage-v1-review-3.md`. These rules replace the text above:
   - prefer-tools (`2787f63`): a command inside a double-quoted substitution is not judged. The command record has a new field, `in_quotes`.
   - commit check, step 3 (`4091e1b`): in an unreadable command, a forbidden trailer is found by one search in the whole text. A sign-off is found only among the arguments of the coarse calls.
   - loop (`790a7f3`): the first word `function` is not a case of its own, because such a text is always coarse.
