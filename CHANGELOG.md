@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **block-invisible-unicode**: a large Edit or Write is now scanned much faster.
 - **aegis**: a command run through the Monitor tool now gets the redirect, force-push and gateguard checks, not only the poll-loop check.
 - **aegis**: the reminder after a fix commit has new text and now honors `BUVIS_DISABLED_HOOKS` (hook id `nag_sweep_fix`) and `BUVIS_HOOK_DRY_RUN`.
+- **aegis**: a `BUVIS_HOOK_DRY_RUN` preview now shows the first line of the reason and at most 200 characters of the target, then `... (<n> characters)`.
 
 ### Fixed
 

@@ -10,6 +10,7 @@ from typing import Any, NoReturn
 
 BUVIS_HOOK_DRY_RUN = "BUVIS_HOOK_DRY_RUN"
 BUVIS_DISABLED_HOOKS = "BUVIS_DISABLED_HOOKS"
+PREVIEW_LIMIT = 200
 
 
 def is_dry_run() -> bool:
@@ -34,6 +35,13 @@ def is_disabled(hook_id: str) -> bool:
     return False
 
 
+def shorten(text: str) -> str:
+    """Cut text to PREVIEW_LIMIT characters, noting the full length."""
+    if len(text) <= PREVIEW_LIMIT:
+        return text
+    return f"{text[:PREVIEW_LIMIT]}... ({len(text)} characters)"
+
+
 def emit(
     decision: str, reason: str, *, hook_id: str, ctx: dict[str, Any]
 ) -> NoReturn:
@@ -41,12 +49,16 @@ def emit(
 
     decision: "block" blocks (exit 2); anything else allows (exit 0).
     In dry-run mode, never blocks: prints a preview line and exits 0.
+    The preview shows the first line of the reason and at most 200 characters
+    of the target, then "... (<n> characters)".
     """
     if is_dry_run():
         action = "block" if decision == "block" else "allow"
+        first_line = reason.split("\n", 1)[0]
+        target = shorten(str(ctx.get("target", "")))
         print(
-            f"[DryRun] {hook_id} would {action}: {reason} "
-            f"(tool={ctx.get('tool', '')}, target={ctx.get('target', '')})",
+            f"[DryRun] {hook_id} would {action}: {first_line} "
+            f"(tool={ctx.get('tool', '')}, target={target})",
             file=sys.stderr,
         )
         sys.exit(0)
