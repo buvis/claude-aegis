@@ -8,7 +8,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # hooks/
 import shell_parse
 
 
-def _command(*words, operator="", keywords=(), quoted=None, parent=None, previous=None):
+def _command(
+    *words,
+    operator="",
+    keywords=(),
+    quoted=None,
+    parent=None,
+    previous=None,
+    in_quotes=False,
+):
     """The exact Command the scanner must return, at the top level by default."""
     return shell_parse.Command(
         operator=operator,
@@ -19,6 +27,7 @@ def _command(*words, operator="", keywords=(), quoted=None, parent=None, previou
         parent=parent,
         previous=previous,
         coarse=False,
+        in_quotes=in_quotes,
     )
 
 

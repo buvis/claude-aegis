@@ -44,7 +44,9 @@ class Command(NamedTuple):
     """One simple command. `operator` introduced it, `quoted[i]` tells whether
     any part of `words[i]` was quoted, `previous` is the index of the command
     that pipes into it, `parent` the index of the command that holds its
-    substitution. `coarse` marks a best-effort reading."""
+    substitution. `coarse` marks a best-effort reading. `in_quotes` tells
+    whether that substitution, or one around it, stands in double quotes; a
+    coarse reading does not know it."""
 
     operator: str
     keywords: tuple[str, ...]
@@ -54,15 +56,23 @@ class Command(NamedTuple):
     parent: int | None
     previous: int | None
     coarse: bool
+    in_quotes: bool = False
 
 
 class _Draft:
     """A `Command` under construction."""
 
-    def __init__(self, operator: str, parent: int | None, previous: int | None):
+    def __init__(
+        self,
+        operator: str,
+        parent: int | None,
+        previous: int | None,
+        in_quotes: bool = False,
+    ):
         self.operator = operator
         self.parent = parent
         self.previous = previous
+        self.in_quotes = in_quotes
         self.keywords: list[str] = []
         self.words: list[str] = []
         self.quoted: list[bool] = []
@@ -119,4 +129,5 @@ class _Draft:
             parent=self.parent,
             previous=self.previous,
             coarse=False,
+            in_quotes=self.in_quotes,
         )

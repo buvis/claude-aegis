@@ -144,10 +144,17 @@ class _HereDocument(NamedTuple):
 class _Frame:
     """The scanner state of one substitution level."""
 
-    def __init__(self, opener: str = "", parent: int | None = None):
+    def __init__(
+        self,
+        opener: str = "",
+        parent: int | None = None,
+        in_quotes: bool = False,
+    ):
         self.is_nested = bool(opener)
         self.in_parentheses = opener.endswith("(")
         self.parent = parent
+        self.in_quotes = in_quotes  # this level, or one around it
+        self.expands_in_quotes = in_quotes  # the expansion that is being read
         self.state = _IN_COMMAND
         self.operator = opener  # the separator before the next command
         self.command: int | None = None  # index of the command in progress
@@ -235,7 +242,9 @@ class _Scanner:
     def _open_command(self, frame: _Frame) -> None:
         previous = frame.last if frame.operator == "|" else None
         frame.command = len(self.commands)
-        self.commands.append(_Draft(frame.operator, frame.parent, previous))
+        self.commands.append(
+            _Draft(frame.operator, frame.parent, previous, frame.in_quotes),
+        )
         frame.operator = ""
 
     def _end_command(self, frame: _Frame) -> None:
@@ -429,6 +438,7 @@ class _Scanner:
     def _read_expansion(self, frame: _Frame, *, quoted: bool) -> None:
         # The word starts first, so its command gets the lower index.
         self._add_part(frame, "", quoted=quoted)
+        frame.expands_in_quotes = frame.in_quotes or quoted
         start = self.pos
         if self.text[start] == "$":
             self._skip_dollar(frame, quoted=quoted)
@@ -441,6 +451,7 @@ class _Scanner:
     def _read_arithmetic(self, frame: _Frame) -> None:
         """Read the command `((...))` as one word."""
         self._add_part(frame, "", quoted=False)
+        frame.expands_in_quotes = frame.in_quotes
         start = self.pos
         self._skip_arithmetic(frame, start + 2)
         self._add_part(frame, self.text[start : self.pos], quoted=False)
@@ -467,7 +478,9 @@ class _Scanner:
         self._enter()
         self.pos = start
         self._refuse_split(opener)
-        self._scan_level(_Frame(opener, self._holder(frame)))
+        self._scan_level(
+            _Frame(opener, self._holder(frame), frame.expands_in_quotes),
+        )
         if self.pos >= len(self.text):  # no closing `)`
             raise _Unparsed
         self.pos += 1
@@ -481,7 +494,7 @@ class _Scanner:
         body = escape_re.sub(r"\1", found.group(1))
         self._enter()
         inner = _Scanner(body, self.commands, self.depth)
-        inner._scan_level(_Frame("`", self._holder(frame)))
+        inner._scan_level(_Frame("`", self._holder(frame), frame.expands_in_quotes))
         self.depth -= 1
         self.pos = found.end()
 
@@ -579,7 +592,9 @@ class _Scanner:
             if not document.quoted:
                 self._enter()
                 inner = _Scanner(body, self.commands, self.depth)
-                inner._scan_body(_Frame(parent=document.owner))
+                inner._scan_body(
+                    _Frame(parent=document.owner, in_quotes=frame.in_quotes),
+                )
                 self.depth -= 1
         frame.here_documents = []
 

@@ -53,7 +53,7 @@ class TestScanSubstitutions(_ScanTestCase):
                 (
                     '"$(b 1)" c',
                     _command("$(b 1)", "c", quoted=(True, False)),
-                    _command("b", "1", operator="$(", parent=0),
+                    _command("b", "1", operator="$(", parent=0, in_quotes=True),
                 ),
                 (
                     "x; $(b)/d | `c`",
@@ -94,7 +94,7 @@ class TestScanSubstitutions(_ScanTestCase):
                         operator=";",
                         quoted=(False, True, False, False, False, False, False),
                     ),
-                    _command("b", operator="$(", parent=1),
+                    _command("b", operator="$(", parent=1, in_quotes=True),
                     _command("c", operator="`", parent=1),
                     _command("d", operator=";", parent=1),
                     _command("e", operator="&&"),
@@ -221,7 +221,10 @@ class TestScanSubstitutions(_ScanTestCase):
                 (
                     r'a "`b \"c d\"`"',
                     _command("a", r'`b \"c d\"`', quoted=(False, True)),
-                    _command("b", "c d", operator="`", parent=0, quoted=(False, True)),
+                    _command(
+                        "b", "c d",
+                        operator="`", parent=0, quoted=(False, True), in_quotes=True,
+                    ),
                 ),
             ]
         )
@@ -238,8 +241,8 @@ class TestScanSubstitutions(_ScanTestCase):
                 (
                     'a "`b $(c 1)`" d',
                     _command("a", "`b $(c 1)`", "d", quoted=(False, True, False)),
-                    _command("b", "$(c 1)", operator="`", parent=0),
-                    _command("c", "1", operator="$(", parent=1),
+                    _command("b", "$(c 1)", operator="`", parent=0, in_quotes=True),
+                    _command("c", "1", operator="$(", parent=1, in_quotes=True),
                 ),
                 # An escaped dollar opens a substitution once the body is unescaped.
                 (
@@ -267,9 +270,9 @@ class TestScanSubstitutions(_ScanTestCase):
                 (
                     'a "$(b <(c `d`))"',
                     _command("a", "$(b <(c `d`))", quoted=(False, True)),
-                    _command("b", "<(c `d`)", operator="$(", parent=0),
-                    _command("c", "`d`", operator="<(", parent=1),
-                    _command("d", operator="`", parent=2),
+                    _command("b", "<(c `d`)", operator="$(", parent=0, in_quotes=True),
+                    _command("c", "`d`", operator="<(", parent=1, in_quotes=True),
+                    _command("d", operator="`", parent=2, in_quotes=True),
                 ),
             ]
         )
@@ -302,8 +305,11 @@ class TestScanSubstitutions(_ScanTestCase):
                 (
                     'a "x $(b "c d") `e` y"',
                     _command("a", 'x $(b "c d") `e` y', quoted=(False, True)),
-                    _command("b", "c d", operator="$(", parent=0, quoted=(False, True)),
-                    _command("e", operator="`", parent=0),
+                    _command(
+                        "b", "c d",
+                        operator="$(", parent=0, quoted=(False, True), in_quotes=True,
+                    ),
+                    _command("e", operator="`", parent=0, in_quotes=True),
                 ),
                 (
                     "a '$(b)' '`c`' '<(d)' '${ e'",
@@ -323,6 +329,27 @@ class TestScanSubstitutions(_ScanTestCase):
                 ),
             ]
         )
+
+    def test_in_quotes_follows_the_double_quotes_around_the_substitution(self):
+        # Each `q` command stands in double quotes, each `p` command does not.
+        for text in (
+            'p "$(q)" $(p)',
+            'p "x"$(p)"$(q)"',
+            'p "$(q; q | q)"; p',
+            'p "$(q $(q `q`))"',
+            "p $(p \"$(q)\" '$(x)')",
+            'p "$(( $(q) ))" $(( $(p) ))',
+            'p; (( $(p) )); p "$(q)"',
+            'p "$(q <<E\n$(q)\nE\n)"',
+            'p "$(q)" <<E\n$(p)\nE',
+        ):
+            with self.subTest(command=text):
+                commands = shell_parse.scan_commands(text)
+                named = [c for c in commands if c.words[0] in ("p", "q")]
+                self.assertEqual(
+                    [c.in_quotes for c in named], [c.words[0] == "q" for c in named]
+                )
+                self.assertGreater(len(named), 1)
 
     def test_arithmetic_is_one_word_and_its_shift_is_not_a_here_document(self):
         self.assert_scans(
@@ -411,11 +438,14 @@ class TestScanSubstitutions(_ScanTestCase):
 
     def test_line_continuation_after_dollar_does_not_hide_an_opener(self):
         # Whether the holding word keeps the continuation is not specified.
-        for text in ("a $\\\n(b 1)", 'a "$\\\n\\\n(b 1)"'):
+        for text, in_quotes in (("a $\\\n(b 1)", False), ('a "$\\\n\\\n(b 1)"', True)):
             with self.subTest(command=text):
                 holder, inner = shell_parse.scan_commands(text)
                 self.assertEqual((holder.words[0], len(holder.words)), ("a", 2))
-                self.assertEqual(inner, _command("b", "1", operator="$(", parent=0))
+                self.assertEqual(
+                    inner,
+                    _command("b", "1", operator="$(", parent=0, in_quotes=in_quotes),
+                )
         for text in ("a $\\\n{b:-c;d}", "a $\\\n\\\n((1<<2))", 'a "$\\\n{b:-c}"'):
             with self.subTest(command=text):
                 (holder,) = shell_parse.scan_commands(text)

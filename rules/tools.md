@@ -4,7 +4,7 @@ The `prefer_tools.py` hook blocks Bash commands that invoke `grep`, `find`, `cat
 
 ## Rule
 
-Any segment of a Bash command that starts with one of these binaries is denied. This applies whether the binary is standalone, inside a pipe, inside a chain (`&&`, `;`), after a newline, in a group (`{ cat f; }`) or a subshell (`(cat f)`), in a compound statement (`if`, `for`, `while`), behind `xargs` or another wrapper and its flags (`sudo -u root cat f`), or inside `$(...)` / backticks. A denied word inside a quoted string (e.g. in a commit message describing `a | grep b`) is data, not a command, and is allowed.
+Any segment of a Bash command that starts with one of these binaries is denied. This applies whether the binary is standalone, inside a pipe, inside a chain (`&&`, `;`), after a newline, in a group (`{ cat f; }`) or a subshell (`(cat f)`), in a compound statement (`if`, `for`, `while`), behind `xargs` or another wrapper and its flags (`sudo -u root cat f`), or inside `$(...)` / backticks. A substitution inside double quotes is allowed, because it hands text to another command (`gh pr create --body "$(cat notes.md)"`) and no tool does that. A denied word inside a quoted string (e.g. in a commit message describing `a | grep b`) is data, not a command, and is allowed.
 
 The exception is a command that the hook cannot read exactly, such as one with an array (`a=(1 2)`), an `f() {...}` function or quotes inside `${...}`. There it reads quoted text as commands too, so `rg "x; cat y"` is denied.
 

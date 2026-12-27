@@ -58,6 +58,12 @@ class TestReaderPositions(unittest.TestCase):
         # An array makes the hook read the command coarsely.
         ("coarse piped tail substitution", "a=(1); ls | tail $(echo f)", "tail"),
         ("coarse piped head substitution", "a=(1); ls | head $(echo g)", "head"),
+        ("substitution without quotes", "echo $(cat f)", "cat"),
+        ("substitution beside a quoted one", 'echo "$(date)" $(cat f)', "cat"),
+        ("substitution behind quoted text in its word", 'echo "a"/$(cat f)', "cat"),
+        ("substitution in arithmetic", "echo $(( $(cat f) + 1 ))", "cat"),
+        ("reader after a quoted substitution", 'echo "$(date)"; cat f', "cat"),
+        ("reader that takes a quoted substitution", 'cat "$(ls)"', "cat"),
     ]
 
     PASSED = [
@@ -74,6 +80,18 @@ class TestReaderPositions(unittest.TestCase):
         ("reader name as rg pattern", "rg cat src/"),
         ("empty command", ""),
         ("coarse piped tail with a count", "a=(1); ls | tail -n 5"),
+        # In quotes, a substitution passes text on: no tool does that.
+        ("file as a quoted argument", 'gh issue create --body "$(cat body.md)"'),
+        (
+            "here-document as a quoted argument",
+            "gh pr create --body \"$(cat <<'EOF'\ntext\nEOF\n)\"",
+        ),
+        ("file in a quoted assignment", 'TOKEN="$(cat ~/.token)" bash run.sh'),
+        ("quoted backticks", 'echo "`cat f`"'),
+        ("pipe in a quoted substitution", 'x="$(ps aux | grep foo)"'),
+        ("substitution nested in a quoted one", 'echo "$(ls $(cat f))"'),
+        ("quoted one beside one without quotes", 'echo "$(cat f)" $(date)'),
+        ("quoted arithmetic", 'echo "$(( $(cat f) + 1 ))"'),
     ]
 
     def test_denies_reader_in_command_position(self) -> None:

@@ -10,6 +10,9 @@ native-build bug), so `grep`/`find` route to `rg` for a targeted search or the
 Exception: `head`/`tail` right after a `|` with no file operand (only count
 flags, e.g. `cmd | tail -20`) reads the pipe, not a file, so it is allowed.
 
+A reader in a substitution inside double quotes is allowed too: it passes text
+to another command (`gh pr create --body "$(...)"`), and no tool does that.
+
 `rg` is allowed (faster than grep, respects .gitignore).
 `jq` is allowed; the right replacement for `cat file | jq '...'` is
 `jq '...' file`, not Read.
@@ -104,7 +107,7 @@ def main() -> None:
     commands = scan_commands(cmd)
     for i, command in enumerate(commands):
         index, wrappers = peel_words(command.words)
-        if index == len(command.words):
+        if index == len(command.words) or command.in_quotes:
             continue
         first = basename(command.words[index])
         target = DENY.get(first)

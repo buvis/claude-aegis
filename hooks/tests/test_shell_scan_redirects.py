@@ -123,7 +123,7 @@ class TestScanRedirects(_ScanTestCase):
                 (
                     'a <<<"`b`" c\nE',
                     _redirected("a", "c", to=[("<<<", "`b`")]),
-                    _command("b", operator="`", parent=0),
+                    _command("b", operator="`", parent=0, in_quotes=True),
                     _command("E", operator="\n"),
                 ),
             ]
