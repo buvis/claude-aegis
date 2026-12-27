@@ -103,7 +103,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Do: as step 10. Read `autopilot/deferred/202612262039-deferred.json`. Use a fresh session.
    Record: `reviews/202612262039-triage.md`. The QA run of the batch was stopped (rc 143, empty log) and not repeated: step 19 does it.
    Result: the stubs 00031 to 00037 are closed. The fixes are `2787f63`, `4091e1b`, `d59a122` and `790a7f3`. `prds/hold/` keeps 00028 and 00029 until step 15.
->>> 15. Review the triage fixes, then move PRDs 00028 and 00029 to done
+15. Review the triage fixes, then move PRDs 00028 and 00029 to done DONE 2026-12-27.
    Why: the session of step 14 wrote these changes and did not review them. Use a fresh session.
    Do: run `/autopilot:review-work-completion` on PRD 00028 with `--since bff46edb32336e91c072b1e2f37a02965695649a`. Code to read: `2787f63` (prefer-tools and the scanner), `4091e1b` (commit check) and `790a7f3` (poll loops).
    Do: run the same command on PRD 00029, with the same base. Code to read: `d59a122` (marker check).
@@ -111,7 +111,8 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Judge this point: `2787f63` lets a reader in a double-quoted substitution pass, against the literal words "for each command" of PRD 00028.
    No critical or high: `git mv` the PRD to `prds/done/`. A high in a pattern that failed before: do not add a case to it, report it.
    Run the time tests when the load of the machine is low. At a load of 60 they fail by wall time only.
-16. Run PRD 00030
+   Result: no critical or high finding; both PRDs are in `prds/done/`. Small fixes: `826851b` and `3f6b4fa`. Records: review 3 of both PRDs in `reviews/`. Gate: 1433 tests pass, with the time tests.
+>>> 16. Run PRD 00030
    Why: it waits for 00028 and 00029 in `prds/done/` (step 15).
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and the PRD is in `prds/done/` or the report names why it stayed. Then triage the batch as in step 10.
