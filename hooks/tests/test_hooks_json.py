@@ -197,6 +197,6 @@ class TestPluginPathWithASpace(unittest.TestCase):
             with self.subTest(matcher=block["matcher"]):
                 blocked = self._run(command, self._write("biome.json"))
                 self.assertEqual(blocked.returncode, 2, blocked.stderr)
-                self.assertIn("BLOCKED: editing biome.json", blocked.stderr)
+                self.assertIn("BLOCKED: creating biome.json", blocked.stderr)
                 allowed = self._run(command, self._write("notes.json"))
                 self.assertEqual(allowed.returncode, 0, allowed.stderr)
