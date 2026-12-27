@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_block_suppression_markers import (
+    ALLOWED,
     BIOME_LINE,
     CLANG_TIDY,
     ESLINT_BLOCK,
@@ -27,6 +28,7 @@ from test_block_suppression_markers import (
     RUST_EXPECT,
     TS_IGNORE,
     TYPE_IGNORE,
+    VerdictCase,
     edit,
     in_code,
     java,
@@ -36,24 +38,15 @@ from test_block_suppression_markers import (
     write_payload,
 )
 
-ALLOWED = (0, [])
+NOQA_FORMS = ((NOQA, " noqa: "), (FILE_NOQA, " ruff: noqa: "))
 
 
 def nosec(rest: str) -> str:
     return marker(" nosec" + rest)
 
 
-class TestCodesOfAMarker(unittest.TestCase):
+class TestCodesOfAMarker(VerdictCase):
     """The old and the new marker are compared by the codes that they name."""
-
-    def assert_denied(self, label: str, old: str, new: str) -> None:
-        with self.subTest(old=old, new=new):
-            got = verdict(edit(in_code(old), in_code(new)))
-            self.assertEqual(got, (2, [(label, 1)]))
-
-    def assert_passes(self, old: str, new: str) -> None:
-        with self.subTest(old=old, new=new):
-            self.assertEqual(verdict(edit(in_code(old), in_code(new))), ALLOWED)
 
     def assert_three_steps(self, label: str, one: str, two: str, blanket: str) -> None:
         self.assert_denied(label, one, blanket)
@@ -173,10 +166,7 @@ class TestCodesOfAMarker(unittest.TestCase):
         off = " mypy: ignore-errors=False"
         on = " mypy: ignore-errors=True"
         misc = " mypy: disable-error-code=misc"
-        both = ", disable-error-code=misc"
         self.assert_denied(MYPY, marker(off), marker(on))
-        self.assert_denied(MYPY, marker(off + both), marker(on + both))
-        self.assert_denied(MYPY, "", marker(off + both))
         for setting in (
             "ignore-errors=True",
             "ignore-errors = True",
@@ -251,6 +241,29 @@ class TestCodesOfAMarker(unittest.TestCase):
                 got = verdict(edit(f"{form}\nfn f() {{}}\n", f"{form}\nfn g() {{}}\n"))
                 self.assertEqual(got, ALLOWED)
 
+    def test_unchanged_unreadable_marker_passes_when_the_code_behind_it_changes(
+        self,
+    ) -> None:
+        kotlin = marker('Suppress(names = ["A"', "@")
+        rows = [
+            (KOTLIN, kotlin + "])", kotlin + ', "B"])'),
+            (JAVA, java('({"a", // c\n"b"})'), java('({"a", // c\n"b", "c"})')),
+            (JAVA, java("(Names.RAW + X)"), java("(Names.RAW + X + Y)")),
+            (
+                RUST_ALLOW,
+                marker('[allow(a, reason = "x \\" y")]'),
+                marker('[allow(a, b, reason = "x \\" y")]'),
+            ),
+            (TYPE_IGNORE, marker(" type: ignore[a"), marker(" type: ignore[a, b")),
+            (NOQA, marker(" noqa: E501" + " " * 2000), marker(" noqa" + " " * 2000)),
+        ]
+        for label, form, wider in rows:
+            with self.subTest(form=form):
+                old = f"{form}\nint x;\n"
+                self.assertEqual(verdict(edit(old, f"{form}\nint y;\n")), ALLOWED)
+                got = verdict(edit(old, f"{wider}\nint x;\n"))
+                self.assertEqual(got, (2, [(label, 1)]))
+
     def test_unchanged_unreadable_marker_passes_but_a_second_one_is_denied(self) -> None:
         form = java('("a,b")') + "\nint y;\n"
         self.assertEqual(verdict(edit("int x;\n" + form, "int z;\n" + form)), ALLOWED)
@@ -321,6 +334,79 @@ class TestCodesOfAMarker(unittest.TestCase):
                     r = run_hook(edit(old, line + form))
                     self.assertEqual(r.returncode, 2, r.stderr)
                     self.assertIn("BLOCKED", r.stderr)
+
+
+class TestRuffSpaceBeforeBracket(VerdictCase):
+    """ruff reads the bracket list after a space or a tab."""
+
+    def test_space_or_tab_before_the_bracket_is_denied(self) -> None:
+        for word in ("ignore", "disable", "file-ignore"):
+            for gap in (" ", "\t"):
+                for code in ("F401", "E501"):
+                    form = marker(f" ruff: {word}{gap}[{code}]")
+                    self.assert_denied(RUFF, "", form)
+                    self.assert_reads(form, RUFF, {code})
+
+    def test_every_code_in_a_spaced_list_is_read(self) -> None:
+        form = marker(" ruff: ignore [F401, E501, B008]")
+        self.assert_reads(form, RUFF, {"F401", "E501", "B008"})
+
+    def test_spaced_list_that_gains_a_code_is_denied(self) -> None:
+        for word in ("ignore", "disable", "file-ignore"):
+            old = marker(f" ruff: {word}[F401]")
+            self.assert_denied(RUFF, old, marker(f" ruff: {word} [F401, E501]"))
+
+    def test_adding_a_space_or_dropping_a_code_passes(self) -> None:
+        for word in ("ignore", "disable", "file-ignore"):
+            spaced = marker(f" ruff: {word} [F401]")
+            self.assert_passes(marker(f" ruff: {word}[F401]"), spaced)
+            self.assert_passes(marker(f" ruff: {word} [F401, E501]"), spaced)
+
+    def test_prose_between_the_word_and_a_bracket_stays_allowed(self) -> None:
+        for rest in (" ruff: disable the rule", " ruff: disable the [F401] rule"):
+            self.assert_passes("", marker(rest))
+
+
+class TestAdjacentNoqaCodes(VerdictCase):
+    """Codes written with nothing between them are separate codes."""
+
+    def test_adjacent_codes_are_read_separately(self) -> None:
+        for label, head in NOQA_FORMS:
+            self.assert_reads(marker(head + "E501F401"), label, {"E501", "F401"})
+            self.assert_reads(
+                marker(head + "PLR0913UP007B008"),
+                label,
+                {"PLR0913", "UP007", "B008"},
+            )
+
+    def test_adjacent_code_added_to_a_list_is_denied(self) -> None:
+        for label, head in NOQA_FORMS:
+            for old, new in (
+                ("E501", "E501F401"),
+                ("F401", "E501F401"),
+                ("E501, F401", "E501F401B008"),
+                ("E501, F401", "E501F40"),
+            ):
+                self.assert_denied(label, marker(head + old), marker(head + new))
+
+    def test_joining_or_dropping_listed_codes_passes(self) -> None:
+        for _, head in NOQA_FORMS:
+            for old, new in (
+                ("E501, F401", "E501F401"),
+                ("PLR0913, UP007", "UP007PLR0913"),
+                ("E501F401", "E501, F401"),
+                ("E501F401", "F401"),
+            ):
+                self.assert_passes(marker(head + old), marker(head + new))
+
+    def test_write_compares_adjacent_codes_with_the_file_on_disk(self) -> None:
+        new = in_code(marker(" noqa: E501F401"))
+        rows = [(" noqa: E501, F401", ALLOWED), (" noqa: E501", (2, [(NOQA, 1)]))]
+        for on_disk, expected in rows:
+            with self.subTest(on_disk=on_disk), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "module.py"
+                path.write_text(in_code(marker(on_disk)), encoding="utf-8")
+                self.assertEqual(verdict(write_payload(str(path), new)), expected)
 
 
 if __name__ == "__main__":

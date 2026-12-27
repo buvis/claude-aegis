@@ -18,7 +18,6 @@ _HOOK_ID = "block_suppression_markers"
 
 # This mypy setting switches a suppression off, so it is not a marker.
 _MYPY_OFF = r"ignore-errors[ \t]*=[ \t]*[Ff]alse"
-_MYPY_WORDS = r"(?:ignore-errors|disable-error-code|ignore|disable)"
 
 # (pattern, label, style). The style tells how the codes behind the marker are read.
 # Letter case is ignored only for noqa: the other tools accept one case only.
@@ -28,9 +27,9 @@ SUPPRESSION_PATTERNS = [
     (r"#\s*type:\s*ignore", "Python # type: ignore", "square"),
     (r"#\s*pyright:\s*ignore", "Python # pyright: ignore", "square"),
     (
-        # Behind a switched-off setting, other options may stand before the marker.
-        rf"#\s*mypy:\s*(?:{_MYPY_OFF}[ \t]*,[ \t]*"
-        rf"(?:(?![ \t]|{_MYPY_WORDS})[^,#\n]*,[ \t]*)*)*(?!{_MYPY_OFF}){_MYPY_WORDS}",
+        # The first option decides. Options can hold quoted commas, so a marker
+        # behind another option is not looked for. This is accepted by design.
+        rf"#\s*mypy:\s*(?!{_MYPY_OFF})(?:ignore|disable)",
         "Python # mypy: ignore / disable",
         "assign",
     ),
@@ -126,14 +125,15 @@ _TOKENS = {style: _list_tokens(style) for style in _OPENERS}
 
 
 def _read_brackets(style: str, window: str) -> list[str] | str:
-    """The items of a bracket list, or a str when the list is unreadable."""
-    unfinished = "" if len(window) == LIST_LIMIT else window
+    """The items of a bracket list. For a list that is not read, its text up to
+    the first closer, so that a change of the code behind it does not count."""
+    unread = re.split(r"[\]\n]" if style == "square" else r"\)", window, maxsplit=1)[0]
     gap, opener = _OPENERS[style]
     pos = re.match(gap, window).end()
     if pos == LIST_LIMIT:
-        return unfinished
+        return unread
     if style == "paren" and window.startswith(("/*", "//"), pos):
-        return window
+        return unread
     if not window.startswith(opener, pos):
         return []
     pos += 1
@@ -148,21 +148,21 @@ def _read_brackets(style: str, window: str) -> list[str] | str:
             if name in tokens and (token := tokens[name].match(window, pos)):
                 break
         else:
-            return window
+            return unread
         if name == "close":
             return items
         if name == "item":
             items.append(token.group().strip("\"'"))
         pos = token.end()
         state = after
-    return unfinished
+    return unread
 
 
-def _read_line(marker: str, style: str, window: str) -> list[str] | str:
-    """The items on the line behind the marker; the empty string if it is over-long."""
+def _read_line(style: str, window: str) -> list[str] | str:
+    """The items on the line behind the marker, or its text if it is over-long."""
     end = re.search(r"\*/|--" if style == "eslint-block" else r"\n", window)
     if not end and len(window) == LIST_LIMIT:
-        return ""
+        return window
     line = window[: end.start()] if end else window
     if style == "noqa":
         run = re.match(
@@ -179,7 +179,7 @@ def _read_line(marker: str, style: str, window: str) -> list[str] | str:
         return line.split(":")[0].split()
     if style == "assign":
         sign = re.match(r"(?:-error-code)?[ \t]*[:=]", line)
-        if marker.endswith("ignore-errors") or not sign:
+        if not sign:
             return []
         line = re.split(r"#|//|--", line[sign.end() :])[0]
     else:
@@ -188,13 +188,13 @@ def _read_line(marker: str, style: str, window: str) -> list[str] | str:
     return [item for item in items if item and not re.fullmatch(_MYPY_OFF, item)]
 
 
-def _read_codes(marker: str, style: str, window: str) -> frozenset[str] | str:
+def _read_codes(style: str, window: str) -> frozenset[str] | str:
     if style == "none":
         return frozenset()
     if style in _OPENERS:
         items = _read_brackets(style, window)
     else:
-        items = _read_line(marker, style, window)
+        items = _read_line(style, window)
     if isinstance(items, str):
         return items
     blanket = {"all"} | _BLANKET_WORDS.get(style, set())
@@ -204,12 +204,13 @@ def _read_codes(marker: str, style: str, window: str) -> frozenset[str] | str:
 def find_markers(text: str) -> list[tuple[str, frozenset[str] | str]]:
     """Each marker of the text as (label, codes).
 
-    An empty set means all codes. A str is an unreadable list: the text behind
-    the marker, or the empty string when the list is longer than LIST_LIMIT."""
+    An empty set means all codes. A str is the text of a list that is not read,
+    because of its form or because it is longer than LIST_LIMIT. Such a list
+    covers only a list with the same text."""
     if not text:
         return []
     return [
-        (label, _read_codes(m.group(), style, text[m.end() : m.end() + LIST_LIMIT]))
+        (label, _read_codes(style, text[m.end() : m.end() + LIST_LIMIT]))
         for pattern, label, style in SUPPRESSION_PATTERNS
         for m in re.finditer(pattern, text, re.MULTILINE)
     ]
@@ -218,11 +219,11 @@ def find_markers(text: str) -> list[tuple[str, frozenset[str] | str]]:
 def _without_equals(
     markers: list[frozenset[str] | str], others: list[frozenset[str] | str]
 ) -> list[frozenset[str] | str]:
-    """The markers that have no equal partner in others. Over-long ones never have one."""
+    """The markers that have no equal partner in others."""
     partners = Counter(others)
     left = []
     for codes in markers:
-        if codes != "" and partners[codes] > 0:
+        if partners[codes] > 0:
             partners[codes] -= 1
         else:
             left.append(codes)

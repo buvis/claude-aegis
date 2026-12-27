@@ -49,12 +49,15 @@ class TestFindMarkers(unittest.TestCase):
                 got = block_suppression_markers.find_markers("a\n" + form + TAIL)
                 self.assertEqual(got, [(label, frozenset(codes))])
 
-    def assert_unreadable(self, rows: list[tuple[str, str, str]]) -> None:
-        """The result is the text behind the marker word."""
-        for label, start, rest in rows:
-            with self.subTest(form=start + rest):
-                got = block_suppression_markers.find_markers("a\n" + start + rest + TAIL)
-                self.assertEqual(got, [(label, rest + TAIL)])
+    def assert_unreadable(self, rows: list[tuple[str, str, str, str]]) -> None:
+        """The result is the text behind the marker word, without its closer and
+        all that follows it: the last item of a row."""
+        for label, start, text, behind in rows:
+            with self.subTest(form=start + text + behind):
+                got = block_suppression_markers.find_markers(
+                    "a\n" + start + text + behind + TAIL
+                )
+                self.assertEqual(got, [(label, text)])
 
     def test_text_without_a_marker_gives_an_empty_list(self) -> None:
         for text in ("", None, "x = 1\n", marker(" type: int")):
@@ -138,29 +141,31 @@ class TestFindMarkers(unittest.TestCase):
         rust = marker("[allow")
         self.assert_unreadable(
             [
-                (TYPE_IGNORE, square, "[a,\nb]"),
-                (TYPE_IGNORE, square, "[a b]"),
-                (TYPE_IGNORE, square, "[a[b]]"),
-                (TYPE_IGNORE, square, "[a,,b]"),
-                (TYPE_IGNORE, square, "[a"),
-                (RUST_ALLOW, rust, "(a, /* c */ b)]"),
-                (RUST_ALLOW, rust, '(a, reason = "x \\" y")]'),
-                (CLANG_TIDY, marker(" NOLINT", "//"), "(a b)"),
-                (JAVA, java(""), '("a,b")'),
-                (JAVA, java(""), '("a b")'),
-                (JAVA, java(""), '("a\\n")'),
-                (JAVA, java(""), '("a" + B)'),
-                (JAVA, java(""), ' /* c */ ("a")'),
-                (JAVA, java(""), ' // c\n("a")'),
-                (JAVA, java(""), '({"a", // c\n"b"})'),
-                (TYPE_IGNORE, square, f"[a b, {LONG}, c]"),
-                (PYRIGHT, marker(" pyright: ignore"), f"[a b, {LONG}, c]"),
-                (RUFF, marker(" ruff: ignore"), f"[a b, {LONG}, c]"),
-                (RUST_ALLOW, rust, f"(a b, {LONG}, c)]"),
-                (RUST_EXPECT, marker("[expect"), f"(a b, {LONG}, c)]"),
-                (CLANG_TIDY, marker(" NOLINT", "//"), f"(a b, {LONG}, c)"),
-                (JAVA, java(""), f'("a,b", "{LONG}", "c")'),
-                (KOTLIN, marker("Suppress", "@"), f'("a,b", "{LONG}", "c")'),
+                (TYPE_IGNORE, square, "[a,", "\nb]"),
+                (TYPE_IGNORE, square, "[a b", "]"),
+                (TYPE_IGNORE, square, "[a[b", "]]"),
+                (TYPE_IGNORE, square, "[a,,b", "]"),
+                (TYPE_IGNORE, square, "[a", ""),
+                (RUST_ALLOW, rust, "(a, /* c */ b", ")]"),
+                (RUST_ALLOW, rust, '(a, reason = "x \\" y"', ")]"),
+                (CLANG_TIDY, marker(" NOLINT", "//"), "(a b", ")"),
+                (JAVA, java(""), '("a,b"', ")"),
+                (JAVA, java(""), '("a b"', ")"),
+                (JAVA, java(""), '("a\\n"', ")"),
+                (JAVA, java(""), '("a" + B', ")"),
+                (JAVA, java(""), ' /* c */ ("a"', ")"),
+                (JAVA, java(""), ' // c\n("a"', ")"),
+                (JAVA, java(""), '({"a", // c\n"b"}', ")"),
+                (TYPE_IGNORE, square, f"[a b, {LONG}, c", "]"),
+                (PYRIGHT, marker(" pyright: ignore"), f"[a b, {LONG}, c", "]"),
+                (RUFF, marker(" ruff: ignore"), f"[a b, {LONG}, c", "]"),
+                (RUST_ALLOW, rust, f"(a b, {LONG}, c", ")]"),
+                (RUST_EXPECT, marker("[expect"), f"(a b, {LONG}, c", ")]"),
+                (CLANG_TIDY, marker(" NOLINT", "//"), f"(a b, {LONG}, c", ")"),
+                (JAVA, java(""), f'("a,b", "{LONG}", "c"', ")"),
+                (KOTLIN, marker("Suppress", "@"), f'("a,b", "{LONG}", "c"', ")"),
+                # Accepted loss: a closer inside the list ends the text early.
+                (JAVA, java(""), '({"a", // (c', ')\n"b"})'),
             ]
         )
 
@@ -202,7 +207,8 @@ class TestFindMarkers(unittest.TestCase):
                 (PYLINT, marker(" pylint: disable-next = a -- b"), {"a"}),
                 (MYPY, marker(' mypy: disable-error-code="a, b"'), {"a", "b"}),
                 (MYPY, marker(" mypy: disable-error-code=a, ignore-errors=False"), {"a"}),
-                (MYPY, marker(" mypy: ignore-errors=False, disable-error-code=a"), {"a"}),
+                (MYPY, marker(" mypy: disable-error-code"), set()),
+                (MYPY, marker(" mypy: ignore"), set()),
                 (MYPY, marker(" mypy: ignore-errors=True, disable-error-code=a"), set()),
                 (GO, marker("nolint", "//"), set()),
                 (GO, marker("nolint:all", "//"), set()),
@@ -254,7 +260,7 @@ class TestFindMarkers(unittest.TestCase):
                 got = block_suppression_markers.find_markers(text)
                 self.assertEqual(got, [(label, frozenset(expected))])
 
-    def test_list_that_does_not_end_inside_the_limit_gives_the_empty_string(self) -> None:
+    def test_list_that_does_not_end_inside_the_limit_gives_its_text(self) -> None:
         item = "a" * (LIST_LIMIT - 1)
         rows = [
             (TYPE_IGNORE, marker(" type: ignore") + f"[{item}]" + TAIL),
@@ -271,8 +277,10 @@ class TestFindMarkers(unittest.TestCase):
         ]
         for label, text in rows:
             with self.subTest(label=label):
-                got = block_suppression_markers.find_markers(text)
-                self.assertEqual(got, [(label, "")])
+                ((found, codes),) = block_suppression_markers.find_markers(text)
+                self.assertEqual((found, type(codes)), (label, str))
+                self.assertEqual(len(codes), LIST_LIMIT)
+                self.assertIn(codes, text)
 
 
 class TestAddedMarkers(unittest.TestCase):
@@ -345,9 +353,10 @@ class TestAddedMarkers(unittest.TestCase):
             with self.subTest(old=old, new=new):
                 self.assertEqual(self.added([old], [new]), expected)
 
-    def test_overlong_marker_equals_nothing(self) -> None:
+    def test_overlong_marker_equals_only_itself(self) -> None:
         form = marker(" noqa: E501" + " " * LIST_LIMIT)
-        self.assertEqual(self.added([form], [form]), [(NOQA, 1)])
+        self.assertEqual(self.added([form], [form]), [])
+        self.assertEqual(self.added([form], [form, form]), [(NOQA, 1)])
         self.assertEqual(self.added([form], [marker(" noqa: E501")]), [(NOQA, 1)])
 
 

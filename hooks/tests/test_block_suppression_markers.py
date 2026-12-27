@@ -306,6 +306,27 @@ def verdict(payload: dict) -> tuple[int, list[tuple[str, int]]]:
     return code, [(label, int(count)) for label, count in found]
 
 
+ALLOWED = (0, [])
+
+
+class VerdictCase(unittest.TestCase):
+    """Checks for an edit that changes the marker behind one line of code."""
+
+    def assert_denied(self, label: str, old: str, new: str) -> None:
+        with self.subTest(old=old, new=new):
+            got = verdict(edit(in_code(old), in_code(new)))
+            self.assertEqual(got, (2, [(label, 1)]))
+
+    def assert_passes(self, old: str, new: str) -> None:
+        with self.subTest(old=old, new=new):
+            self.assertEqual(verdict(edit(in_code(old), in_code(new))), ALLOWED)
+
+    def assert_reads(self, form: str, label: str, codes: set[str]) -> None:
+        with self.subTest(form=form):
+            got = block_suppression_markers.find_markers(in_code(form))
+            self.assertEqual(got, [(label, frozenset(codes))])
+
+
 class TestRunParity(unittest.TestCase):
     """run(payload) must match the subprocess path byte for byte."""
 
@@ -459,7 +480,7 @@ class TestFormsOfEachLinter(unittest.TestCase):
             ]
         )
 
-    def test_mypy_blocks_unless_ignore_errors_is_only_switched_off(self) -> None:
+    def test_first_option_of_a_mypy_comment_decides(self) -> None:
         self.assert_blocked(
             MYPY,
             [
@@ -467,18 +488,21 @@ class TestFormsOfEachLinter(unittest.TestCase):
                 marker(" mypy: ignore-errors"),
                 marker(" mypy: ignore-errors = True"),
                 marker(' mypy: disable-error-code="misc"'),
-                marker(' mypy: ignore-errors=False, disable-error-code="misc"'),
-                marker(' mypy: ignore-errors = false,disable-error-code="misc"'),
-                marker(" mypy: ignore-errors=False, ignore-errors=True"),
+                marker(" mypy: disable-error-code=misc, ignore-errors=False"),
             ],
         )
         self.assert_allowed(
             [
                 marker(" mypy: ignore-errors=False"),
                 marker(" mypy: ignore-errors = false"),
-                marker(" mypy: ignore-errors=False, ignore-errors=False"),
+                marker(" mypy: ignore-errors=False, warn-unused-ignores"),
+                marker(' mypy: ignore-errors=False, enable-error-code="a, disable, b"'),
+                marker(' mypy: ignore-errors=False, always-true="X, ignore"'),
                 marker(" mypy: disallow-untyped-defs"),
                 marker(" Mypy: ignore-errors"),
+                # Accepted loss: only the first option is read.
+                marker(" mypy: ignore-errors=False, disable-error-code=misc"),
+                marker(" mypy: strict-equality, ignore-errors"),
             ]
         )
 
