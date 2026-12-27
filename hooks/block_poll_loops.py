@@ -73,7 +73,7 @@ def _loop_headers(command: Command) -> Iterator[str]:
             yield " ".join((keyword, *words))
     # Here the reader can leave a loop keyword among the words. The header of
     # the first one holds the later ones too.
-    if command.coarse or words[:1] in (("time",), ("function",)):
+    if command.coarse or words[:1] == ("time",):
         for i, word in enumerate(words):
             if word in LOOP_WORDS and not command.quoted[i]:
                 yield " ".join(words[i:])

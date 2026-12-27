@@ -549,6 +549,8 @@ class TestPollLoopCommands(unittest.TestCase):
         ("ps -p after another flag", "while ps -o stat= -p 1; do sleep 1; done"),
         ("loop behind time", "time while pgrep x; do sleep 1; done"),
         ("coarsely read loop", "a=(1); while pgrep x; do sleep 1; done"),
+        # Here the reader leaves `while` among the words.
+        ("loop in a function", "function f { while pgrep x; do sleep 1; done; }; f"),
     ]
 
     DENIED_FILE_CHECKS = [
@@ -586,6 +588,7 @@ class TestPollLoopCommands(unittest.TestCase):
         ("break as an argument", "while true; do wc -c f; echo break; sleep 5; done"),
         ("sleep as an argument", "while pgrep x; do echo sleep; done"),
         ("du as an argument", "until curl -sf localhost; do echo du; sleep 1; done"),
+        ("quoted function", "'function' f while x; pgrep x; sleep 1"),
     ]
 
     # Near-misses: the shape of a denied row, with one part of the rule absent.
