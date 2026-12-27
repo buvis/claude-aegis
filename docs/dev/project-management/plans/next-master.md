@@ -176,13 +176,20 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Not seen live: the fact request for an edit, because the scratchpad is free of it. Not run: the Monitor tool and the other checks.
 >>> 22. Make the timed tests stable: the test run of the release commit failed in three jobs
    Why: run 52126024623 on `2ef304d` is red, and the same hook and test code was green in run 52120486427. Only timed tests fail.
-   - [ ] `test_block_invisible_unicode.py`: the scan of 10 MB of ASCII text took 1.06 s (`macos-26-intel, 3.10`) and 1.02 s (`macos-26-intel, 3.13`), limit 1.0 s.
+   - [x] `test_block_invisible_unicode.py`: the scan of 10 MB of ASCII text took 1.06 s (`macos-26-intel, 3.10`) and 1.02 s (`macos-26-intel, 3.13`), limit 1.0 s.
      Do: judge the growth, as the other timed tests do.
-   - [ ] `test_shell_read.py`, `test_cost_of_a_long_command_is_linear`: the rows `git ` and `find ` grew 2.11 and 2.08 times on `ubuntu-latest, 3.13`, limit 2.0.
+     Done in `5135187`, with the same four texts of 10 MB. A scan that is slower but still linear is not seen any more.
+   - [x] `test_shell_read.py`, `test_cost_of_a_long_command_is_linear`: the rows `git ` and `find ` grew 2.11 and 2.08 times on `ubuntu-latest, 3.13`, limit 2.0.
      Do: measure first whether `invocations` is linear (a quadratic scan gives about 4). Then choose a limit with a margin on both sides, and repeat a measurement that fails before the test fails.
-   - [ ] Check all other timed tests for the same small margin.
+     Measured: it is linear. It reads 16 words for each character (row `git `) at each of 8 sizes from 19 KB to 2.4 MB. The probable cause of the 2.11 is memory: the 64 calls copy 38 MB at the full size and 9.6 MB at a quarter of it. The judge already repeated the measurement five times, and a repeat does not help against that.
+     Done in `5135187`: the limit is now the square root of (full size / small size), so 2 for sizes 4 times apart. These two rows use sizes 64 times apart: limit 8, and quadratic work gives up to 64.
+   - [x] Check all other timed tests for the same small margin.
+     Found one more: 10,000 markers on one line (`test_block_suppression_markers_codes.py`) used 3.2 % of its 5 s here, and the Intel cells are up to 13 times slower or more. It is judged by its growth now.
+     A row that ends above 75 % of its limit gives a warning, which pytest prints for a green run too. So the log of each run shows a small margin before it fails.
    Check: each changed test fails on a scan that is quadratic on purpose. The run on GitHub is green, and one rerun of it is green too.
    Limits: tests only, no hook code, at most three pushes, no release.
+   Run 52139659840 on `5135187` is green in all five jobs, with no warning about a margin (2026-12-27).
+   The rerun is refused: the token of the agent may not rerun a workflow. The run of the next push holds the same hook and test code, so it is the second run.
 23. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
 24. Split gateguard_fact_force.py if it is over 800 lines
