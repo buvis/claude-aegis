@@ -1,0 +1,90 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612262039",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00027-bound-bash-scan-time-v1.md",
+        "cycles": 2,
+        "autonomous_decisions": 9,
+        "escalated_decisions": 0,
+        "tasks_completed": 6,
+        "tasks_total": 6,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_completed_at": "2026-12-26T20:07:03Z",
+    "catchup_head_sha": "3e8afb5b21541e6216a3078f40f9d6ea2cf18072",
+    "parks_consecutive": 0,
+    "minted_stubs": [
+      "00031-triage-here-documents-that-a-shell-runs-through-v1.md",
+      "00032-triage-r1-ff8420c-r3-403e1ac-v1.md",
+      "00033-triage-prior-r5-is-only-partly-fixed-coarse-ref-v1.md",
+      "00034-triage-text-token-re-treats-the-ampersand-in-de-v1.md",
+      "00035-triage-a-nosec-that-covers-more-than-before-pas-v1.md",
+      "00036-triage-r1-07bba50-v1.md",
+      "00037-triage-the-new-mypy-pattern-treats-commas-insid-v1.md"
+    ],
+    "skips": [
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-26T23:59:52Z"
+      },
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-26T23:59:59Z"
+      },
+      {
+        "prd": "00030-correct-messages-and-documents-v1.md",
+        "command": "test -f docs/dev/project-management/prds/done/00028-widen-bash-guard-coverage-v1.md && test -f docs/dev/project-management/prds/done/00029-widen-edit-guard-coverage-v1.md",
+        "exit_code": 1,
+        "note": "",
+        "at": "2026-12-27T00:00:02Z"
+      }
+    ]
+  },
+  "prd": "00029-widen-edit-guard-coverage-v1.md",
+  "catchup_mode": "force",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612262039",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-26T19:40:06Z"
+  },
+  "tasks_total": 0,
+  "tasks_completed": 0,
+  "cycle": 1,
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00027-bound-bash-scan-time-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00027-bound-bash-scan-time-v1-review-2.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00027-bound-bash-scan-time-v1-review-2.md::tail-sweep",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00028-widen-bash-guard-coverage-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00029-widen-edit-guard-coverage-v1-review-1.md::decision-gate"
+  ],
+  "phases_completed": [],
+  "replan_count": 0,
+  "contract_card": "step: PRD 00029 stalled at the cap (cycle 2 of 2, site cap_regression: a HIGH of rework commit 07bba50), now in prds/hold/ with stubs 00035-00037 | invariants: do not fix 00029 in this batch; its code stays in local master, not pushed; write marker strings with marker(); sonnet-run.sh cannot authenticate here | next: Phase 0, select 00030 from the backlog"
+}
