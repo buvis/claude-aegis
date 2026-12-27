@@ -8,6 +8,7 @@ other hooks/tests/*.py files (e.g. test_block_poll_loops.py).
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -30,13 +31,23 @@ _MODULE = _load_nag_sweep_fix_module()
 is_fix_commit = _MODULE.is_fix_commit
 
 
-def run_hook(payload: str) -> subprocess.CompletedProcess[str]:
+def run_hook(
+    payload: str, flags: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run the hook with only the hook flags given in `flags`."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in ("BUVIS_DISABLED_HOOKS", "BUVIS_HOOK_DRY_RUN")
+    }
+    env.update(flags or {})
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=payload,
         capture_output=True,
         text=True,
         timeout=5,
+        env=env,
     )
 
 
@@ -334,6 +345,105 @@ class TestIsFixCommitUsesLastSummaryLineAcrossBodyShapes(unittest.TestCase):
             "With a second paragraph.\n"
         )
         self.assertEqual(is_fix_commit(cmd, out), "9f3e2d1")
+
+
+def _fix_payload(sha: str) -> str:
+    return json.dumps(
+        {
+            "tool_input": {"command": 'git commit -m "fix: x"'},
+            "tool_response": {"stdout": f"[master {sha}] fix: x\n"},
+        }
+    )
+
+
+def _reminder(sha: str) -> str:
+    return (
+        f"Commit {sha} looks like a fix. Search the codebase for the same bug "
+        "pattern. If the /sweep-fix skill is installed, you can run "
+        f"/sweep-fix {sha}."
+    )
+
+
+class TestReminderHonorsTheFlags(unittest.TestCase):
+    disabled_warning = (
+        "[HookDisabled] nag_sweep_fix is disabled via BUVIS_DISABLED_HOOKS\n"
+    )
+
+    def assert_reminds(self, r: subprocess.CompletedProcess[str], sha: str) -> None:
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stderr, "")
+        hso = json.loads(r.stdout)["hookSpecificOutput"]
+        self.assertEqual(hso["hookEventName"], "PostToolUse")
+        self.assertEqual(hso["additionalContext"], _reminder(sha))
+
+    def test_no_flag_emits_the_exact_reminder_text(self) -> None:
+        for sha in ("abc1234", "9f3e2d1"):
+            with self.subTest(sha=sha):
+                self.assert_reminds(run_hook(_fix_payload(sha)), sha)
+
+    def test_disabled_hook_warns_and_emits_no_reminder(self) -> None:
+        for listed in ("nag_sweep_fix", "other_hook, nag_sweep_fix ,third"):
+            with self.subTest(listed=listed):
+                r = run_hook(
+                    _fix_payload("abc1234"), {"BUVIS_DISABLED_HOOKS": listed}
+                )
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, "")
+                self.assertEqual(r.stderr, self.disabled_warning)
+
+    def test_disabled_hook_warns_before_it_reads_the_payload(self) -> None:
+        for payload in ("", "not json at all"):
+            with self.subTest(payload=payload):
+                r = run_hook(payload, {"BUVIS_DISABLED_HOOKS": "nag_sweep_fix"})
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, "")
+                self.assertEqual(r.stderr, self.disabled_warning)
+
+    def test_other_or_empty_disabled_list_still_reminds(self) -> None:
+        for listed in ("", "nag_sweep", "nag_sweep_fix_extra,other_hook"):
+            with self.subTest(listed=listed):
+                r = run_hook(
+                    _fix_payload("5566778"), {"BUVIS_DISABLED_HOOKS": listed}
+                )
+                self.assert_reminds(r, "5566778")
+
+    def test_dry_run_previews_the_reminder_on_stderr_only(self) -> None:
+        for sha, value in (("abc1234", "1"), ("9f3e2d1", "yes")):
+            with self.subTest(sha=sha):
+                r = run_hook(_fix_payload(sha), {"BUVIS_HOOK_DRY_RUN": value})
+                self.assertEqual(r.returncode, 0)
+                self.assertEqual(r.stdout, "")
+                self.assertEqual(
+                    r.stderr,
+                    f"[DryRun] nag_sweep_fix would remind: {_reminder(sha)}\n",
+                )
+
+    def test_blank_dry_run_value_still_reminds(self) -> None:
+        for value in ("", "   "):
+            with self.subTest(value=value):
+                r = run_hook(_fix_payload("1122334"), {"BUVIS_HOOK_DRY_RUN": value})
+                self.assert_reminds(r, "1122334")
+
+    def test_dry_run_without_a_fix_sha_stays_silent(self) -> None:
+        payload = json.dumps(
+            {
+                "tool_input": {"command": 'git commit -m "feat: x"'},
+                "tool_response": {"stdout": "[master ee55ff6] feat: x\n"},
+            }
+        )
+        r = run_hook(payload, {"BUVIS_HOOK_DRY_RUN": "1"})
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, "")
+
+    def test_disabled_hook_gives_no_dry_run_preview(self) -> None:
+        r = run_hook(
+            _fix_payload("abc1234"),
+            {"BUVIS_DISABLED_HOOKS": "nag_sweep_fix", "BUVIS_HOOK_DRY_RUN": "1"},
+        )
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout, "")
+        self.assertEqual(r.stderr, self.disabled_warning)
 
 
 if __name__ == "__main__":
