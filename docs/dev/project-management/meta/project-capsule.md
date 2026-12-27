@@ -69,7 +69,13 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 
 ## Active Work
 
-### Batch 202612262039 (current)
+### Batch 202612271015 (current)
+
+- [x] 00030-correct-messages-and-documents-v1 (1 cycle)
+
+Observations: 00028 and 00029 moved to done/ before this batch (their lines below are old). `backlog/`, `wip/` and `hold/` are empty. Push of master is plan step 17.
+
+### Batch 202612262039
 
 Triaged 2026-12-27: `reviews/202612262039-triage.md`. The stubs 00031-00037 are closed.
 

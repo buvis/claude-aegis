@@ -112,11 +112,11 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    No critical or high: `git mv` the PRD to `prds/done/`. A high in a pattern that failed before: do not add a case to it, report it.
    Run the time tests when the load of the machine is low. At a load of 60 they fail by wall time only.
    Result: no critical or high finding; both PRDs are in `prds/done/`. Small fixes: `826851b` and `3f6b4fa`. Records: review 3 of both PRDs in `reviews/`. Gate: 1433 tests pass, with the time tests.
->>> 16. Run PRD 00030
+16. Run PRD 00030 DONE 2026-12-27.
    Why: it waits for 00028 and 00029 in `prds/done/` (step 15).
    Do: start `autoclaude` in this checkout. Do not commit here while the loop runs.
    Check: the loop has ended, and the PRD is in `prds/done/` or the report names why it stayed. Then triage the batch as in step 10.
-17. Push master and check the test run
+>>> 17. Push master and check the test run
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
    Check: the four `test` cells and the job `python-3-9` are green on that commit. If `TestLargeCommandsFinish` is too slow in a cell, see the first risk of PRD 00027.
