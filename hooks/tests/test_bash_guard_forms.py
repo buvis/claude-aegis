@@ -167,23 +167,14 @@ class TestCommitForms(unittest.TestCase):
             "-s in the second commit",
             'git commit -m "fix: a" && git commit -m "fix: b" -s',
         ),
-        # Coarsely read commands with a separator inside the quoted message.
+        # Coarsely read commands: a boilerplate --trailer anywhere in the text.
         (
             "--trailer after an array, parenthesis in the message",
             'files=(a b); git commit -m "fix(core): a" --trailer "Co-Authored-By: x"',
         ),
         (
-            "-s after an array, parenthesis in the message",
-            'files=(a b); git commit -m "fix(core): a" -s',
-        ),
-        (
             "open quote in --trailer, parenthesis in the message",
             'git commit -m "fix(core): a" --trailer "Co-Authored-By: x',
-        ),
-        ("-s after an array, ; in the message", 'f=(a); git commit -m "fix: a; b" -s'),
-        (
-            "--signoff after an array, | in the message",
-            'f=(a); git commit -m "fix: a | b" --signoff',
         ),
         (
             "--trailer after an array, newline in the message",
@@ -193,22 +184,39 @@ class TestCommitForms(unittest.TestCase):
             "--trailer after a function, & in the message",
             'f() { :; }; git commit -m "fix: a & b" --trailer "Generated-by: z"',
         ),
-        # Coarsely read commands: git's own options, comments, ANSI-C quotes.
-        ("--git-dir value", 'f=(a); git --git-dir /r commit -m "fix(core): a" -s'),
-        ("--work-tree value", 'f=(a); git --work-tree /r commit -m "fix(core): a" -s'),
-        ("git by its path", 'f=(a); /usr/bin/git commit -m "fix(core): a" -s'),
+        (
+            "shortened --trailer= after an array",
+            'f=(a); git commit -m "fix(core): a" --trail="Co-Authored-By: x"',
+        ),
+        (
+            "--trailer with its value on the next line",
+            'f=(a); git commit -m "fix(core): a" --trailer \\\n  "Co-Authored-By: x"',
+        ),
+        (
+            "--trailer in a coarsely read bash -c payload",
+            "bash -c 'f=(a); git commit -m \"fix(core): a\" --trailer \"Co-Authored-By: x\"'",
+        ),
+        (
+            "--trailer behind 2>&1",
+            'f=(a); git commit -m "fix(core): a" 2>&1 --trailer "Co-Authored-By: x"',
+        ),
+        (
+            "apostrophe in a here-document before the commit",
+            "f=(a)\ntee f <<'EOF'\ndon't\nEOF\n"
+            'git commit -m "fix(core): a" --trailer "Co-Authored-By: x"',
+        ),
+        # Coarsely read commands: a sign-off that no separator cuts off.
+        ("-s after an array", 'f=(a); git commit -m "fix: a" -s'),
+        ("--signoff behind 2>&1", 'f=(a); git commit -m "fix: a" 2>&1 --signoff'),
+        ("-s in a coarse payload", "bash -c 'f=(a); git commit -m \"fix: a\" -s'"),
+        ("--git-dir value", 'f=(a); git --git-dir /r commit -m "fix: a" -s'),
+        ("--work-tree value", 'f=(a); git --work-tree /r commit -m "fix: a" -s'),
+        ("git by its path", 'f=(a); /usr/bin/git commit -m "fix: a" -s'),
         (
             "wrapper directory argument that ends in /git",
-            'f=(a); env -C /home/u/git git commit -m "fix(core): a" -s',
+            'f=(a); env -C /home/u/git git commit -m "fix: a" -s',
         ),
-        (
-            "apostrophe in a comment",
-            'a=(1) # don\'t\ngit commit -m "fix(core): a" -s',
-        ),
-        (
-            "escaped apostrophe in ANSI-C quotes",
-            "f=(a); git commit -m $'fix(core): don\\'t' -s",
-        ),
+        ("apostrophe in a comment", 'a=(1) # don\'t\ngit commit -m "fix: a" -s'),
     ]
 
     PASSED = [
@@ -243,6 +251,17 @@ class TestCommitForms(unittest.TestCase):
             "open quote in a harmless trailer",
             'git commit -m "fix(core): a; b" --trailer "Refs: 12',
         ),
+        # Coarsely read, forbidden words that belong to no commit.
+        ("printed sign-off", 'f=(a); git commit -m "fix: a"; echo git commit -s'),
+        ("searched sign-off", 'f=(a); git commit -m "fix: a"; rg "git commit -s" src'),
+        ("printed bad subject", 'f=(a); printf "%s" git commit -m "Bad"'),
+        ("-s of another command", 'f=(a); git commit -m "fix(core): a"; curl -s x'),
+        (
+            "boilerplate as a search text",
+            'f=(a); git commit -m "fix(core): a"; git log --grep "Co-Authored-By"',
+        ),
+        # Accepted loss: the coarse reading cuts the commit at the parenthesis.
+        ("coarse sign-off behind a scope", 'f=(a); git commit -m "fix(core): a" -s'),
     ]
 
     # (subtest name, words after `commit`, message values)

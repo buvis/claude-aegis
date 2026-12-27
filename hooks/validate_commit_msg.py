@@ -15,24 +15,31 @@ git takes only `fix:` as the message there.
 Text that the shell scanner cannot parse (an array, a function, quotes inside
 `${...}`, an open quote) gets a coarse reading, whose words do not give the
 message. There a regex over the whole text finds the quoted messages, and
-boilerplate or a heredoc anywhere in the text is refused. The words of each
-commit are also read from the text, with quoted separators kept in their word
-and comments skipped, to find a sign-off or a boilerplate `--trailer`. Commits
-read this way are not each checked: an unquoted message (`-m wip`) is not
-checked, and only the first quoted subject of all commits is checked. This is
-accepted by design.
+boilerplate at a line start, a boilerplate `--trailer` or a heredoc anywhere in
+the text is refused. Commits read this way are not each checked: an unquoted
+message is checked only behind `=` (`-m wip` is not), and only the first subject
+of all commits is checked. The words of a commit end at a separator, also inside
+the quoted message, so a sign-off behind one (`-m "fix(core): a" -s`) is not
+seen. This is accepted by design.
 
 Policy: aegis/rules/development-workflow.md (Commit Messages section).
 """
 
 import re
-import shlex
 import sys
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
+from os.path import basename
 
 from _common import allow, capture_main, read_input
 from lib.hook_flags import emit, is_disabled
-from shell_parse import Command, GitCall, git_calls, read_commands
+from shell_parse import (
+    TEXT_COMMANDS,
+    Command,
+    GitCall,
+    git_calls,
+    peel_words,
+    read_commands,
+)
 
 _HOOK_ID = "validate_commit_msg"
 
@@ -45,10 +52,11 @@ CONVENTIONAL_RE = re.compile(
 # and skips any non-letter prefix - so it catches `🤖 Generated with Claude
 # Code` while still ignoring a subject that merely names the term mid-sentence
 # (`fix: document the generated-by rule`).
-BOILERPLATE_RE = re.compile(
-    r"(?:^|\n)[^A-Za-z\n]*(?:co-authored-by|signed-off-by|generated-by|generated with)",
-    re.IGNORECASE,
-)
+_BOILERPLATE = r"(?:co-authored-by|signed-off-by|generated-by|generated with)"
+BOILERPLATE_RE = re.compile(rf"(?:^|\n)[^A-Za-z\n]*{_BOILERPLATE}", re.IGNORECASE)
+# A boilerplate `--trailer`, or a shortened form of it, in a text with a coarse
+# reading: only blanks, quotes, `=` and the like stand before its value.
+_COARSE_TRAILER_RE = re.compile(rf"--tr[a-z]*[^A-Za-z]+{_BOILERPLATE}", re.IGNORECASE)
 # A real heredoc command-substitution (`$(cat <<DELIM ... )`). Policy forbids
 # heredoc commits outright, so detecting the construction is enough - the body
 # is not parsed. The `$(` requirement avoids firing on a literal "cat <<" that
@@ -65,20 +73,6 @@ _COARSE_MSG_RE = re.compile(
 # A whole unquoted message that is only a type prefix, as in `-m fix: ok`.
 PREFIX_ONLY_RE = re.compile(
     r"(fix|feat|perf|refactor|style|test|docs|build|ops|chore)!?:"
-)
-# A command separator, a comment, or a word with its quotes. An open quote runs
-# to the end. A word takes any `#` inside it, so a match that starts with `#`
-# starts a word.
-_TEXT_TOKEN_RE = re.compile(
-    r"""[;&|()\n]|#[^\n]*"""
-    r"""|(?:"(?:\\.|[^"\\])*"?|\$'(?:\\.|[^'\\])*'?|'[^']*'?|\\."""
-    r"""|[^\s;&|()"'\\$]+|\$)+""",
-    re.DOTALL,
-)
-_SEPARATORS = frozenset(";&|()\n")
-_QUOTING_RE = re.compile(
-    r"""\$?"((?:\\.|[^"\\])*)"?|\$'((?:\\.|[^'\\])*)'?|'([^']*)'?|\\(.)""",
-    re.DOTALL,
 )
 # Long options of `git commit`, besides --message and --trailer, that take the
 # next word as their value. Their `=` forms are one word.
@@ -198,33 +192,13 @@ def _is_forbidden(trailers: Sequence[str], signoff: bool) -> bool:
     return signoff or any(BOILERPLATE_RE.search(trailer) for trailer in trailers)
 
 
-def _git_commit_args(words: Sequence[str]) -> list[Sequence[str]]:
-    """The words after `git commit` when `words`, one command, make such a call.
-    `shell_parse` reads git's own options from the first `git` word on."""
-    for start, word in enumerate(words):
-        if word.rsplit("/", 1)[-1] == "git":
-            commands = read_commands(shlex.join(words[start:])).commands
-            calls = git_calls(commands)
-            return [call.args for call in calls if call.subcommand == "commit"]
-    return []
-
-
-def _text_commit_args(command: str) -> Iterator[Sequence[str]]:
-    """The words after `git commit` for each commit in the text of `command`,
-    where a separator inside quotes (closed or still open) or in a comment ends
-    nothing."""
-    words: list[str] = []
-    for token in [*_TEXT_TOKEN_RE.findall(command), ";"]:
-        if token in _SEPARATORS:
-            yield from _git_commit_args(words)
-            words = []
-            continue
-        # Joined here, not before: a comment does not continue on the next line.
-        token = token.replace("\\\n", "")
-        if token and not token.startswith("#"):
-            words.append(
-                _QUOTING_RE.sub(lambda m: m[1] or m[2] or m[3] or m[4] or "", token)
-            )
+def _takes_text(command: Command) -> bool:
+    """Whether the words of `command` are text, as in `echo git commit -s`.
+    `git_calls` makes this exception itself, but not for a coarse command."""
+    index, _ = peel_words(command.words)
+    return index < len(command.words) and (
+        basename(command.words[index]).lower() in TEXT_COMMANDS
+    )
 
 
 def _first_line(text: str) -> str:
@@ -243,10 +217,12 @@ def _subject_refusal(subject: str) -> str:
 def _coarse_refusal(command: str, calls: Sequence[GitCall]) -> str:
     """Why the commits `calls`, all with a coarse reading, are refused, or "".
     The text is read once for all of them, so the time stays linear."""
-    # The words of a coarse call can stop at a separator inside a message, so
-    # the text is read for sign-offs and trailers too.
-    every_args = [*(call.args for call in calls), *_text_commit_args(command)]
-    if any(has_forbidden_trailer(args) for args in every_args):
+    # The words of a coarse call can stop at a separator inside a message, so a
+    # trailer is looked for in the text. A bare `-s` there can belong to any
+    # command, so only the words tell a sign-off.
+    if _COARSE_TRAILER_RE.search(command):
+        return BOILERPLATE_MSG
+    if any(has_forbidden_trailer(call.args) for call in calls):
         return BOILERPLATE_MSG
     text = "\n".join(_coarse_messages(command))
     if BOILERPLATE_RE.search(text):
@@ -273,7 +249,11 @@ def _call_refusal(call: GitCall, cmd: Command) -> str:
 def _refusal(command: str) -> str:
     """Why `command` is refused, or "" when it is allowed."""
     commands = read_commands(command).commands
-    calls = [call for call in git_calls(commands) if call.subcommand == "commit"]
+    calls = [
+        call
+        for call in git_calls(commands)
+        if call.subcommand == "commit" and not _takes_text(commands[call.command])
+    ]
     if not calls:
         return ""
     if any(cmd.coarse for cmd in commands):
