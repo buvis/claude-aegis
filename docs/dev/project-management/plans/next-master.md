@@ -160,13 +160,21 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    The release also publishes the changes of steps 8, 10, 13, 14, 16 and 17, with the agent choices that step 8 and the two triage records name.
    The release is public. 0.5.0 worked in a live session on 2026-12-24 (step 2).
    Result: the owner approved it, and v0.6.0 is public since 2026-12-27 (`2ef304d`, marketplace `686611d`). The live check is step 21.
->>> 21. Check aegis 0.6.0 in a live session (waiting for the installed plugin to update)
+21. Check aegis 0.6.0 in a live session (waiting for the installed plugin to update) DONE 2026-12-27.
    Wait check: jq -e '.plugins["aegis@buvis-plugins"][0].version == "0.6.0"' ~/.claude/plugins/installed_plugins.json
    Why: no live Claude Code host ran this version before the release.
    Do: in a new session, run a normal Bash call, an edit, and `cat` on a file. The first two follow the normal gate, the third is denied with a recovery step.
    Do: check `ceac3f6`: a call that a check blocks while gateguard asks for facts must show both messages.
    Order: `buvis-plugins` updates by itself at a Claude start. A running autoclaude loop then halts with "plugin version drift" and needs a re-pin to 0.6.0.
-22. Run /run-agoge on aegis
+   Result, 2026-12-27 16:39 CET, a new session in this checkout (`claude --version`: 2.1.358): each result agrees with the CHANGELOG of 0.6.0.
+   - [x] Version: `installed_plugins.json` has 0.6.0 at `2ef304d` (user scope). The host names the hook that ran: `~/.claude/plugins/cache/buvis-plugins/aegis/0.6.0/hooks/dispatch.py`. Its `.py` files are the same as in this repo.
+   - [x] Normal Bash call (`wc -l` on a scratch file): it ran, with no message.
+   - [x] Two Writes and one Edit in the session scratchpad: they ran with no fact request, because the system temporary directories are free.
+   - [x] `cat` on a file: denied. The message starts with "Use the Read tool" and names the policy. `cat > file` with a here-document: denied, starts with "Use the Write tool" (new in 0.6.0), and no file was written.
+   - [x] `ceac3f6`: `cat <file>; git -C <scratch repo> clean -fd` was denied with both messages, first the `cat` denial, then the fact request.
+   - [x] `git clean -fd` alone in the empty scratch repo: a fact request that ends with the `aegis:gateguard` line. The retry after the facts ran.
+   Not seen live: the fact request for an edit, because the scratchpad is free of it. Not run: the Monitor tool and the other checks.
+>>> 22. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
 23. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
