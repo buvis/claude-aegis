@@ -95,6 +95,7 @@ FIXTURES = [
     (20, "protect_config.py", "Write", {"file_path": "/proj/web/ruff.toml", "content": "x"}, 2, "Fix the source code and leave ruff.toml as it is.", _LINTER),
     (21, "block_suppression_markers.py", "Edit", _edit("/proj/mod.py", _SUPPRESSION), 2, _MARKER, _WARNINGS),
     (22, "block_invisible_unicode.py", "Write", {"file_path": "/proj/a.txt", "content": _ZERO_WIDTH}, 2, _INVISIBLE, _UNICODE),
+    _bash(23, "prefer_tools.py", "cat > a", "Use the Write tool to create the file.", _TOOLS),
 ]
 
 _COMMIT_LAST = f"Policy: {_COMMIT}."

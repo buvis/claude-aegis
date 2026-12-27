@@ -630,5 +630,121 @@ class TestRunParity(unittest.TestCase):
                     self.assertEqual(actual[:2], (2, ""))
 
 
+WRITE_ADVICE = "Use the Write tool to create the file."
+APPEND_ADVICE = "To append, use Edit and keep the present content."
+READ_ADVICE = (
+    "Use the Read tool, or pass the filename straight to the next tool "
+    "(e.g. `jq '...' file`)."
+)
+
+
+class TestCatThatWrites(unittest.TestCase):
+    """A denied `cat` that writes a file is sent to Write, not to Read."""
+
+    def _deny_lines(self, cmd: str) -> list[str]:
+        r = run_hook(cmd, env=NO_LOOP_ENV)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), msg=r.stderr)
+        return r.stderr.splitlines()
+
+    def _assert_advice(self, commands: list[str], advice: str) -> None:
+        for cmd in commands:
+            with self.subTest(cmd=cmd):
+                lines = self._deny_lines(cmd)
+                self.assertEqual(lines[0], advice)
+                self.assertNotIn(APPEND_ADVICE, lines)
+
+    def test_advises_write_for_heredoc(self) -> None:
+        self._assert_advice(
+            [
+                "cat > a <<'X'",
+                "cat <<X",
+                "cat <<-EOF",
+                "cat > notes.txt <<'END'\nhello\nEND",
+            ],
+            WRITE_ADVICE,
+        )
+
+    def test_advises_write_for_redirect_to_a_file(self) -> None:
+        self._assert_advice(
+            [
+                "cat a > b",
+                "cat one two >| merged.txt",
+                "cat a &> all.log",
+                "cat a >& out",
+                "cat a >& 1.log",
+                "cat a 2>err.log",
+                "cat a > b 2>&1",
+                "cat a > /dev/null 2>err.log",
+                # Near-misses of the /dev/ prefix.
+                "cat a > /devices.txt",
+                "cat a > dev/null",
+                "cat a >& tmp/dev/out",
+            ],
+            WRITE_ADVICE,
+        )
+
+    def test_keeps_read_advice_for_cat_that_writes_no_file(self) -> None:
+        self._assert_advice(
+            [
+                "cat",
+                "cat a",
+                "cat a b",
+                "cat < a",
+                "cat <<< x",
+                "cat a 2>&1",
+                "cat a >&2",
+                "cat a >&-",
+                "cat a 2>&1-",
+                "cat a > /dev/null",
+                "cat a >| /dev/null",
+                "cat a &> /dev/null",
+                "cat a >& /dev/null",
+                "cat a >> /dev/null",
+                "cat a &>> /dev/null",
+                "cat a > /dev/stderr",
+            ],
+            READ_ADVICE,
+        )
+
+    def test_ignores_redirects_of_other_commands(self) -> None:
+        self._assert_advice(
+            ["cat a; echo x > b", "echo x >> b && cat a", "cat a | sort > out"],
+            READ_ADVICE,
+        )
+
+    def test_keeps_head_advice_for_head_that_writes(self) -> None:
+        plain = self._deny_lines("head -n 3 a")
+        self.assertEqual(self._deny_lines("head -n 3 a > b"), plain)
+
+    def test_changes_only_line_one_of_the_denial(self) -> None:
+        read = self._deny_lines("cat a")
+        write = self._deny_lines("cat a > b")
+        self.assertEqual(write[1:], read[1:])
+        self.assertIn("Blocked bash `cat`", "\n".join(write[1:]))
+        self.assertEqual(write[0], WRITE_ADVICE)
+
+    def test_adds_append_line_second_when_a_write_appends(self) -> None:
+        write = self._deny_lines("cat a > b")
+        for cmd in [
+            "cat a >> b",
+            "cat <<X >> f",
+            "cat a &>> all.log",
+            "cat a > /dev/null >> f",
+            "cat a >> f 2>&1",
+        ]:
+            with self.subTest(cmd=cmd):
+                self.assertEqual(
+                    self._deny_lines(cmd),
+                    [WRITE_ADVICE, APPEND_ADVICE, *write[1:]],
+                )
+
+    def test_omits_append_line_when_only_dev_target_appends(self) -> None:
+        self._assert_advice(["cat a >> /dev/null > b"], WRITE_ADVICE)
+
+    def test_exposes_advice_texts_as_module_constants(self) -> None:
+        self.assertEqual(prefer_tools.CAT_WRITE_ADVICE, WRITE_ADVICE)
+        self.assertEqual(prefer_tools.CAT_APPEND_ADVICE, APPEND_ADVICE)
+
+
 if __name__ == "__main__":
     unittest.main()
