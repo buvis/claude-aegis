@@ -1,0 +1,146 @@
+[
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "`gateguard_fact_force.py` has 1023 lines, over the 800-line limit. The excess predates the diff, and task 3 says not to split the file here.",
+    "file": "hooks/gateguard_fact_force.py:800",
+    "reason": "the excess predates the diff and task 3 and the design exclude a split of the file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The gateguard skill does not list the same triggers as the code. It says quoted text that nothing runs and the arguments of `echo` or `rg` do not count. In a command the scanner reads coarsely (array, function, quotes inside `${...}`) they do count. The skill has no coarse-reading exception. Line 57 also leaves out `git switch --force`, which the code gates",
+    "file": "skills/gateguard/SKILL.md:61",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The README says any non-empty dry-run value enables the flag. The reminder test at hooks/tests/test_nag_sweep_fix.py:421 confirms that whitespace alone disables it. Say \"any non-blank value.\"",
+    "file": "README.md:38",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The disabled-before-read test accepts an implementation that reads the payload before checking the flag. Mock `read_input` and assert that the disabled path never calls it.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:394",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The pipe examples describe `head -n file` and `tail -n file` as file operands. The `-n` option consumes `file` as its count. Use `head -n 5 file` and `tail -n 5 file` in both examples and the table.",
+    "file": "rules/tools.md:24",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "`_table_tools` accepts any pipe-prefixed line under the heading, even when the Markdown table header and separator are absent. Require the table structure and add a mutation test that removes its separator.",
+    "file": "hooks/tests/test_readme.py:22",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Four test methods repeatedly launch the same hook for each fixture. Combine the two layout assertions and the two policy assertions within their respective classes, reusing each subprocess result.",
+    "file": "hooks/tests/test_deny_first_line.py:159",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Replay reports four denial tests passing against base despite changed expected messages.",
+    "file": "hooks/tests/test_deny_first_line.py:159",
+    "reason": "single-voice; refuted: unittest replay on the base fails in all 4 tests"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Replay reports five preview tests passing against base.",
+    "file": "hooks/tests/test_hook_flags.py:311",
+    "reason": "single-voice; refuted: unittest replay on the base fails in 7 tests of the file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Replay reports seven reminder tests passing against base.",
+    "file": "hooks/tests/test_nag_sweep_fix.py:379",
+    "reason": "single-voice; refuted: unittest replay on the base fails in 7 tests of the file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "Replay reports seven cat advice tests passing against base.",
+    "file": "hooks/tests/test_prefer_tools.py:656",
+    "reason": "single-voice; refuted: unittest replay on the base fails in 6 tests of the file"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The supplied batch record lists both prerequisites on hold. Check that both files are in `prds/done/` before closing this PRD.",
+    "file": "docs/dev/project-management/prds/wip/00030-correct-messages-and-documents-v1.md:3",
+    "reason": "single-voice; checked: both PRDs are in prds/done/"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "The reminder's broad exception handler silently discards unexpected failures in the new preview and reminder paths. Preserve silent handling of malformed input and report unexpected failures without printing the payload or changing the exit status.",
+    "file": "hooks/nag_sweep_fix.py:81",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "medium",
+    "issue": "All seven README tests pass against base because its table already lists the routed checks and tools. The mutation tests still exercise the new documentation safeguard.",
+    "file": "hooks/tests/test_readme.py:76",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "The Debug flags text says that \"their output\" (the five checks and the reminder hook) shows up only in the host's hook events and not in the session. That is false for the normal `nag_sweep_fix` reminder, which reaches the agent as `additionalContext`. Say \"the disabled warning and the dry-run preview\" instead of \"their output\"",
+    "file": "README.md:45",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A `cat` that only reads is told \"Use the Write tool to create the file.\" when only stderr goes to a file (`cat a 2>err.log`), because the redirect check ignores the file descriptor. The PRD says a `cat` with a file argument and no write keeps the Read advice.",
+    "file": "hooks/prefer_tools.py:110",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "An appending `cat` gets an extra second line, \"To append, use Edit and keep the present content.\", which is not in the PRD (\"only the first line changes\"). The line does stop Write from overwriting the file, so it needs a PRD note rather than removal",
+    "file": "hooks/prefer_tools.py:118",
+    "reason": "single-voice"
+  },
+  {
+    "cycle": 1,
+    "disposition": "discarded",
+    "severity": "low",
+    "issue": "A standalone `cat <<X` supplies standard input without creating a file. The Write advice follows the explicit design and acceptance tests. Correcting that distinction requires a contract change.",
+    "file": "hooks/prefer_tools.py:108",
+    "reason": "single-voice"
+  }
+]

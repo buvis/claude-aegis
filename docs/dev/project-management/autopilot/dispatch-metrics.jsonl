@@ -1346,3 +1346,13 @@
 {"id":"cde32eeb","kind":"ivan","task":"7","queued_at":1798365425,"prompt_bytes":16556}
 {"id":"cde32eeb","ended_at":1798365476,"elapsed_s":51,"outcome":"ok","detail":null}
 {"kind":"handoff","site":"build","edge":"leave","at":1798365637,"phase":"review","prd":"00030-correct-messages-and-documents-v1.md"}
+{"kind":"handoff","site":"review","edge":"resume","at":1798365652,"phase":"review","prd":"00030-correct-messages-and-documents-v1.md"}
+{"id":"900b0676","kind":"bob","task":"review-00030-c1","queued_at":1798365804,"prompt_bytes":13191}
+{"id":"0a557d29","kind":"carl","task":"review-00030-c1","queued_at":1798365804,"prompt_bytes":6600}
+{"id":"0a557d29","ended_at":1798365882,"elapsed_s":78,"outcome":"error","detail":"exit 1"}
+{"id":"e91df424","kind":"carl","task":"review-00030-c1","queued_at":1798365883,"detail":"retry of 0a557d29"}
+{"id":"900b0676","ended_at":1798365951,"elapsed_s":147,"outcome":"ok","detail":null}
+{"id":"e91df424","ended_at":1798365951,"elapsed_s":68,"outcome":"error","detail":"retry: exit 1"}
+{"id":"900b0676","ended_at":1798366264,"elapsed_s":460,"outcome":"ok","detail":null}
+{"id":"e91df424","ended_at":1798366264,"elapsed_s":381,"outcome":"error","detail":null}
+{"kind":"handoff","site":"review","edge":"leave","at":1798366278,"phase":"review","prd":"00030-correct-messages-and-documents-v1.md"}
