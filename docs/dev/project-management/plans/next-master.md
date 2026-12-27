@@ -134,19 +134,27 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Record: `reviews/agoge-2026-12-27-review-1.md`. No critical or high finding, three medium.
    Result: two findings are repaired with tests (`a9e8095`, `bd5f5b9`). The third is older than the repairs and is documented as a limit (`332d73e`).
    Checked at `332d73e`, load about 10: the exact pytest command gives 1485 passed on 3.10 and on 3.13, `dev/bin/release-checks` is green, and both commands of the job `python-3-9` pass with a local 3.9.
->>> 19. Push master and check the test run
+19. Push master and check the test run DONE 2026-12-27.
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
    Check: the four `test` cells and the job `python-3-9` are green on that commit. If `TestLargeCommandsFinish` is too slow in a cell, see the first risk of PRD 00027.
    Pushed 2026-12-27 at `d91297d`. Run 52112331800 failed: only `ubuntu-latest, 3.13` is green. No functional test failed (1485 passed in each cell).
-   - [ ] Make the job `python-3-9` find its Python: `ubuntu-latest` is now Ubuntu 26.04, and setup-python has no 3.9 for it.
+   - [x] Make the job `python-3-9` find its Python: `ubuntu-latest` is now Ubuntu 26.04, and setup-python has no 3.9 for it.
      Do: pin that job to an Ubuntu image that has 3.9 in the manifest of `actions/python-versions`.
-   - [ ] Make the timed tests independent of the machine speed.
+     Done in `8672829`: the job runs on `ubuntu-24.04`.
+   - [x] Make the timed tests independent of the machine speed.
      Why: 1 timed row fails on `ubuntu-latest, 3.10` (3.61 s, limit 3.5), 14 on `macos-26-intel, 3.13` and 20 on `macos-26-intel, 3.10` (up to 17.8 s, limit 5.0). On the Intel cells the dispatcher itself reaches its 4 s limit and blocks the call, so a higher limit in the test does not repair them.
      Files: `hooks/tests/test_scan_time.py`, `test_shell_read.py` and `test_shell_scan_linear.py`.
      Do: judge how the work grows with the size (option 2 of finding 1 in `audit-results/agoge-2026-12-27.md`), or compare with a reference measured on the same machine. Keep each shape, and keep a real check that a scan is not quadratic.
      Check: the new test fails on a scan that is made quadratic on purpose. Keep the 4 s limit of the dispatcher as it is.
-20. Release aegis with the B29 change
+     Done in `f089b62`: `test_scan_growth.py` compares the CPU time of one character at a quarter of the size and at the full size. All 60 timed rows are kept, and each one failed on a quadratic scan (checked on 3.13).
+     The whole-call tests run the dispatcher with a deadline of 60 s, in the test only.
+     Given up: these tests do not see a scan that is slower by a constant factor and still linear. The old limits in seconds did.
+   Result: run 52120486427 on `74a52de` is green in all five jobs (2026-12-27), after two pushes.
+   The first push (`f089b62`, run 52118008268) failed in one test on `macos-26-intel, 3.13`: a chain of 3000 `eval` words took more than the 5 s timeout of `test_gateguard_fact_force_eval.py`. `74a52de` judges its growth too, and that of the test of many substitutions in `test_block_force_push_regressions.py`.
+   Checked at `74a52de`, load 7 to 8: the exact pytest command gives 1489 passed on 3.10 and on 3.13, and `dev/bin/release-checks` is green.
+   No independent review read `f089b62` and `74a52de`. They change tests only.
+>>> 20. Release aegis with the B29 change
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash and Monitor call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
    The release also publishes the changes of steps 8, 10, 13, 14, 16 and 17, with the agent choices that step 8 and the two triage records name.
