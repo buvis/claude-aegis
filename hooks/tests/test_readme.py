@@ -1,7 +1,11 @@
 """The README hook table lists each check of hooks/dispatch.py with its tools."""
 
+import json
+import os
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -75,6 +79,27 @@ class TestReadmeListsEachCheck(unittest.TestCase):
 
     def test_real_readme_lists_each_routed_check_with_all_its_tools(self):
         self.assertEqual(missing_from_table(self.readme), [])
+
+    def test_names_the_tools_that_an_invalid_operator_pattern_blocks(self):
+        blocked = []
+        with tempfile.TemporaryDirectory() as folder:
+            env = {k: v for k, v in os.environ.items() if not k.startswith("BUVIS_")}
+            env |= {"GATEGUARD_BASH_EXTRA_DESTRUCTIVE": "(", "GATEGUARD_STATE_DIR": folder}
+            for tool in sorted(_routed_tools()["gateguard_fact_force"]):
+                tool_input = {"command": "ls", "file_path": f"{folder}/a.txt"}
+                result = subprocess.run(
+                    [sys.executable, dispatch.__file__],
+                    input=json.dumps({"tool_name": tool, "tool_input": tool_input}),
+                    capture_output=True,
+                    text=True,
+                    env=env,
+                )
+                if result.returncode == 2:
+                    self.assertIn("GATEGUARD_BASH_EXTRA_DESTRUCTIVE", result.stderr)
+                    blocked.append(tool)
+        self.assertEqual(len(blocked), 2, blocked)
+        sentence = f"(each {' and '.join(blocked)} call is then blocked until"
+        self.assertTrue(sentence in self.readme, sentence)
 
     def test_reports_the_one_check_whose_row_was_removed(self):
         for check in _routed_tools():
