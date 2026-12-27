@@ -41,6 +41,8 @@ Generated: 2026-06-09 (refreshed 2026-12-25 for batch 202612251012, PRD 00023 ca
 - Messages are pinned by `hooks/tests/test_deny_first_line.py`; hooks now fail closed via `dispatch.py` (the "fail-open" invariant below covers only empty or malformed stdin).
 - Related context: engram index refreshed; no query beyond the PRD's own text was needed (P8 builds on 00023-00029).
 
+- Resume 2026-12-27: task 1 of 7 done (187bf5f, nag_sweep_fix text and flags); tasks 2-7 pending. No open issues or PRs; latest CodeQL green; v0.5.0 latest.
+
 ## Key Invariants
 
 - **Hooks are fail-open.** Every hook returns `{}`/allow on empty or malformed stdin (see `_common.read_input`, which now also returns `{}` on a TTY). A bad payload must never block a valid tool call; gateguard additionally fails open on malformed-but-valid-JSON payloads and state-dir IO errors.

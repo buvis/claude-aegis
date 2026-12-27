@@ -755,3 +755,26 @@ Tess's assumptions, and how each was adjudicated in the main session:
 - Disabled wins when both flags are set; a blank `BUVIS_HOOK_DRY_RUN` counts as unset.
 - The CHANGELOG line names the hook id `nag_sweep_fix`.
 - Pat ran as native `autopilot:pat`: `sonnet-run.sh` cannot save its login to the Keychain here.
+
+### 2: preview limit
+
+- A non-string target goes through `str()` before the cut; reason line 1 is never cut; "character 200" means 0-based index 200.
+
+### 3: gateguard skill line
+
+- No test covers an empty MultiEdit list; "directly before" means no line between; a denial has exactly one Unattended line.
+- The CHANGELOG line landed with this task, not later (global changelog rule).
+
+### 4: denial texts
+
+- `ruff.toml` is the second `protect_config` row; line 2 pins only the BLOCKED prefix; the last heredoc line only needs to contain the policy.
+- The wording of the new Invisible Unicode section and its three-hook header are the implementor's own; line 1 appears exactly once.
+
+### 5: Write advice for a cat that writes
+
+- The append line is line 2, the rest is unchanged; `<` and bare `cat` keep Read; redirects of other commands are excluded; a `/dev` append adds no append line; `Redirect` is imported for annotation.
+
+### 6: README
+
+- "Documents" means `.md`, `.markdown`, `.txt`, `.rst`; the exemptions paragraph lists only the asked exemptions, not settings files, PRD folders or `GATEGUARD_EXEMPT_GLOBS`.
+- The preview limit applies to the five checks; the nag hook prints the full reminder. Files outside the allowlist were read, not changed.
