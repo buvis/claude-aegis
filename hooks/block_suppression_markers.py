@@ -266,6 +266,21 @@ def added_markers(old_text: str, new_text: str) -> list[tuple[str, int]]:
     return added
 
 
+def _build_report(additions: list[tuple[str, int, str]]) -> str:
+    lines = [
+        "Fix the cause of the warning and remove the marker, then retry.",
+        "BLOCKED: change adds lint/type-checker suppression markers.",
+        "",
+    ]
+    lines += [f"  + {label} (x{n}, in {where})" for label, n, where in additions]
+    lines += [
+        "",
+        "Policy: fix the root cause, don't silence warnings.",
+        "See aegis/rules/coding-style.md (Warnings section).",
+    ]
+    return "\n".join(lines)
+
+
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
@@ -308,18 +323,7 @@ def main() -> None:
     if not additions:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
-    lines = [
-        "Fix the cause of the warning and remove the marker, then retry.",
-        "BLOCKED: change adds lint/type-checker suppression markers.",
-        "",
-    ]
-    lines += [f"  + {label} (x{n}, in {where})" for label, n, where in additions]
-    lines += [
-        "",
-        "Policy: fix the root cause, don't silence warnings.",
-        "See aegis/rules/coding-style.md (Warnings section).",
-    ]
-    emit("block", "\n".join(lines), hook_id=_HOOK_ID, ctx=ctx)
+    emit("block", _build_report(additions), hook_id=_HOOK_ID, ctx=ctx)
 
 
 def run(payload: dict) -> tuple[int, str, str]:
