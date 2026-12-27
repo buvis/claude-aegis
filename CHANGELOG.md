@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **gateguard**: `git clean -fd`, `git restore` (also of one file, but not with only `--staged`), `git stash drop`, `git stash clear` and edits in a repository folder `tmp` now ask for facts; the system temporary directories and a safe `$TMPDIR` stay free. A Bash command costs one fact request for each distinct command text.
 - **block-invisible-unicode**: a large Edit or Write is now scanned much faster.
 - **aegis**: a command run through the Monitor tool now gets the redirect, force-push and gateguard checks, not only the poll-loop check.
+- **aegis**: the reminder after a fix commit has new text and now honors `BUVIS_DISABLED_HOOKS` (hook id `nag_sweep_fix`) and `BUVIS_HOOK_DRY_RUN`.
 
 ### Fixed
 
