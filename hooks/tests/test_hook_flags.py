@@ -264,5 +264,104 @@ class TestEmit(unittest.TestCase):
             )
 
 
+class TestPreviewIsShort(unittest.TestCase):
+    AT_LIMIT = "a" * 100 + "b" * 100
+    OVER_LIMIT = AT_LIMIT + "Z"
+
+    def emit_stderr(
+        self, decision: str, reason: str, ctx: dict, *, dry_run: bool = True
+    ) -> tuple[int, str]:
+        env = {"BUVIS_HOOK_DRY_RUN": "1"} if dry_run else {}
+        with patch.dict(os.environ, env, clear=True):
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as cm:
+                    hook_flags.emit(decision, reason, hook_id="some_hook", ctx=ctx)
+        return cm.exception.code, stderr.getvalue()
+
+    def test_preview_limit_is_200_characters(self) -> None:
+        self.assertEqual(hook_flags.PREVIEW_LIMIT, 200)
+
+    def test_shorten_keeps_text_up_to_the_limit(self) -> None:
+        for text in ("", "git status", "x" * 199, self.AT_LIMIT, "q\n" * 100):
+            with self.subTest(length=len(text)):
+                self.assertEqual(hook_flags.shorten(text), text)
+
+    def test_shorten_cuts_longer_text_and_reports_full_length(self) -> None:
+        self.assertEqual(
+            hook_flags.shorten(self.OVER_LIMIT),
+            f"{self.AT_LIMIT}... (201 characters)",
+        )
+        self.assertEqual(
+            hook_flags.shorten("c" * 200 + "d" * 150),
+            "c" * 200 + "... (350 characters)",
+        )
+
+    def test_dry_run_shows_target_of_200_characters_unchanged(self) -> None:
+        code, err = self.emit_stderr(
+            "block", "nope", {"tool": "Bash", "target": self.AT_LIMIT}
+        )
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            err,
+            "[DryRun] some_hook would block: nope "
+            f"(tool=Bash, target={self.AT_LIMIT})\n",
+        )
+
+    def test_dry_run_cuts_target_of_201_characters(self) -> None:
+        for decision in ("block", "allow"):
+            with self.subTest(decision=decision):
+                code, err = self.emit_stderr(
+                    decision, "why", {"tool": "Write", "target": self.OVER_LIMIT}
+                )
+                self.assertEqual(code, 0)
+                self.assertEqual(
+                    err,
+                    f"[DryRun] some_hook would {decision}: why (tool=Write, "
+                    f"target={self.AT_LIMIT}... (201 characters))\n",
+                )
+
+    def test_dry_run_limits_the_string_form_of_a_non_string_target(self) -> None:
+        target = ["e" * 300]
+        _, err = self.emit_stderr("block", "why", {"tool": "Edit", "target": target})
+        self.assertEqual(
+            err,
+            "[DryRun] some_hook would block: why (tool=Edit, "
+            f"target={str(target)[:200]}... ({len(str(target))} characters))\n",
+        )
+
+    def test_dry_run_prints_only_first_line_of_reason(self) -> None:
+        for decision, first in (("block", "BLOCKED: one"), ("allow", "fine: two")):
+            with self.subTest(decision=decision):
+                _, err = self.emit_stderr(
+                    decision,
+                    f'{first}\nGot: "secret"\n\nlast line',
+                    {"tool": "Bash", "target": "ls"},
+                )
+                self.assertEqual(
+                    err,
+                    f"[DryRun] some_hook would {decision}: {first} "
+                    "(tool=Bash, target=ls)\n",
+                )
+
+    def test_dry_run_does_not_cut_a_long_first_reason_line(self) -> None:
+        first = "r" * 250
+        _, err = self.emit_stderr("block", f"{first}\nmore", {})
+        self.assertEqual(
+            err, f"[DryRun] some_hook would block: {first} (tool=, target=)\n"
+        )
+
+    def test_real_block_prints_whole_reason_however_long(self) -> None:
+        reason = "r" * 250 + '\nGot: "subject"\nlast line'
+        code, err = self.emit_stderr(
+            "block",
+            reason,
+            {"tool": "Bash", "target": self.OVER_LIMIT},
+            dry_run=False,
+        )
+        self.assertEqual(code, 2)
+        self.assertEqual(err, f"{reason}\n")
+
+
 if __name__ == "__main__":
     unittest.main()

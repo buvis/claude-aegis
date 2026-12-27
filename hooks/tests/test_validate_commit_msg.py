@@ -192,6 +192,23 @@ class TestBlocks(unittest.TestCase):
         self.assertIn("tool=Bash", r.stderr)
         self.assertIn(f"target={cmd}", r.stderr)
 
+    def test_dry_run_preview_omits_text_past_command_character_200(self) -> None:
+        marker = "zqx-marker-7719"
+        head = 'git commit -m "Bad '
+        cmd = f'{head}{"a" * (200 - len(head))}{marker}"'
+        self.assertEqual(cmd.index(marker), 200)
+
+        # Control: the real block echoes the subject, so the marker can leak.
+        blocked = run_hook(cmd, env={"BUVIS_HOOK_DRY_RUN": ""})
+        self.assertEqual(blocked.returncode, 2)
+        self.assertIn(marker, blocked.stderr)
+
+        r = run_hook(cmd, env={"BUVIS_HOOK_DRY_RUN": "1"})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("[DryRun] validate_commit_msg would block:", r.stderr)
+        self.assertIn(f"target={cmd[:200]}... ({len(cmd)} characters))", r.stderr)
+        self.assertNotIn(marker, r.stderr)
+
 
 class TestHeredoc(unittest.TestCase):
     """Heredoc commit construction is forbidden outright (policy: plain -m)."""
