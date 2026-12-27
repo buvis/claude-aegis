@@ -126,12 +126,15 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Order: step 19 pushes, and the `test` cells are red without finding 1.
    Result: findings 1, 2, 3, 5, 8, 9 and 10 are repaired in `cbbd391..a71c56f` (7 commits). Findings 4, 6 and 7 are dropped. The minutes of the report hold each reason.
    Checked at `a71c56f`, load 4 to 5: the exact pytest command gives 1485 passed on 3.10 and on 3.13, `dev/bin/release-checks` is green, and both commands of the job `python-3-9` pass with a local 3.9.
->>> 18. Review the repairs of step 17 in a fresh session
+18. Review the repairs of step 17 in a fresh session DONE 2026-12-27.
    Do: read the minutes of `audit-results/agoge-2026-12-27.md`, then review `git diff cbbd391..a71c56f`. The session that wrote the repairs does not review them.
    Look first at `6ccfdb3`: it changes the coarse reader in `shell_scan.py` and `shell_records.py`, which each Bash guard uses. Then `0ef5ab7`: it lets commands pass that HEAD denied before.
    Check: each supported finding is repaired with a test, and the pytest command of step 17 is green again on 3.10 and 3.13.
    Order: before the push of step 19.
-19. Push master and check the test run
+   Record: `reviews/agoge-2026-12-27-review-1.md`. No critical or high finding, three medium.
+   Result: two findings are repaired with tests (`a9e8095`, `bd5f5b9`). The third is older than the repairs and is documented as a limit (`332d73e`).
+   Checked at `332d73e`, load about 10: the exact pytest command gives 1485 passed on 3.10 and on 3.13, `dev/bin/release-checks` is green, and both commands of the job `python-3-9` pass with a local 3.9.
+>>> 19. Push master and check the test run
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
    Check: the four `test` cells and the job `python-3-9` are green on that commit. If `TestLargeCommandsFinish` is too slow in a cell, see the first risk of PRD 00027.
