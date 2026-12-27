@@ -1,0 +1,156 @@
+{
+  "phase": "done",
+  "next_phase": "",
+  "schema_version": 1,
+  "batch": {
+    "id": "202612271015",
+    "mode": "autopilot",
+    "completed_prds": [
+      {
+        "filename": "00030-correct-messages-and-documents-v1.md",
+        "cycles": 1,
+        "autonomous_decisions": 4,
+        "escalated_decisions": 0,
+        "tasks_completed": 9,
+        "tasks_total": 9,
+        "lane": "full",
+        "lane_reason": "hook",
+        "lane_effective": "full",
+        "lane_escalated": null
+      }
+    ],
+    "plugin_versions": {
+      "aegis@buvis-plugins": "0.5.0",
+      "warden@buvis-plugins": "0.14.2"
+    },
+    "catchup_completed_at": "2026-12-27T09:40:00Z",
+    "catchup_head_sha": "4499b22f1708df373c152907c2d66c994597114f",
+    "parks_consecutive": 0
+  },
+  "prd_budget_since": "2026-12-27T09:13:23Z",
+  "prd": "00030-correct-messages-and-documents-v1.md",
+  "catchup_mode": "force",
+  "design_mode": "run",
+  "doubt_reviewer": "codex",
+  "consensus_engine": "legacy",
+  "session_model": "sonnet",
+  "rework_cap": 2,
+  "lane": "full",
+  "lane_reason": "hook",
+  "lane_effective": "full",
+  "catchup_probe": {
+    "batch_id": "202612271015",
+    "gh": "ok",
+    "engram": "ok",
+    "checked_at": "2026-12-27T09:13:36Z"
+  },
+  "design_doc": "docs/dev/project-management/designs/00030-correct-messages-and-documents-v1-design.md",
+  "autonomous_decisions": [
+    {
+      "issue": "Design approach for PRD 00030",
+      "action": "Edit messages in place; dry-run preview prints line 1 of the reason and 200 characters of the target; an appending cat also gets a use-Edit line",
+      "reason": "Smallest diff; the review showed a reason can echo command text and Write advice on append can overwrite a file. Design run 1 failed at its review ceiling; run 2 passed",
+      "cycle": 0,
+      "severity": "low"
+    },
+    {
+      "cycle": 1,
+      "issue": "The changelog adds four Changed entries where the design requires three. Merge the separate gateguard skill entry into the denial messages entry.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "cycle": 1,
+      "issue": "The reminder duplicates the hook identifier in the disabled check and preview. Define the required `_HOOK_ID = \"nag_sweep_fix\"` and use it in both places.",
+      "severity": "medium",
+      "action": "auto-fixed",
+      "reason": "fixed by review-close"
+    },
+    {
+      "issue": "Review 1: 18 of 20 findings (R3 to R20)",
+      "severity": "medium",
+      "cycle": 1,
+      "action": "Discarded, each with its reason in the ledger",
+      "reason": "R3 is excluded by task 3 and the design; R4 to R20 are single-voice medium or low; R10 to R13 are refuted by a unittest replay and R14 by a file check"
+    }
+  ],
+  "tasks": [],
+  "tasks_total": 0,
+  "work_start_sha": "76e781b795bbd8f5baf8a8c3df9989b64e2b3b48",
+  "repo_root": "/Users/bob/git/src/github.com/buvis/claude-aegis",
+  "tasks_completed": 0,
+  "contract_card": "step: PRD 00030 converged at cycle 1; tail sweep tasks 8 and 9 done; full gate green (1472 tests) at b3ff1f4.\ninvariants: do not reopen the review; no push (plan step 17). R3 to R20 are discarded in the ledger.\nnext: Phase 9 finalize (references/phase-done.md).",
+  "loop_entry": {
+    "entered_by": "loop",
+    "prd": "00030-correct-messages-and-documents-v1.md",
+    "result": {
+      "stop": null,
+      "detail": "",
+      "prd": "00030-correct-messages-and-documents-v1.md",
+      "source": "wip",
+      "parked": null,
+      "custody_pending": 0,
+      "lane_effective": "full",
+      "catchup": "full",
+      "design": "reuse",
+      "resume_target": "/work continues at first non-completed task 2",
+      "batch": "open"
+    }
+  },
+  "codex_probe": {
+    "batch_id": "202612271015",
+    "verdict": "unhealthy",
+    "backend": "codex",
+    "detail": "probe file not written: codex exec denied by nested sandbox",
+    "checked_at": "2026-12-27T09:37:00Z",
+    "hook_doctor": "stale: 6 targets"
+  },
+  "qwen_preflight": {
+    "batch_id": "202612271015",
+    "verdict": "endpoint_unreachable",
+    "detail": "no llama-server responding",
+    "checked_at": "2026-12-27T09:40:00Z"
+  },
+  "cycle": 1,
+  "review_lenses": {
+    "consensus": "done",
+    "blind": "done",
+    "doubt": "done",
+    "ui": "failed",
+    "fable": "lost"
+  },
+  "doubts_rubric_verdicts": [
+    {
+      "rule_id": "D1",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D2",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D3",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D4",
+      "verdict": "pass"
+    },
+    {
+      "rule_id": "D5",
+      "verdict": "pass"
+    }
+  ],
+  "applied_review_batches": [
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00030-correct-messages-and-documents-v1-review-1.md::decision-gate",
+    "/Users/bob/git/src/github.com/buvis/claude-aegis/docs/dev/project-management/reviews/00030-correct-messages-and-documents-v1-review-1.md::tail-sweep"
+  ],
+  "rework_task_ids": [
+    "8",
+    "9"
+  ],
+  "phases_completed": [
+    "review"
+  ]
+}

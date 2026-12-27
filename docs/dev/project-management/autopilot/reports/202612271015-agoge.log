@@ -1,0 +1,34 @@
+Done. The agoge QA run on aegis is complete (repo `buvis/claude-aegis`, branch `master`, HEAD `7c24371`, unattended).
+
+**Do not push master yet (plan step 17).** The exact CI test command fails on Python 3.10 and 3.13, so the four `test` cells cannot be green.
+
+**Findings:** 10, all verified by running the hooks or the test command: 1 high, 4 medium, 5 low.
+
+| # | Severity | Finding |
+|---|---|---|
+| 1 | High | The CI command stops at collection. After that repair, timed tests still fail. |
+| 2 | Medium | In a command with an array or function, `git -C "$(...)" reset --hard` runs with no question. Sign-offs pass too. |
+| 3 | Medium | A command with an array that only reads `docs/dev/tmp/` is blocked with a false reason. 0.5.0 allowed it. |
+| 4 | Medium | Your own destructive pattern does not ask when the command is quoted or split over two lines. |
+| 5 | Medium | A new linter config is refused with "leave mypy.ini as it is", but no such file exists. |
+| 6-10 | Low | A locale gap in the invisible-character guard, one misleading commit denial, and three documentation errors. |
+
+**Verification**
+- I replayed the main cases of all 10 findings on fresh copies of HEAD and 0.5.0. All gave the same result.
+- The run left the target unchanged, apart from the refreshed profile and the report files.
+- Four lanes and the CI check ran on macOS arm64 only. GitHub, Linux, Intel macOS and a real Claude Code host were not run.
+- The session guards refused some probe commands. The report lists what was not covered.
+- judy (browser) did not run, because this repo has no browser surface.
+- trudy (security) ran on your `--authorized autoclaude-drain`. The profile still says `not asserted`.
+
+**Decisions**
+- Decided: no tests written. Why: the tree already had uncommitted loop files. Undo: not needed.
+- Decided: report, sidecar and profile committed locally as `aa49e72`, not pushed. Why: the last run did the same. Undo: `git revert aa49e72`.
+
+Warden refused the removal of six scratch folders (`agoge-*` in the system temp directory). They hold only copies and logs.
+
+**Call to action**
+- `Required`: you, in this order.
+  1. Do not push master before finding 1 is repaired.
+  2. Run `/run-agoge --resume docs/dev/project-management/audit-results/agoge-2026-12-27.md`. It shows each finding with its options and records your decisions.
+- `Follow-up`: all 10 findings are open in `docs/dev/project-management/audit-results/agoge-2026-12-27.md`. Finding 1 blocks the current plan step, `17. Push master and check the test run`.
