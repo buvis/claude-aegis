@@ -25,11 +25,17 @@ _WORKING_DIR = re.compile(WORKING_DIR_RE, re.IGNORECASE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
 # Quotes, backslashes and line continuations, which are taken out of an unread text.
 _QUOTING = re.compile(r"""\\\n|["'\\]""")
-# One part of a word there. A substitution may hold blanks and one more pair of
-# parentheses. A backtick with a blank behind it opens no substitution.
-_WORD_PART = (
-    r"\$\([^()]*(?:\([^()]*\)[^()]*)*\)|`(?=\S)[^`]*`|[^\s;&|()<>`$]+|[`$]"
-)
+
+
+def _parentheses(depth: int) -> str:
+    """A pattern for a pair of parentheses with up to `depth` pairs nested in it."""
+    nested = rf"(?:{_parentheses(depth - 1)}[^()]*)*" if depth else ""
+    return rf"\([^()]*{nested}\)"
+
+
+# One part of a word there. A substitution may hold blanks and nested ones. A
+# backtick with a blank behind it opens no substitution.
+_WORD_PART = rf"\${_parentheses(3)}|`(?=\S)[^`]*`|[^\s;&|()<>`$]+|[`$]"
 _REDIRECT_TARGET = re.compile(rf">>?[|&]?[ \t]*((?:{_WORD_PART})*)")
 _TEE_ARGUMENTS = re.compile(rf"\btee\b((?:{_WORD_PART}|[ \t>])*)")
 
