@@ -177,6 +177,24 @@ def has_ruff_section(file_path: str) -> bool:
         directory = parent
 
 
+def _denial(basename: str, *, is_new: bool, hides_section: bool) -> str:
+    if is_new:
+        step = f"Continue without {basename}. If the project needs it, ask the user to add it."
+        if hides_section:
+            step = "Set target-version in the [tool.ruff] section of pyproject.toml instead."
+        reason = f"creating {basename} is not allowed. Only the user adds a linter/formatter config."
+    else:
+        step = f"Fix the source code and leave {basename} as it is."
+        reason = (
+            f"editing {basename} is not allowed. "
+            "Fix the source code instead of weakening linter/formatter config."
+        )
+    return (
+        f"{step}\nBLOCKED: {reason}\n"
+        "Policy: aegis/rules/coding-style.md (Linter Configs section)."
+    )
+
+
 def main() -> None:
     if is_disabled(_HOOK_ID):
         allow()
@@ -188,24 +206,19 @@ def main() -> None:
     if not file_path:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     basename = os.path.basename(file_path)
-    if (
+    is_new = not os.path.exists(file_path)
+    is_pin = (
         basename.casefold() in RUFF_CONFIGS
         and not os.path.islink(file_path)
         and only_version_pin(file_path, tool_input)
-        # A new ruff file, even an empty one, replaces the project's ruff section.
-        and (os.path.exists(file_path) or not has_ruff_section(file_path))
-    ):
+    )
+    # A new ruff file, even an empty one, replaces the project's ruff section.
+    hides_section = is_pin and is_new and has_ruff_section(file_path)
+    if is_pin and not hides_section:
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
     if protected_name(file_path):
-        emit(
-            "block",
-            f"Fix the source code and leave {basename} as it is.\n"
-            f"BLOCKED: editing {basename} is not allowed. "
-            "Fix the source code instead of weakening linter/formatter config.\n"
-            "Policy: aegis/rules/coding-style.md (Linter Configs section).",
-            hook_id=_HOOK_ID,
-            ctx=ctx,
-        )
+        reason = _denial(basename, is_new=is_new, hides_section=hides_section)
+        emit("block", reason, hook_id=_HOOK_ID, ctx=ctx)
     emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
 

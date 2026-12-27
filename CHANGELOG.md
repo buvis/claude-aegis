@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **protect-config**: a linter config is now protected also in another letter case or through a link, and more config names of the tools are protected. A new `ruff.toml` below a `pyproject.toml` with a `[tool.ruff]` section is denied.
+- **protect-config**: the denial of a config file that does not exist yet now says to continue without it or to ask the user; before, it said to fix the source code.
 - **block-invisible-unicode**: more invisible characters are now denied, among them U+00AD, U+061C, U+200E, U+200F and U+FFF9 to U+FFFB.
 - **block-suppression-markers**: more forms that the linters accept are now blocked, among them `NOQA` in any letter case, `ruff: ignore[...]` (also with a space before the bracket), adjacent `noqa` codes (`E501F401`), a block-comment `biome-ignore`, `@ts-ignore` inside a block comment, Rust `expect(...)` and Kotlin `@Suppress`. A marker that now covers more codes than before is blocked too, also when the number of markers stays the same (for example `noqa: E501` widened to a bare `noqa`).
 - **aegis**: the hooks now start when the plugin path holds a space; before, each edit, Bash and Monitor call was blocked.

@@ -505,6 +505,66 @@ class TestNamesOfEachTool(unittest.TestCase):
 
 
 RUFF_SECTION_TEXT = '[tool.ruff]\nselect = ["ALL"]\n'
+POLICY = "Policy: aegis/rules/coding-style.md (Linter Configs section)."
+
+
+class TestRecoveryStep(unittest.TestCase):
+    """The first line of a denial names a step that the agent can take."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+
+    def deny_lines(self, payload: dict) -> list[str]:
+        code, out, err = protect_config.run(payload)
+        self.assertEqual((code, out), (2, ""))
+        return err.splitlines()
+
+    def test_an_existing_config_stays_and_the_source_code_is_fixed(self) -> None:
+        for name in ("mypy.ini", "ruff.toml"):
+            path = self.root / name
+            path.write_text("x = 1\n")
+            for payload in (edit_payload(str(path)), write_payload(str(path), VERSION_PIN)):
+                with self.subTest(name=name, tool=payload["tool_name"]):
+                    self.assertEqual(
+                        self.deny_lines(payload),
+                        [
+                            f"Fix the source code and leave {name} as it is.",
+                            f"BLOCKED: editing {name} is not allowed. "
+                            "Fix the source code instead of weakening linter/formatter config.",
+                            POLICY,
+                        ],
+                    )
+
+    def test_a_new_config_is_left_to_the_user(self) -> None:
+        (self.root / "link.ini").symlink_to("mypy.ini")
+        for name in ("mypy.ini", ".golangci.yml", "new/ruff.toml", "link.ini"):
+            path, given = str(self.root / name), os.path.basename(name)
+            for payload in (edit_payload(path), write_payload(path, "strict = true\n")):
+                with self.subTest(name=name, tool=payload["tool_name"]):
+                    self.assertEqual(
+                        self.deny_lines(payload),
+                        [
+                            f"Continue without {given}. If the project needs it, ask the user to add it.",
+                            f"BLOCKED: creating {given} is not allowed. "
+                            "Only the user adds a linter/formatter config.",
+                            POLICY,
+                        ],
+                    )
+
+    def test_a_version_pin_goes_into_the_ruff_section_that_is_there(self) -> None:
+        (self.root / "pyproject.toml").write_text(RUFF_SECTION_TEXT)
+        path = str(self.root / "ruff.toml")
+        lines = self.deny_lines(write_payload(path, VERSION_PIN))
+        self.assertEqual(
+            lines[0], "Set target-version in the [tool.ruff] section of pyproject.toml instead."
+        )
+        self.assertTrue(lines[1].startswith("BLOCKED: creating ruff.toml is not allowed."))
+        self.assertEqual(lines[-1], POLICY)
+        # Any other setting is no version pin.
+        lines = self.deny_lines(write_payload(path, "line-length = 500\n"))
+        self.assertTrue(lines[0].startswith("Continue without ruff.toml."))
 
 
 class TestRuffSectionOfAProject(unittest.TestCase):

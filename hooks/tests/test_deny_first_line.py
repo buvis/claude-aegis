@@ -47,6 +47,7 @@ _TRAILER = "Remove the trailer or the generated-by text and commit again."
 _HEREDOC = 'Commit again with a single-line `git commit -m "<message>"`.'
 _MARKER = "Fix the cause of the warning and remove the marker, then retry."
 _INVISIBLE = "Remove the invisible characters and retry."
+_NEW_CONFIG = "Continue without {}. If the project needs it, ask the user to add it."
 
 _TOOLS = "aegis/rules/tools.md"
 _DOCS = "aegis/rules/working-documents.md"
@@ -91,8 +92,8 @@ FIXTURES = [
     _bash(16, "validate_commit_msg.py", 'git commit -m "feat(x): add a thing."', _PERIOD, _COMMIT),
     _bash(17, "validate_commit_msg.py", 'git commit -m "feat(x): add a thing" -m "Co-Authored-By: A <a@b.c>"', _TRAILER, _COMMIT),
     _bash(18, "validate_commit_msg.py", _HEREDOC_COMMIT, _HEREDOC, _COMMIT),
-    (19, "protect_config.py", "Edit", _edit("/proj/biome.json"), 2, "Fix the source code and leave biome.json as it is.", _LINTER),
-    (20, "protect_config.py", "Write", {"file_path": "/proj/web/ruff.toml", "content": "x"}, 2, "Fix the source code and leave ruff.toml as it is.", _LINTER),
+    (19, "protect_config.py", "Edit", _edit("/proj/biome.json"), 2, _NEW_CONFIG.format("biome.json"), _LINTER),
+    (20, "protect_config.py", "Write", {"file_path": "/proj/web/ruff.toml", "content": "x"}, 2, _NEW_CONFIG.format("ruff.toml"), _LINTER),
     (21, "block_suppression_markers.py", "Edit", _edit("/proj/mod.py", _SUPPRESSION), 2, _MARKER, _WARNINGS),
     (22, "block_invisible_unicode.py", "Write", {"file_path": "/proj/a.txt", "content": _ZERO_WIDTH}, 2, _INVISIBLE, _UNICODE),
     _bash(23, "prefer_tools.py", "cat > a", "Use the Write tool to create the file.", _TOOLS),
@@ -112,8 +113,8 @@ NEW_LAYOUT = {
     16: ("BLOCKED: commit message must not end with a period.", 'Got: "feat(x): add a thing."', _COMMIT_LAST),
     17: ("BLOCKED: commit message contains forbidden boilerplate", "Policy: do not include generated-by or co-authored-by trailers.", _COMMIT_LAST),
     18: ("BLOCKED: heredoc commit construction is not allowed.", f"Policy: {_COMMIT}.", None),
-    19: ("BLOCKED: editing biome.json is not allowed.", "weakening linter/formatter config", _LINTER_LAST),
-    20: ("BLOCKED: editing ruff.toml is not allowed.", "weakening linter/formatter config", _LINTER_LAST),
+    19: ("BLOCKED: creating biome.json is not allowed.", "Only the user adds a linter/formatter config.", _LINTER_LAST),
+    20: ("BLOCKED: creating ruff.toml is not allowed.", "Only the user adds a linter/formatter config.", _LINTER_LAST),
     21: ("BLOCKED: change adds lint/type-checker suppression markers.", "(x1, in Edit)", f"See {_WARNINGS}."),
     22: ("BLOCKED: content contains invisible/format Unicode code points.", "  U+200B ZERO WIDTH SPACE at line 1", f"Policy: {_UNICODE}."),
 }
