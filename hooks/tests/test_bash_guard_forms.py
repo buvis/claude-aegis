@@ -284,6 +284,8 @@ class TestCommitForms(unittest.TestCase):
         ("printed, folder from a substitution", 'f=(a); echo "git -C $(pwd) commit -s"'),
         # Accepted loss: the coarse reading cuts the commit at the parenthesis.
         ("coarse sign-off behind a scope", 'f=(a); git commit -m "fix(core): a" -s'),
+        # Accepted loss: it takes the `B` of the quoted value for the subcommand.
+        ("coarse, quoted blank in an option", 'f=(a); git -c user.name="A B" commit -m "Bad"'),
     ]
 
     # (subtest name, words after `commit`, message values)
