@@ -22,7 +22,7 @@ from lib.hook_flags import is_disabled, is_dry_run
 from shell_parse import git_calls, read_commands
 
 _HOOK_ID = "nag_sweep_fix"
-COMMIT_LINE_RE =re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
+COMMIT_LINE_RE = re.compile(r"^\[[^\]\n]*? ([0-9a-f]{4,40})\] (.+)$")
 FIX_SUBJECT_RE = re.compile(r"^fix(\([a-zA-Z0-9_./-]+\))?!?: ")
 
 
