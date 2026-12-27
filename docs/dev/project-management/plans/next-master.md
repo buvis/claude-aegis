@@ -138,6 +138,14 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Why: the loop did not push after the second batch (step 6). The job `python-3-9` of PRD 00024 runs only on GitHub.
    Do: `git push origin master`. The last commit of the push must not hold `[skip ci]`, or GitHub starts no run.
    Check: the four `test` cells and the job `python-3-9` are green on that commit. If `TestLargeCommandsFinish` is too slow in a cell, see the first risk of PRD 00027.
+   Pushed 2026-12-27 at `d91297d`. Run 52112331800 failed: only `ubuntu-latest, 3.13` is green. No functional test failed (1485 passed in each cell).
+   - [ ] Make the job `python-3-9` find its Python: `ubuntu-latest` is now Ubuntu 26.04, and setup-python has no 3.9 for it.
+     Do: pin that job to an Ubuntu image that has 3.9 in the manifest of `actions/python-versions`.
+   - [ ] Make the timed tests independent of the machine speed.
+     Why: 1 timed row fails on `ubuntu-latest, 3.10` (3.61 s, limit 3.5), 14 on `macos-26-intel, 3.13` and 20 on `macos-26-intel, 3.10` (up to 17.8 s, limit 5.0). On the Intel cells the dispatcher itself reaches its 4 s limit and blocks the call, so a higher limit in the test does not repair them.
+     Files: `hooks/tests/test_scan_time.py`, `test_shell_read.py` and `test_shell_scan_linear.py`.
+     Do: judge how the work grows with the size (option 2 of finding 1 in `audit-results/agoge-2026-12-27.md`), or compare with a reference measured on the same machine. Keep each shape, and keep a real check that a scan is not quadratic.
+     Check: the new test fails on a scan that is made quadratic on purpose. Keep the 4 s limit of the dispatcher as it is.
 20. Release aegis with the B29 change
    `[Unreleased]` holds one breaking change since 2026-12-22 (`e7a39e6`): a `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` value that is not a valid pattern blocks each Bash and Monitor call. Before, gateguard ignored the value.
    A Claude session chose the block, not the owner. The owner can reverse it before the release. Record: `reviews/agoge-2026-12-14-triage.md`, paragraph "B29", with the review of the change (7 items).
