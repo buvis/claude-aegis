@@ -20,6 +20,11 @@ OBSERVED = (
     'prev=$cur; sleep 5; done'
 )
 
+STEP = "Wait for the completion notification of the background task, then Read its output file."
+NO_LOOP = "A background task sends a notification when it completes; no loop is needed."
+# Built at run time so a search for the retired tool name finds nothing here.
+RETIRED_TOOL = "Task" + "Output"
+
 
 def run_hook(cmd: str | None) -> subprocess.CompletedProcess[str]:
     if cmd is None:
@@ -39,7 +44,14 @@ class TestBlocks(unittest.TestCase):
     def test_blocks_observed_byte_stability_loop(self) -> None:
         r = run_hook(OBSERVED)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("TaskOutput", r.stderr)
+        self.assertIn(STEP, r.stderr)
+
+    def test_block_message_says_no_loop_is_needed_and_names_no_retired_tool(self) -> None:
+        r = run_hook(OBSERVED)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn(NO_LOOP, r.stderr)
+        self.assertNotIn(RETIRED_TOOL, r.stderr)
+        self.assertNotIn(RETIRED_TOOL, block_poll_loops.__doc__)
 
     def test_blocks_size_poll_with_break(self) -> None:
         # A size poll that breaks on stability is the real antipattern.
@@ -65,7 +77,7 @@ class TestBlocks(unittest.TestCase):
         )
         r = run_hook(cmd)
         self.assertEqual(r.returncode, 2)
-        self.assertIn("TaskOutput", r.stderr)
+        self.assertIn(STEP, r.stderr)
 
     def test_blocks_until_pgrep_loop(self) -> None:
         r = run_hook('until [ -z "$(pgrep -f codex-run.sh)" ]; do sleep 3; done')
@@ -242,7 +254,7 @@ class TestRunParity(unittest.TestCase):
         code, out, err = block_poll_loops.run(tool_payload("Bash", OBSERVED))
         self.assertEqual(code, 2)
         self.assertEqual(out, "")
-        self.assertIn("TaskOutput", err)
+        self.assertEqual(err.splitlines()[0], STEP)
 
 
 if __name__ == "__main__":

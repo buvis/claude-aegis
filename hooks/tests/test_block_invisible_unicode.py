@@ -292,7 +292,8 @@ class TestLineNumber(unittest.TestCase):
 
 HOOK = Path(__file__).resolve().parents[1] / "block_invisible_unicode.py"
 HEADER = "BLOCKED: content contains invisible/format Unicode code points."
-FOOTER = "Remove the invisible characters and retry."
+STEP = "Remove the invisible characters and retry."
+POLICY = "Policy: aegis/rules/coding-style.md (Invisible Unicode section)."
 TAG_A = chr(0xE0041)
 ZWSP = chr(0x200B)
 BOM = chr(0xFEFF)
@@ -357,7 +358,7 @@ class TestFormatReport(unittest.TestCase):
         got = biu._format_report(text, [biu.Violation(0x200B, 3)])
         self.assertEqual(
             got,
-            "\n".join([HEADER, "", "  U+200B ZERO WIDTH SPACE at line 2", "", FOOTER]),
+            "\n".join([STEP, HEADER, "", "  U+200B ZERO WIDTH SPACE at line 2", "", POLICY]),
         )
 
     def test_lists_every_violation_in_order_with_own_line_number(self) -> None:
@@ -368,13 +369,14 @@ class TestFormatReport(unittest.TestCase):
             got,
             "\n".join(
                 [
+                    STEP,
                     HEADER,
                     "",
                     "  U+200B ZERO WIDTH SPACE at line 1",
                     "  U+2060 WORD JOINER at line 2",
                     "  U+3164 HANGUL FILLER at line 4",
                     "",
-                    FOOTER,
+                    POLICY,
                 ]
             ),
         )
@@ -394,7 +396,7 @@ class TestFormatReport(unittest.TestCase):
 
     def test_violation_line_starts_with_exactly_two_spaces(self) -> None:
         got = biu._format_report(ZWSP, [biu.Violation(0x200B, 0)])
-        line = got.split("\n")[2]
+        line = got.split("\n")[3]
         self.assertTrue(line.startswith("  U+"))
 
 
@@ -439,7 +441,7 @@ class TestMainWrite(unittest.TestCase):
         r = run_hook(write(ZWSP))
         self.assertEqual(
             r.stderr.rstrip("\n"),
-            "\n".join([HEADER, "", "  U+200B ZERO WIDTH SPACE at line 1", "", FOOTER]),
+            "\n".join([STEP, HEADER, "", "  U+200B ZERO WIDTH SPACE at line 1", "", POLICY]),
         )
 
     def test_allows_leading_bom_in_new_file_content(self) -> None:
@@ -692,10 +694,12 @@ class TestReportCapFormatter(unittest.TestCase):
         self.assertEqual(len(violation_lines(report)), 10)
         self.assertIn("  ... and 1 more", report.split("\n"))
 
-    def test_capped_report_still_ends_with_footer(self) -> None:
+    def test_capped_report_starts_with_step_once_and_ends_with_policy(self) -> None:
         text = tag_text(50)
         report = biu._format_report(text, biu.find_violations(text, bom_exempt=False))
-        self.assertEqual(report.split("\n")[-1], FOOTER)
+        lines = report.split("\n")
+        self.assertEqual((lines[0], lines[1], lines[-1]), (STEP, HEADER, POLICY))
+        self.assertEqual(lines.count(STEP), 1)
 
 
 class TestReportCapHook(unittest.TestCase):
@@ -706,7 +710,8 @@ class TestReportCapHook(unittest.TestCase):
         lines = r.stderr.rstrip("\n").split("\n")
         self.assertEqual(len(violation_lines(r.stderr)), 10)
         self.assertIn("  ... and 40 more", lines)
-        self.assertEqual(lines[-1], FOOTER)
+        self.assertEqual((lines[0], lines[1], lines[-1]), (STEP, HEADER, POLICY))
+        self.assertEqual(lines.count(STEP), 1)
 
     def test_hook_shows_first_ten_violations_by_line_number(self) -> None:
         r = run_hook(write(tag_text(50)))
