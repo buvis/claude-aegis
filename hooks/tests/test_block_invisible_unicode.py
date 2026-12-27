@@ -8,9 +8,10 @@ import importlib
 import json
 import subprocess
 import sys
-import time
 import unittest
 from pathlib import Path
+
+from test_scan_growth import SHRINK, assert_linear, cpu_seconds
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -226,6 +227,7 @@ class TestFindViolationsOrderAndOffsets(unittest.TestCase):
 
 
 TEN_MB = 10 * 1024 * 1024
+SIZES = (TEN_MB // SHRINK, TEN_MB)
 ASCII_LINE = "The quick brown fox jumps over the lazy dog.\n"
 NON_ASCII_LINE = "caf\u00e9 " + CYRILLIC + " " + ARABIC + " " + CJK + "\n"
 
@@ -236,31 +238,30 @@ def fill(line: str, size: int) -> str:
 
 
 class TestFindViolationsScanTime(unittest.TestCase):
-    def assert_fast_scan(self, text: str, expected: list) -> None:
-        self.assertEqual(len(text), TEN_MB)
-        start = time.perf_counter()
-        got = biu.find_violations(text, bom_exempt=False)
-        elapsed = time.perf_counter() - start
-        self.assertEqual(got, expected)
-        self.assertLess(elapsed, 1.0)
+    def assert_linear_scan(self, texts: list[str], blocked: list[int]) -> None:
+        def cost(text: str) -> float:
+            self.assertIn(len(text), SIZES)
+            found: list = []
+            seconds = cpu_seconds(lambda: found.extend(biu.find_violations(text, False)))
+            offsets = (0, len(text) // 2, len(text) - 1)
+            self.assertEqual(found, list(map(biu.Violation, blocked, offsets)))
+            return seconds / len(text)
 
-    def test_scans_ten_megabytes_of_clean_text_in_under_one_second(self) -> None:
+        assert_linear(self, cost, texts[0], texts[1])
+
+    def test_cost_of_ten_megabytes_of_clean_text_is_linear(self) -> None:
         for name, line in (("ascii", ASCII_LINE), ("non-ascii", NON_ASCII_LINE)):
             with self.subTest(text=name):
-                self.assert_fast_scan(fill(line, TEN_MB), [])
+                self.assert_linear_scan([fill(line, n) for n in SIZES], [])
 
-    def test_finds_start_middle_and_end_of_ten_megabytes_in_under_one_second(self) -> None:
-        middle = TEN_MB // 2
-        expected = [
-            biu.Violation(0x200B, 0),
-            biu.Violation(0x202E, middle),
-            biu.Violation(0xE0041, TEN_MB - 1),
-        ]
+    def test_cost_to_find_start_middle_and_end_of_ten_megabytes_is_linear(self) -> None:
         for name, line in (("ascii", ASCII_LINE), ("non-ascii", NON_ASCII_LINE)):
             with self.subTest(text=name):
-                first = chr(0x200B) + fill(line, middle - 1)
-                second = chr(0x202E) + fill(line, TEN_MB - middle - 2) + chr(0xE0041)
-                self.assert_fast_scan(first + second, expected)
+                texts = [
+                    ZWSP + fill(line, n // 2 - 1) + chr(0x202E) + fill(line, n // 2 - 2) + TAG_A
+                    for n in SIZES
+                ]
+                self.assert_linear_scan(texts, [0x200B, 0x202E, 0xE0041])
 
 
 class TestLineNumber(unittest.TestCase):

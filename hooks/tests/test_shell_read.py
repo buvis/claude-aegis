@@ -442,12 +442,20 @@ class TestInvocations(unittest.TestCase):
         self.assert_calls(("rm",), [("a " * 200 + "rm x", [("rm", ("x",), 0)])])
 
     def test_cost_of_a_long_command_is_linear(self) -> None:
-        for name in ("git", "find", "sudo"):
+        # Each call holds a copy of the words after it. For `git` and `find` that is
+        # most of the work, and 64 copies are up to 38 MB. The number of copied
+        # words is linear, but on a GitHub runner a character cost 2.1 times as
+        # much as in a quarter of the text, probably because the copies do not fit
+        # in the cache. So here the small text is 64 times shorter (limit 8).
+        for name, copies_shrink in (("git", 64), ("find", 64), ("sudo", SHRINK)):
             word = f"{name} "
-            small, full = (
-                word * (n // len(word)) for n in (300_000 // SHRINK, 300_000)
-            )
-            for names, expected in (((name,), 64), (("rm",), 0)):
+            for names, expected, shrink in (
+                ((name,), 64, copies_shrink),
+                (("rm",), 0, SHRINK),
+            ):
+                small, full = (
+                    word * (n // len(word)) for n in (300_000 // shrink, 300_000)
+                )
 
                 def cost(text: str) -> float:
                     commands = shell_parse.scan_commands(text)

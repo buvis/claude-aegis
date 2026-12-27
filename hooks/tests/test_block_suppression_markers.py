@@ -30,7 +30,7 @@ def marker(rest: str, lead: str = "#") -> str:
 
 
 def run_hook(
-    payload: dict | str | None, env: dict[str, str] | None = None
+    payload: dict | str | None, env: dict[str, str] | None = None, timeout: float = 5
 ) -> subprocess.CompletedProcess[str]:
     if payload is None:
         stdin = ""
@@ -46,7 +46,7 @@ def run_hook(
         input=stdin,
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=timeout,
         env=run_env,
     )
 

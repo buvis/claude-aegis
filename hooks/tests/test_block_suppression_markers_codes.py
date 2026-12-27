@@ -37,6 +37,12 @@ from test_block_suppression_markers import (
     verdict,
     write_payload,
 )
+from test_scan_growth import (
+    SHRINK,
+    STALL_SECONDS,
+    assert_linear,
+    children_cpu_seconds,
+)
 
 NOQA_FORMS = ((NOQA, " noqa: "), (FILE_NOQA, " ruff: noqa: "))
 
@@ -319,7 +325,16 @@ class TestCodesOfAMarker(VerdictCase):
                 path.write_text(old, encoding="utf-8")
                 self.assertEqual(verdict(write_payload(str(path), new)), expected)
 
-    def test_ten_thousand_markers_on_one_line_end_in_time(self) -> None:
+    def test_cost_of_ten_thousand_markers_on_one_line_is_linear(self) -> None:
+        def cost(line: str) -> float:
+            payload = edit(line if has_old else "", line + form)
+            before = children_cpu_seconds()
+            r = run_hook(payload, timeout=STALL_SECONDS)
+            seconds = children_cpu_seconds() - before
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("BLOCKED", r.stderr)
+            return seconds / len(line)
+
         forms = [
             marker(" noqa "),
             nosec(" assert_used "),
@@ -327,13 +342,10 @@ class TestCodesOfAMarker(VerdictCase):
             java("( "),
         ]
         for form in forms:
-            line = form * 10_000
-            for old in ("", line):
-                with self.subTest(form=form, old=len(old)):
-                    # run_hook stops the hook after 5 seconds.
-                    r = run_hook(edit(old, line + form))
-                    self.assertEqual(r.returncode, 2, r.stderr)
-                    self.assertIn("BLOCKED", r.stderr)
+            small, full = (form * n for n in (10_000 // SHRINK, 10_000))
+            for has_old in (False, True):
+                with self.subTest(form=form, has_old=has_old):
+                    assert_linear(self, cost, small, full)
 
 
 class TestRuffSpaceBeforeBracket(VerdictCase):

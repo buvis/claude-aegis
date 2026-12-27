@@ -7,19 +7,21 @@ cost of one character.
 """
 
 import gc
+import math
 import resource
 import time
 import unittest
+import warnings
 from collections.abc import Callable
 
 # The small text of a shape is this many times shorter than the full one.
 SHRINK = 4
-# Linear work costs the same for each character at both sizes. Quadratic work
-# costs SHRINK times as much at the full size. The limit is between the two.
-MAX_SLOWDOWN = 2.0
 # Other work on the machine only adds time, so the lowest cost of some runs is
-# the true one.
+# the true one. A measurement that is too high is repeated before it counts.
 ATTEMPTS = 5
+# A growth above this share of the limit gives a warning, which pytest also
+# prints for a green run: the next machine may be over the limit.
+CLOSE = 0.75
 # Stops a process that hangs. It is no limit on the speed of a scan.
 STALL_SECONDS = 60
 
@@ -54,18 +56,24 @@ def assert_linear(
     """Fail `test` when a character of `full` costs far more than one of `small`.
 
     `cost` runs the work on a text and returns the time for each character that
-    the work reads.
+    the work reads. For linear work that time is the same at both sizes. For
+    quadratic work it grows as much as the text. The limit is the middle of the
+    two factors, so texts that are further apart give more room on both sides.
     """
+    limit = math.sqrt(len(full) / len(small))
     low_small = low_full = float("inf")
     for _ in range(ATTEMPTS):
         low_small = min(low_small, cost(small), cost(small))
         low_full = min(low_full, cost(full))
-        if low_full <= MAX_SLOWDOWN * low_small:
+        if low_full <= CLOSE * limit * low_small:
             return
-    test.fail(
-        f"not linear: a character costs {low_full / low_small:.2f} times as much in "
-        f"{len(full)} characters as in {len(small)}, limit {MAX_SLOWDOWN}",
+    growth = (
+        f"a character costs {low_full / low_small:.2f} times as much in {len(full)} "
+        f"characters as in {len(small)}, limit {limit:.2f}, text {full[:24]!r}"
     )
+    if low_full > limit * low_small:
+        test.fail(f"not linear: {growth}")
+    warnings.warn(f"close to the limit: {growth}", stacklevel=2)
 
 
 class TestAssertLinear(unittest.TestCase):
@@ -102,6 +110,25 @@ class TestAssertLinear(unittest.TestCase):
     def test_one_slow_run_does_not_fail_linear_work(self) -> None:
         costs = iter([1.0, 1.0, 9.0, 1.0, 1.0, 1.0])
         self.judge(lambda text: next(costs))
+
+    def test_limit_is_the_middle_factor_and_a_close_growth_gives_a_warning(
+        self,
+    ) -> None:
+        for step, limit in ((4, 2.0), (64, 8.0)):
+
+            def judge(growth: float) -> None:
+                costs = {len(self.SMALL): 1.0, len(self.SMALL) * step: growth}
+                full = self.SMALL * step
+                assert_linear(self, lambda text: costs[len(text)], self.SMALL, full)
+
+            with self.subTest(step=step):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("error")
+                    judge(0.7 * limit)
+                with self.assertWarnsRegex(UserWarning, "close to the limit"):
+                    judge(0.9 * limit)
+                with self.assertRaisesRegex(AssertionError, "not linear"):
+                    judge(1.1 * limit)
 
 
 if __name__ == "__main__":
