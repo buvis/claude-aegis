@@ -174,7 +174,7 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    - [x] `ceac3f6`: `cat <file>; git -C <scratch repo> clean -fd` was denied with both messages, first the `cat` denial, then the fact request.
    - [x] `git clean -fd` alone in the empty scratch repo: a fact request that ends with the `aegis:gateguard` line. The retry after the facts ran.
    Not seen live: the fact request for an edit, because the scratchpad is free of it. Not run: the Monitor tool and the other checks.
->>> 22. Make the timed tests stable: the test run of the release commit failed in three jobs
+22. Make the timed tests stable: the test run of the release commit failed in three jobs DONE 2026-12-27.
    Why: run 52126024623 on `2ef304d` is red, and the same hook and test code was green in run 52120486427. Only timed tests fail.
    - [x] `test_block_invisible_unicode.py`: the scan of 10 MB of ASCII text took 1.06 s (`macos-26-intel, 3.10`) and 1.02 s (`macos-26-intel, 3.13`), limit 1.0 s.
      Do: judge the growth, as the other timed tests do.
@@ -188,9 +188,13 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
      A row that ends above 75 % of its limit gives a warning, which pytest prints for a green run too. So the log of each run shows a small margin before it fails.
    Check: each changed test fails on a scan that is quadratic on purpose. The run on GitHub is green, and one rerun of it is green too.
    Limits: tests only, no hook code, at most three pushes, no release.
-   Run 52139659840 on `5135187` is green in all five jobs, with no warning about a margin (2026-12-27).
-   The rerun is refused: the token of the agent may not rerun a workflow. The run of the next push holds the same hook and test code, so it is the second run.
-23. Run /run-agoge on aegis
+   Result: two runs of the same hook and test code are green in all five jobs, with no warning about a margin (2026-12-27): 52139659840 on `5135187` and 52141781938 on `75b6a7d`.
+   The second one is the run of a push that changed only this plan. `gh run rerun` is refused: the token of the agent may not rerun a workflow.
+   Checked at `5135187`: the exact pytest command gives 1490 passed three times on 3.10 and three times on 3.13, once each at a load above 40. `dev/bin/release-checks` is green.
+   Quadratic on purpose: all 18 rows of the three changed tests fail on 3.10 and 3.13, and the other 54 rows that read a scanner fail on 3.13. The lowest growth is 2.12 (limit 2), in a whole-call row, because the start of Python hides a part of the growth there.
+   Not repeated with the new judge: the mutants of the `eval` chain and of the many substitutions (step 19). Their limit is still 2.
+   No independent review read `5135187`. It changes tests only.
+>>> 23. Run /run-agoge on aegis
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
 24. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
