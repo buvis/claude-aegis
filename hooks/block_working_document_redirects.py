@@ -3,8 +3,8 @@
 Files in docs/dev/project-management/ and docs/dev/tmp/ must use Write.
 Only a write that the shell would do counts, also in a nested shell command.
 Text that names one (in quotes, in a comment, in a here-document that no shell
-reads) does not. A command that cannot be read exactly is blocked when its text
-holds both a path in these directories and a `>` that can write a file, or `tee`.
+reads) does not. A command that cannot be read exactly is blocked when, in its
+text, such a path is the target of a `>` or an argument of `tee`, quoted or not.
 Policy: aegis/rules/working-documents.md.
 """
 
@@ -23,11 +23,15 @@ _HOOK_ID = "block_working_document_redirects"
 WORKING_DIR_RE = r"docs/dev/(?:project-management|tmp)/"
 _WORKING_DIR = re.compile(WORKING_DIR_RE, re.IGNORECASE)
 WRITE_OPERATORS = frozenset({">", ">>", ">|", "&>", "&>>", "<>", ">&"})
-# A `>` in unread text that writes no file: a descriptor copy, /dev/null, `) -> type:`.
-_NO_FILE_WRITE = re.compile(
-    r"""(?:>&[ \t]*(?:\d+|-)|>>?\|?[ \t]*["']?/dev/null)(?=["']?(?![^\s;&|()<>`]))"""
-    r"|(?<=\)[ \t])->(?=[ \t]*[A-Za-z_]\w*:(?:\s|$))"
+# Quotes, backslashes and line continuations, which are taken out of an unread text.
+_QUOTING = re.compile(r"""\\\n|["'\\]""")
+# One part of a word there. A substitution may hold blanks and one more pair of
+# parentheses. A backtick with a blank behind it opens no substitution.
+_WORD_PART = (
+    r"\$\([^()]*(?:\([^()]*\)[^()]*)*\)|`(?=\S)[^`]*`|[^\s;&|()<>`$]+|[`$]"
 )
+_REDIRECT_TARGET = re.compile(rf">>?[|&]?[ \t]*((?:{_WORD_PART})*)")
+_TEE_ARGUMENTS = re.compile(rf"\btee\b((?:{_WORD_PART}|[ \t>])*)")
 
 REDIRECT_MSG = """\
 Use the Write tool for development artifacts instead.
@@ -53,18 +57,19 @@ def _names_working_dir(path: str) -> bool:
 
 def _verdict(reading: Reading) -> str | None:
     """The block message for the command read, or None."""
-    # Texts whose commands may be wrong or missing: only their text is checked.
+    # Texts whose commands may be wrong or missing: their text is checked too.
     texts = [*reading.coarse_texts]
     if reading.truncated:
         texts.append(reading.texts[0])
-    texts = [text for text in texts if _WORKING_DIR.search(text)]
+    texts = [_QUOTING.sub("", text) for text in texts if _WORKING_DIR.search(text)]
     if any(
         redirect.operator in WRITE_OPERATORS and _names_working_dir(redirect.target)
         for command in reading.commands
         for redirect in command.redirects
     ):
         return REDIRECT_MSG
-    if any(">" in _NO_FILE_WRITE.sub(" ", text) for text in texts):
+    targets = (target for text in texts for target in _REDIRECT_TARGET.findall(text))
+    if any(map(_names_working_dir, targets)):
         return REDIRECT_MSG
     if any(
         _names_working_dir(arg)
@@ -72,7 +77,8 @@ def _verdict(reading: Reading) -> str | None:
         for arg in call.args
     ):
         return TEE_MSG
-    if any(re.search(r"\btee\b", text) for text in texts):
+    arguments = (found for text in texts for found in _TEE_ARGUMENTS.findall(text))
+    if any(_names_working_dir(word) for found in arguments for word in found.split()):
         return TEE_MSG
     return None
 

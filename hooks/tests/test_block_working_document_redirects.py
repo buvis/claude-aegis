@@ -504,15 +504,52 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "f() { ls 2>&1; echo x > docs/dev/tmp/y 2>/dev/null; }; f",
             "a=(1); echo x >&2docs/dev/tmp/y",
             "a=(1); echo x > /dev/null/../../docs/dev/tmp/y",
-            'a=(1); echo x >/dev/null"$p" docs/dev/tmp/y',
             "a=(1); echo x -> docs/dev/tmp/y",
-            "f() { cd docs/dev/tmp/ && echo x -> notes; }; f",
             'a=(1); echo x -> "$(pwd)/docs/dev/tmp/y"',
-            'a=(1); echo x >"/dev/null$p" docs/dev/tmp/y',
             'a=(1); echo x >"/dev/null/../../docs/dev/tmp/y"',
         ):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd, "shell redirect")
+
+    def test_allows_unreadable_command_that_writes_beside_the_trees(self) -> None:
+        for cmd in (
+            "a=(1 2); rg x docs/dev/tmp/ > /tmp/out.txt",
+            'files=(a b); rg -l x docs/dev/project-management/reviews > "$TMPDIR/hits.txt"',
+            'f() { rg x "$(pwd)/docs/dev/tmp/" >> "$(mktemp -d)/out.txt"; }; f',
+            "a=(1); ls > /tmp/out.txt; ls docs/dev/tmp/",
+            "a=(1); rg x > /tmp/out.txt docs/dev/tmp/",
+            "a=(1); sort > /tmp/out.txt < docs/dev/tmp/in.txt",
+            "a=(1); awk '$1 > 5' docs/dev/tmp/in.txt",
+            "a=(1); rg 'a -> b' docs/dev/tmp/; echo 'done'",
+            "a=(1); rg 'x `a > b` y' docs/dev/tmp/ `date`",
+            'a=(1); echo x >/dev/null"$p" docs/dev/tmp/y',
+            'a=(1); echo x >"/dev/null$p" docs/dev/tmp/y',
+            # As in a command that can be read, the folder of `cd` does not count.
+            "f() { cd docs/dev/tmp/ && echo x -> notes; }; f",
+            "a=(1); ls docs/dev/tmp/ | tee /tmp/out.txt",
+            'a=(1); ls docs/dev/tmp/ | tee "$(mktemp -d)/out.txt"; ls docs/dev/tmp/',
+            "a=(1); tee /tmp/out.txt < docs/dev/tmp/in.txt",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_allowed(cmd)
+
+    def test_denies_unreadable_write_with_a_computed_target(self) -> None:
+        for cmd in (
+            'a=(1); echo x > "$(git rev-parse --show-toplevel)"/docs/dev/tmp/y',
+            'a=(1); echo x >> "$(dirname "$(git rev-parse --git-dir)")/docs/dev/tmp/y"',
+            "a=(1); echo x > `git rev-parse --show-toplevel`/docs/dev/tmp/y",
+            "a=(1); echo x > \\\n  $(pwd)/docs/dev/tmp/y",
+            "a=(1); echo x >| $(pwd)/docs/dev/tmp/y",
+            "a=(1); make &> $(pwd)/docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "shell redirect")
+        for cmd in (
+            'a=(1); ls | tee "$(git rev-parse --show-toplevel)/docs/dev/tmp/y"',
+            "a=(1); ls | tee -a /tmp/a > /dev/null $(pwd)/docs/dev/tmp/y",
+        ):
+            with self.subTest(cmd=cmd):
+                self.assert_denied(cmd, "`tee` writes")
 
     def test_denies_write_that_follows_too_many_payloads_to_read(self) -> None:
         harmless = "; ".join(f"bash -c 'echo {n}'" for n in range(70))
