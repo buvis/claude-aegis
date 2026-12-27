@@ -11,6 +11,7 @@ The exception is a command that the hook cannot read exactly, such as one with a
 | Bash command | Use instead | Why |
 |---|---|---|
 | `cat file` | `Read` (or pass the filename directly: `jq '...' file`) | Returns line-numbered output, respects size limits |
+| `cat > file` / `cat <<X` | `Write` (to append, `Edit`) | Writes the file without shell quoting |
 | `head -n file` / `tail -n file` | `Read` with `offset` / `limit` | Same |
 | `grep -r pattern path` | `rg -n pattern path` (or the `Explore` agent for broad sweeps) | Faster, respects ignores |
 | `find path -name "*.x"` | `rg --files path -g '*.x'` | Same speed and ignore behavior for filename patterns |
@@ -20,7 +21,7 @@ Pipe patterns have first-class replacements:
 - `grep ... | head` → `rg -m <N> pattern path` (caps matches per file)
 - `cat file | jq '...'` → `jq '...' file`
 - `find ... | xargs y` → `rg --files -g '<glob>'`, then call `y` per file
-- `cmd | head` / `cmd | tail` with no file argument (trimming command output) → **allowed** - Read/Grep only read files, not a process's stdout, so no dedicated-tool replacement exists. `cmd | head -n file` / `cmd | tail -n file` (a file argument present) stay denied; `Read` replaces those. A `head` or `tail` that opens a piped group or subshell (`cmd | (head -5)`) is denied too.
+- `cmd | head` / `cmd | tail` (trimming command output) → **allowed** only with direct pipe input, count and output-format flags (`-n`, `-c`, `-q`, `-v`, `-z`), no file operand, no input redirect, no `xargs` and no follow mode - Read/Grep only read files, not a process's stdout, so no dedicated-tool replacement exists. `cmd | head -n file` / `cmd | tail -n file` (a file argument present) stay denied; `Read` replaces those. A `head` or `tail` that opens a piped group or subshell (`cmd | (head -5)`) is denied too.
 
 `rg` for ad-hoc shell recon is allowed (faster than grep, respects `.gitignore`). The native Grep/Glob tools are unregistered in some builds; `rg` works everywhere.
 
@@ -34,7 +35,7 @@ A command is denied when it combines all of:
 
 - a `while` or `until` loop, and
 - a `sleep`, and
-- EITHER a process-liveness check (`kill -0`, `pgrep`, `ps -p` or `ps --pid` - the loop waits for a process to die), OR a file poll (a size check `wc -c` / `stat` / `du`, or a `*.output` / `tasks/` path) that carries a completion exit (a `break`, or an `until` condition).
+- EITHER a process-liveness check (`kill -0`, `pgrep`, `ps -p` or `ps --pid` - the loop waits for a process to die), OR a file poll (a size check `wc -c` / `stat` / `du`, or a `*.output` / `tasks/` path) that carries a completion exit (a `break`, an `until` condition, or a conditional `while` header, as in `while [ ! -s job.output ]; do sleep 3; done`).
 
 The completion-exit requirement keeps the scope tight. A loop that merely emits a metric every N seconds and never breaks on the polled value (`while true; do du -sh /var; sleep 60; done`) is a live monitor, not a task wait, so it is allowed. Process-liveness loops are inherently completion waits and need no separate exit signal.
 

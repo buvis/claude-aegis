@@ -7,7 +7,7 @@ description: Use when the gateguard PreToolUse hook denies a tool call with a "[
 
 A PreToolUse hook that forces investigation before editing. Instead of self-evaluation ("are you sure?"), it demands concrete facts. The act of investigation creates context that changes the output.
 
-The hook lives at `${CLAUDE_PLUGIN_ROOT}/hooks/gateguard_fact_force.py` and is registered via this plugin's `hooks/hooks.json` for `Edit|Write|MultiEdit|Bash`.
+The hook lives at `${CLAUDE_PLUGIN_ROOT}/hooks/gateguard_fact_force.py` and is registered via this plugin's `hooks/hooks.json` for `Edit|Write|MultiEdit|Bash|Monitor`.
 
 ## Three-Stage Behavior
 
@@ -17,7 +17,7 @@ The hook lives at `${CLAUDE_PLUGIN_ROOT}/hooks/gateguard_fact_force.py` and is r
 3. ALLOW — permit retry once the same target is hit again in the session
 ```
 
-State persists per session under `~/.claude/cache/gateguard/state-<session>.json` (auto-prunes after 30 minutes; override with `GATEGUARD_STATE_DIR`).
+State persists per session under `~/.claude/cache/gateguard/state-<session>.json` (override the directory with `GATEGUARD_STATE_DIR`). Marks expire after 30 minutes idle. State files are pruned after 1 hour.
 
 Operator exemptions: set `GATEGUARD_EXEMPT_GLOBS` to comma-separated fnmatch patterns (e.g. `*/generated/*,*/vendor/*`) to skip the Edit/Write/MultiEdit gate for matching paths. `*` crosses directory separators; unset means no exemptions.
 
@@ -41,13 +41,13 @@ Config / data files (`.yaml`, `.json`, `.toml`, `.css`, `.sql`, …):
 2. Show the expected fields/structure (or schema reference)
 ```
 
-### MultiEdit Gate (one denial per batch)
+### MultiEdit Gate (first MultiEdit per file)
 
-A single denial covers ALL unchecked files in the batch — listed as bullets — instead of denying once per file. Mark them all as investigated together and the retry passes.
+A MultiEdit call is gated on its one `file_path`: one denial, then the retry passes.
 
-### Write Gate (first new file creation)
+### Write Gate (first Write per file)
 
-Same code-vs-config split as Edit, with creation-specific framing ("name the file(s) that will call this new file" / "confirm no existing file serves the same purpose").
+A Write that overwrites an existing file is gated too, not only one that creates a file. Same code-vs-config split as Edit, with creation-specific framing ("name the file(s) that will call this new file" / "confirm no existing file serves the same purpose").
 
 ### Destructive Bash Gate (every distinct destructive command)
 
@@ -71,11 +71,10 @@ Non-destructive Bash is no longer gated. Run `ls`, `pwd`, test runners, etc. wit
 
 The hook silently allows:
 
-- edits to `.claude/settings*.json` files (avoid recursion when configuring hooks)
-- working-doc paths: `docs/dev/project-management/`, `~/.claude/plans|projects|scratch|sessions|cache/`, PRD `backlog|wip|done/`, plus `.md`, `.txt`, `.rst`, `.gitignore`, `.env.example`
+- edits to `.claude/settings.json` and `.claude/settings.<suffix>.json`, in any letter case (avoid recursion when configuring hooks)
+- working-doc paths: `docs/dev/project-management/`, `.claude/plans|projects|scratch|sessions|cache/` (at any place in the path), `prds/backlog|wip|done/`, plus `.md`, `.markdown`, `.txt`, `.rst`, `.gitignore`, `.env.example`
 - temporary directories: paths below `/tmp/`, `/private/tmp/`, `/var/folders/`, `/private/var/folders/` or `$TMPDIR`, and paths with a `scratchpad/` or `docs/dev/tmp/` folder at any depth. `$TMPDIR` counts only if it is an absolute path and is not `/`, the home directory, the project directory or a parent of the project. A repository's own `tmp/` folder is gated.
-- read-only git introspection: `git status --porcelain`, `git diff --name-only`, `git log --oneline`, `git show <ref>`, `git branch --show-current`, `git rev-parse --abbrev-ref HEAD`
-- **Edit on a file already Read in this conversation** — if the transcript shows a prior `Read` tool_use against the same `file_path`, the gate skips. The investigation already happened.
+- **Edit or MultiEdit on a file already Read in this conversation**: if the last 200,000 bytes of the transcript show a `Read` tool_use against the same `file_path`, the gate skips. The investigation already happened.
 
 Path exemptions, `GATEGUARD_EXEMPT_GLOBS` included, judge the path after `..` is resolved: `docs/dev/tmp/../../../src/a.py` is gated as `src/a.py`. Symlinks are not followed.
 
@@ -84,7 +83,7 @@ Path exemptions, `GATEGUARD_EXEMPT_GLOBS` included, judge the path after `..` is
 1. Do not attempt the action again immediately.
 2. Run the requested investigation (`rg -n` for importers/consumers, `rg --files` for duplicates, Read for schemas).
 3. Present the facts as a brief list in your reply.
-4. Then retry the original tool call. The second attempt is allowed.
+4. Then retry the original tool call. The second attempt is allowed. A retry clears the gateguard objection only; the other checks still apply.
 
 ## Anti-Patterns
 
