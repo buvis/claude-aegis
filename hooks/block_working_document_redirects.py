@@ -5,6 +5,7 @@ Only a write that the shell would do counts, also in a nested shell command.
 Text that names one (in quotes, in a comment, in a here-document that no shell
 reads) does not. A command that cannot be read exactly is blocked when, in its
 text, such a path is the target of a `>` or an argument of `tee`, quoted or not.
+There a quoted blank or separator before the directory hides it from the `>` check.
 Policy: aegis/rules/working-documents.md.
 """
 
@@ -33,11 +34,12 @@ def _parentheses(depth: int) -> str:
     return rf"\([^()]*{nested}\)"
 
 
-# One part of a word there. A substitution may hold blanks and nested ones. A
-# backtick with a blank behind it opens no substitution.
-_WORD_PART = rf"\${_parentheses(3)}|`(?=\S)[^`]*`|[^\s;&|()<>`$]+|[`$]"
-_REDIRECT_TARGET = re.compile(rf">>?[|&]?[ \t]*((?:{_WORD_PART})*)")
-_TEE_ARGUMENTS = re.compile(rf"\btee\b((?:{_WORD_PART}|[ \t>])*)")
+# One part of a word there. A substitution may hold blanks and nested ones, and a
+# quoted name parentheses. A backtick with a blank behind it opens no substitution.
+_WORD_PART = rf"\$?{_parentheses(3)}|`(?=\S)[^`]*`|[^\s;&|()<>`$]+|[`$]"
+# `>(` opens a process substitution, which is no name.
+_REDIRECT_TARGET = re.compile(rf">>?[|&]?[ \t]*(?!\()((?:{_WORD_PART})*)")
+_TEE_ARGUMENTS = re.compile(rf"\btee\b((?:{_WORD_PART}|[ \t]|>(?!\())*)")
 
 REDIRECT_MSG = """\
 Use the Write tool for development artifacts instead.

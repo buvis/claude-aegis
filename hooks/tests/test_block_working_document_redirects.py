@@ -529,6 +529,8 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "a=(1); ls docs/dev/tmp/ | tee /tmp/out.txt",
             'a=(1); ls docs/dev/tmp/ | tee "$(mktemp -d)/out.txt"; ls docs/dev/tmp/',
             "a=(1); tee /tmp/out.txt < docs/dev/tmp/in.txt",
+            "a=(1); ls > >(rg -f docs/dev/tmp/words)",
+            "a=(1); ls | tee >(rg -f docs/dev/tmp/words)",
             'a=(1); ls | tee "$(dirname "$(dirname "$(pwd)")")/out"; ls docs/dev/tmp/y',
         ):
             with self.subTest(cmd=cmd):
@@ -542,12 +544,14 @@ class TestTextThatOnlyNamesARedirect(unittest.TestCase):
             "a=(1); echo x > \\\n  $(pwd)/docs/dev/tmp/y",
             "a=(1); echo x >| $(pwd)/docs/dev/tmp/y",
             "a=(1); make &> $(pwd)/docs/dev/tmp/y",
+            'a=(1); ls > "/data/Notes(old)/docs/dev/tmp/y"',
             'a=(1); ls > "$(dirname "$(dirname "$(dirname "$(pwd)")")")/docs/dev/tmp/y"',
         ):
             with self.subTest(cmd=cmd):
                 self.assert_denied(cmd, "shell redirect")
         for cmd in (
             'a=(1); ls | tee "$(git rev-parse --show-toplevel)/docs/dev/tmp/y"',
+            'a=(1); ls | tee "/data/Notes (old)/docs/dev/tmp/y"',
             'a=(1); ls | tee "$(dirname "$(dirname "$(dirname "$(pwd)")")")/docs/dev/tmp/y"',
             "a=(1); ls | tee -a /tmp/a > /dev/null $(pwd)/docs/dev/tmp/y",
         ):
