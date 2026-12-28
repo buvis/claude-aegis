@@ -138,7 +138,7 @@ Paths are below `docs/dev/project-management/`. Full text: `audit-results/agoge-
 
 ### Repo state (2026-12-28 10:07)
 
-Local `master` is 1 commit ahead of `origin/master` (`75b6a7d`). The tree is clean. No open issue or pull request. `prds/backlog/`, `prds/wip/` and `prds/hold/` are empty. Plan: step 23 is this run.
+Local `master` is 1 commit ahead of `origin/master` (`75b6a7d`). The tree is clean. One open pull request: #2, from Renovate. No open issue. `prds/backlog/`, `prds/wip/` and `prds/hold/` are empty. Plan: step 23 is this run.
 
 ### Browser, database, externals
 
