@@ -4,155 +4,154 @@
 
 aegis is a Claude Code plugin: 9 PreToolUse checks behind one dispatcher (`hooks/dispatch.py`), 1 PostToolUse hook (`hooks/nag_sweep_fix.py`), 1 skill (`gateguard`), rule files under `rules/`. It has no server, UI, database or package manifest. The hooks import only the standard library.
 
-Below, `$S` is the lane's own scratch root, **written out as a literal path** in every command. Run from a copy, never in the target:
+**The product under test is the released v0.6.0** (tag at `2ef304d`). `git diff v0.6.0 HEAD` touches five test files and the plan, no hook code. Below, `$S` is the lane's own scratch root, **written out as a literal path** in every command. Run from a copy, never in the target:
 
 ```bash
-mkdir $S/head $S/v050 $S/old
-git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive HEAD | tar -x -C $S/head
+mkdir $S/v060 $S/v050 $S/old $S/head
+git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive v0.6.0 | tar -x -C $S/v060
 git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive v0.5.0 | tar -x -C $S/v050
-git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive 6e447e5 | tar -x -C $S/old
-cd $S/head
+git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive 7c24371 | tar -x -C $S/old
+git -C /Users/bob/git/src/github.com/buvis/claude-aegis archive HEAD | tar -x -C $S/head
 ```
 
-`v050` is the released control. `old` is the HEAD of the last recon, before the triage fixes and PRD 00030.
+`v050` is the control. `old` is the HEAD of the last recon, before the repairs of the QA report of 2026-12-27. `head` is only for the test suites.
 
-### Test suites (run 2026-12-27 at HEAD, macOS arm64, load average 9 to 20 on 18 cores)
+### Test suites (run 2026-12-27 19:08 to 19:16, macOS arm64)
 
-| Command (from `$S/head`) | Result |
+| Command | Result |
 |---|---|
-| CI form: `uv run --no-project --managed-python --python 3.13 --with pytest --with pytest-cov python -m pytest hooks/tests/ -q --cov=hooks --cov-report=term --cov-fail-under=80` | **fails: exit 2, 4 collection errors, no test runs** |
-| same, `--python 3.10` | **the same 4 collection errors** |
-| `PYTHONPATH=hooks/tests uv run --no-project --managed-python --python 3.13 --with pytest python -B -m pytest hooks/tests/ -q -p no:cacheprovider` | 1472 passed, 7211 subtests passed (62 s) |
-| same, `--python 3.10` | 1472 passed, 7211 subtests passed (134 s) |
-| CI form plus `PYTHONPATH=hooks/tests`, 3.13 | **exit 1**: 1 timed subtest fails, the rest passes, coverage 97.09% |
-| same, `--python 3.10` | **exit 1**: 2 timed subtests fail, the rest passes, coverage 97.09% |
-| `bash dev/bin/release-checks` (unittest, Python 3.15.3) | 1472 ran, OK (61 s) |
+| CI form, from `$S/head`: `uv run --no-project --managed-python --python 3.13 --with pytest --with pytest-cov python -m pytest hooks/tests/ -q --cov=hooks --cov-report=term --cov-fail-under=80` | exit 0, 1490 passed, 7306 subtests, coverage 97.16% (110 s) |
+| same, `--python 3.10` | exit 0, the same numbers (191 s), started at a load of 60 |
+| same as the first, from `$S/v060` | exit 0, 1489 passed, 7304 subtests |
+| `bash dev/bin/release-checks` (unittest, Python 3.15.3) | 1490 ran, OK (73 s) |
 | `/usr/bin/python3 -B -m unittest discover -s hooks/tests -p "test_dispatch.py"` (3.9.6) | 56 ran, OK |
 | `/usr/bin/python3 -B -c "..."`, the import line of the CI job `python-3-9` | OK |
 
-**The CI test command is still broken at HEAD, in two layers.** This profile is the only record that names it (searched in `docs/`). Plan step 17 (push master) is the current step, and it needs green cells.
-
-1. **Collection.** `hooks/tests/__init__.py` exists, so pytest puts `hooks/` on `sys.path`, not `hooks/tests/`. Four modules import a sibling test module without adding their own folder: `test_block_force_push_regressions.py`, `test_block_invisible_unicode_more.py`, `test_block_suppression_markers_codes.py`, `test_block_suppression_markers_codes_find.py`. Error: `ModuleNotFoundError: No module named 'test_block_force_push'` (and two similar names). The fifth module of the last recon (`..._rework.py`) is deleted. The first such import is `519633f` (2026-12-25). Control: at `origin/master` the same command collects 755 tests without an error.
-2. **Time limits under coverage.** With collection repaired, tests with a wall-time limit fail when coverage is on. The three timed modules (`test_shell_read.py`, `test_shell_scan_linear.py`, `test_scan_time.py`) ran 3 times in each cell:
-
-| Python | No coverage | With `--cov=hooks` |
-|---|---|---|
-| 3.13 | 3 of 3 pass | 3 of 3 fail: `test_many_eval_words_are_read_in_time` row `words`, 1.16 to 1.38 s, limit 1.0 |
-| 3.10 | 3 of 3 pass | 3 of 3 fail: the same row 2.39 to 2.48 s; `test_reads_300_kb_of_each_shape_within_the_limit` row `$(a) ` 1.10 to 1.12 s, limit 1.0; one time also `test_scan_time` row `tee ` 2.07 s, limit 2.0 |
-
-- Without coverage the row `words` takes up to 0.85 s on 3.10 and 0.51 s on 3.13, so the margin on 3.10 is small.
-- A copy without `hooks/tests/__init__.py` collects all 1472 tests with the exact CI arguments on 3.13. Layer 2 then still gives exit 1.
-- The last green `test` run on GitHub (`04b50b1`) is older than these four modules and the three timed ones, so GitHub never ran any of them.
-- `release-checks` runs unittest inside the folder and without coverage. So it stays green, and the loop does not see either layer.
-- That the four GitHub cells fail is inferred from the local runs. Linux and Intel macOS were not run.
-
-Other notes: `uv` cannot install 3.9 (seen 2026-12-25), so use `/usr/bin/python3`. Plain `python3` is mise 3.15.3; use `uv` for pytest. At a load of about 60 the timed tests fail without a defect (triage 202612262039): read `uptime` before a timing claim.
+- No run gave a warning about a small time margin. Both layers of the old CI fault are repaired.
+- GitHub: run 52141781938 (`75b6a7d`, 2026-12-27) is green in all five jobs: Ubuntu and Intel macOS on 3.10 and 3.13, and `python-3-9` on `ubuntu-24.04`. HEAD adds one plan commit.
+- The run of the release commit itself (52126024623 on `2ef304d`) is **red**, by timed tests only (plan step 22). The release has no green run on its own commit.
+- `uv` cannot install 3.9 (seen 2026-12-25), so use `/usr/bin/python3`. Plain `python3` is mise 3.15.3; use `uv` for pytest.
+- The timed tests now judge growth, not seconds (`test_scan_growth.py`). They do not see a scan that is slower but still linear. No independent review read `f089b62`, `74a52de` and `5135187`.
 
 ### CLI entry points
 
 Each script reads one JSON object on stdin. There is no `--help`. `hooks/hooks.json` registers `dispatch.py` for PreToolUse (Edit|Write|MultiEdit, Bash, Monitor; `onFailure: block`) and `nag_sweep_fix.py` for PostToolUse (Bash). Timeout is 5 s; the dispatcher blocks at 4 s. `dispatch.ROUTES`: Bash 6 checks, Edit 4, Monitor 4 (redirects, poll loops, force push, gateguard).
 
-Probed through `dispatch.py` with `subprocess.run`, one new session id for each call. J means a gateguard deny JSON on stdout. "Old" is `6e447e5`.
+Probed 2026-12-28 through `dispatch.py` with `subprocess.run`, one new session id for each call. J means a gateguard deny JSON on stdout. Bash unless the row names another tool.
 
-| Payload | HEAD | 0.5.0 | Old |
+| Payload | 0.6.0 | 0.5.0 | Old |
 |---|---|---|---|
-| Bash `git push --force origin master` | 2, both messages on stderr | 2 J | 2 |
-| Bash `true;git push -f` | 2 | 0 | 2 |
-| Bash `git push` newline `rm -f x` | 0 | 2 | 0 |
-| Bash `cat /etc/hosts`; `cat f` with `_AUTOPILOT_LOOP=1` | 2 | 2 | 2; not run |
-| Bash `sudo -u root cat f` | 2 | 0 | 2 |
-| Bash `ls`, `ls \| head -5` | 0 | 0 | 0 |
-| Bash `ls \| head -5` newline `pwd` | 0 | 2 | 0 |
-| Bash `echo "$(cat f)"`; `gh pr create --body "$(cat notes.md)"` | 0 | 0 | **2** |
-| Bash `echo $(cat f)` | 2 | 2 | 2 |
-| Bash `a=(1); echo "$(cat f)"` | 2 | 0 | 2 |
-| Bash `rm -rf build` | 0 J | 0 J | 0 J |
-| Bash `git clean -fd` | 0 J | 0 | 0 J |
-| Bash `git commit -m wip`; `git commit -s -m "fix: a"` | 2 | 0 | 2 |
-| Bash `git commit -m "feat: add x"` | 0 | 0 | 0 |
-| Bash `git tag -m "Release 1"; git commit -m "fix: a"` | 0 | 2 | 0 |
-| Bash `a=(1); git commit -m "fix: a" --trailer "Co-Authored-By: x"` | 2 | 0 | 2 |
-| Bash `a=(1); git commit -m "fix(core): a" -s` | 0 | 0 | **2** |
-| Bash `cat > f.txt <<'EOF'`; `cat a >> f.txt` | 2, Write advice | 2 | 2 |
-| Monitor `while true; do sleep 5; done`; Monitor `cat f` | 0 | 0 | 0 |
-| Monitor `while ps -p 12; do sleep 5; done`; Monitor `git push -f` | 2 | 0 | 2 |
-| Monitor `rm -rf build` | 0 J | 0 | 0 J |
-| Write `ruff.toml` with an ignore | 2 | 2 | 2 |
-| Write `RUFF.TOML` with an ignore; Write with U+00AD | 2 | 0 | 2 |
-| Write `.py` with a new `noqa: F401` | 2 | 2 | 2 |
-| Write `.py` with `# mypy: ignore-errors=False` | 0 | 2 | 0 |
-| `GATEGUARD_BASH_EXTRA_DESTRUCTIVE=(` + `ls` | 2, names the failed check | 0 | not run |
-| `BUVIS_DISABLED_HOOKS=prefer_tools` + `cat`; `BUVIS_HOOK_DRY_RUN=1` + `cat` | 0 with a warning; 0 with `[DryRun]` | 0 | not run |
-| not JSON, empty, `[]` on stdin | 0, silent | 0 | 0 |
+| `git push --force origin master` | 2 | 2 J | 2 |
+| `true;git push -f`; `bash -c 'git push -f'` | 2 | 0 | 2 |
+| `cat /etc/hosts`; `echo $(cat f)` | 2 | 2 | 2 |
+| `ls`, `ls \| head -5`, `echo "$(cat f)"` | 0 | 0 | 0 |
+| `a=(1); echo "$(cat f)"` | 2 | 0 | 2 |
+| `rm -rf build` / `git clean -fd` | 0 J / 0 J | 0 J / 0 | 0 J / 0 J |
+| `git commit -m wip`; `git commit -s -m "fix: a"` | 2 | 0 | 2 |
+| **Repaired:** `a=(1); git -C "$(pwd)" reset --hard`, also with backticks, `sudo`, `/usr/bin/git`, a nested `$(...)`, `--work-tree=`, a second option | 0 J | 0 | 0 |
+| **Repaired:** array, then `git -C "$(pwd)" commit -s -m "fix: a"`; the same with `--trailer "Co-Authored-By: x"` | 2 | 0 | 0 |
+| **Repaired:** `a=(1); git -C "$(pwd)" commit -m "Bad"` | 2 | 2 | 0 |
+| `a=(1); git -C "$(pwd)"` with `status`, `log`, `push origin master`, `add .` | 0 | 0 | 0 |
+| **Repaired:** `a=(1 2); rg x docs/dev/tmp/ > /tmp/out.txt`; `a=(1); diff <(ls docs/dev/tmp/) b > /tmp/d` | 0 | 0 | 2 |
+| `> docs/dev/tmp/y` with other capitals, `//`, `/./`, `x/../`, or behind `$(git rev-parse --show-toplevel)` | 2 | 0 | 2 |
+| `> docs/dev/tmp/../y` | 0 | 2 | 0 |
+| `a=(1);` with `>`, `>\|`, `&>`, `2>` or `tee -a` into `docs/dev/tmp/` | 2 | 2 | 2 |
+| Loops with `sleep` and `kill -0`, `pgrep`, or a `*.output` file with an exit (Bash and Monitor) | 2 | 2 | 2 |
+| the same with `ps -p` | 2 | 0 | 2 |
+| Loops on `curl .../health`, on a flag file, `for i in 1 2 3` | 0 | 0 | 0 |
+| `a=(1); git commit -m "fix: a" --trailer "Co-Authored-By: x"`, `--trailer="Signed-off-by: x"`, `'Generated-By: x'` | 2 | 0 | 2 |
+| the same with `--trailer "Refs: 12"` | 0 | 0 | 0 |
+| `gh pr create --body "$(cat <<'EOF' ... EOF)"`, also with an apostrophe, backticks, parentheses and a generated-by line in the body | 0 | 0 | 0 |
+| `git commit -m "$(cat <<'EOF' ... EOF)"` | 2 | 2 | 2 |
+| `git commit -m $'fix: a\n\nbody'`; `-m "fix: a\tb"`; `-F - <<'EOF'` with a bad subject | 0 | 0 | 0 |
+| `git commit -m $'fix: \x1b[31ma'` | 2 | 0 | 2 |
+| Write of a new `mypy.ini`; a new `ruff.toml` pin beside `[tool.ruff]` | 2, "Continue without mypy.ini..."; 2, "Set target-version in..." | not run | not run |
+| `GATEGUARD_BASH_EXTRA_DESTRUCTIVE=(` + `ls` | 2, names the check | not run | not run |
+| empty, not JSON, `[]`, no `tool_input` on stdin | 0, silent | 0 | 0 |
 
-- **New messages (PRD 00030), seen at HEAD.** The first stderr line of each denial is the recovery step, and a policy file is named. A gateguard message names the `aegis:gateguard` skill in its last line, not a rule file. A dry-run preview shows the first reason line and cuts a 404-character target with `... (404 characters)`.
-- `nag_sweep_fix.py` gives the new reminder when `tool_response` is an object with `stdout`. It is silent for a plain string or no response. `BUVIS_DISABLED_HOOKS=nag_sweep_fix` gives a warning only; dry run gives the reminder on stderr only.
-- **`$S` hides the gateguard edit gate.** `$S` is below `/var/folders/`, which gateguard exempts. A Write payload below `$S` passes at once; the path `/nonexistent-agoge/pkg/a.py` is denied one time, then allowed. Use such a path in the payload for edit-gate probes. The hook does not create the file.
-- Best and worst of 7 calls on Python 3.15, HEAD beside 0.5.0: `ls` 52/64 ms beside 56/68; `echo` + 100 KB 59/79 beside 392/419; `echo` + 300 KB of words 261/291 beside 274/308; Monitor `ls` 40/49 beside 30/38; Write of 300 KB Python 62/70 beside 168/183.
+- **All five gaps of the last "Coverage limits" list are now open to hand probes.** The session guard refused those payloads with 0.5.0; with 0.6.0 they pass as text in `python3 -B - <<'PYEOF'`. The rows above are single samples, not coverage.
+- When a check blocks and gateguard also asks, both texts arrive on stderr. For a new `mypy.ini` that gives "Continue without mypy.ini" and then "Present the facts below, then retry the same operation". Nobody followed that pair.
+- The commit denial repeats the subject raw behind `Got:`: ESC, BEL and U+202E reach stderr. 0.5.0 does the same for a raw ESC. New is only the `$'\x1b...'` spelling, which 0.5.0 passed.
+- **State works across versions.** A mark that 0.5.0 wrote is valid in 0.6.0 and the reverse (Bash and Write, one session id, one state directory).
+- `nag_sweep_fix.py` reminds when `tool_response` is an object with `stdout`; silent for a string or none.
+- **`$S` hides the gateguard edit gate**, because it is below `/var/folders/`. Use a payload path such as `/nonexistent-agoge/pkg/a.py`. The hook does not create the file.
 - The harness must drop `_AUTOPILOT*`, `BUVIS_*`, `GATEGUARD*` and `CLAUDE*` from the environment, then set what it wants. Always set `GATEGUARD_STATE_DIR=$S/gg`.
-- Not probed by hand: redirects into the guarded folders (a session guard refuses the payload, see below). Their tests pass: `test_block_working_document_redirects.py`.
+- Times on 2026-12-28 at a load of 4 to 6, Python 3.15. Warm bytecode, best/median of 15 calls: Bash `ls` 34/37 ms (0.5.0: 31/34); Monitor `ls` 34/37 (25/27); 300 KB of words 156/167 (215/227). With `-B`, best of 7: `a=(1);` + 50 KB of `git $(a) ` 343 ms (0.5.0 949, old 206); + 50 KB of `tee $(a) ` 175 (395, 166). **`-B` on a fresh copy adds about 12 ms, because Python compiles on each call. The installed plugin has a warm cache: measure without `-B`.**
 
-### Real host (Claude Code 2.1.358): not probed
+### Published release (checked 2026-12-28)
 
-- `claude plugin validate $S/head` passes with 1 directory warning (no icon).
-- No model turn was tried. The user's environment notes say that a nested `claude -p` falls back to the shared Keychain login and fails when that login is revoked. Treat host behaviour as `mocked`.
-- The lane's own session runs the installed 0.5.0, not HEAD. A denial that a lane gets there says nothing about HEAD.
-- Not seen on a host: that the agent sees both messages when a check blocks while gateguard asks for facts (`ceac3f6`). Plan step 18 checks it after the release.
+| Fact | Result |
+|---|---|
+| Tag, both manifests, marketplace entry (`claude-plugins` `686611d`) | v0.6.0, all equal |
+| GitHub release v0.6.0 | public, Latest, body equals the 0.6.0 section of `CHANGELOG.md` (`diff -B`) |
+| Installed copy `~/.claude/plugins/cache/buvis-plugins/aegis/0.6.0` (user scope, `2ef304d`) | equals the tag; extra only `.in_use` and `__pycache__` |
+| New install in a scratch config, both routes of the README | works, version 0.6.0, but **commit `75b6a7d` (master), not the tag** |
+| Project-scope record for `buvis/home` | 0.5.0; the hook files in the cache equal the tag v0.5.0 |
 
-### Changes since the last recon (6e447e5 to HEAD), all local and unreleased
+- The marketplace entry has no `ref`, and `claude-plugins/scripts/validate-versions.mjs` refuses one. So a new install takes master under the last version number. Today only tests and the plan differ. After 0.5.0 the breaking change `e7a39e6` was on public master before 0.6.0 (GitHub run 51560281936, 2026-12-24), so a new "0.5.0" install could hold it (inferred). No record that names or accepts this was found in either repo.
+- Scratch install, safe to repeat, needs the network: `env CLAUDE_CONFIG_DIR=$S/cfg claude plugin marketplace add buvis/claude-plugins`, then `... claude plugin install aegis@buvis-plugins --json`. Read the commit in `$S/cfg/plugins/installed_plugins.json`. **Never run a `claude plugin` command that writes without `CLAUDE_CONFIG_DIR`.**
+- Not run: a real update from 0.5.0 to 0.6.0. An old marketplace commit (`6cdf6f6`) does not help, because its entry also installs from master.
+- `dev/bin/release` needs `../claude-plugins`. **Do not run it.** `dev/bin/release-checks` is safe on a copy.
+
+### Real host (Claude Code 2.1.358)
+
+- **The lane's own session runs the installed 0.6.0.** A denial or a pass that a lane gets on its own Bash call is real host evidence for the release: `verified`, with the quoted text. Seen here: `cat` on a file is denied, and the host names the 0.6.0 hook path. Use harmless commands only, for example a reader on a file that does not exist.
+- Checked by hand after the release (plan step 21): the version, `cat`, `cat > f`, both messages on one call, `git clean -fd` with retry. Not seen live: the fact request for an edit, the Monitor tool, the other checks.
+- `claude plugin validate $S/v060` passes with 1 directory warning (no icon).
+- No nested `claude -p` was tried: the user's environment notes say that it uses the shared login and can fail.
+
+### Changes since the last recon (7c24371 to HEAD)
 
 | Commit | Change |
 |---|---|
-| `2787f63` | prefer-tools allows a reader in a double-quoted substitution. New `in_quotes` field through `shell_scan.py` and `shell_records.py` |
-| `4091e1b`, `826851b` | Commit check: one text search for a boilerplate `--trailer` in an unreadable command; the text walker is deleted; only the short forms `--tr` to `--trailer` count |
-| `d59a122` | Marker check: an unread list is its text up to the first closing bracket, an over-long list equals itself, the first mypy option decides |
-| `790a7f3` | Poll-loop check: one clause for `function` deleted |
-| PRD 00030 (`187bf5f` to `b3ff1f4`) | Denial texts, short dry-run preview, `cat` that writes gets Write advice, `nag_sweep_fix` text and flags, README, rules, gateguard skill, `test_readme.py`, changelog |
-
-PRDs 00025 to 00030 are in `prds/done/`. `prds/backlog/`, `prds/wip/` and `prds/hold/` are empty.
+| `0ef5ab7`, `a9e8095`, `bd5f5b9` | Redirect guard, unreadable command: only the target of `>` or an argument of `tee` counts. `_WORD_PART` follows up to four nested substitutions and parentheses in a name |
+| `6ccfdb3` | Coarse reader: `_CutGitCalls` carries `git -C` over a substitution to its subcommand, up to 10 words. `skip_git_options` moved to `shell_records.py` |
+| `ef00da4` | protect-config: another first line for a config file that does not exist |
+| `ae61d25`, `3cca2e9`, `332d73e` | Changelog, README and rule texts |
+| `091c149`, `f089b62`, `74a52de`, `5135187`, `8672829` | Tests and CI only |
 
 ### Known items (do not report as new; report only a worse effect)
 
-Paths are below `docs/dev/project-management/`. Full text: `reviews/202612262039-triage.md`, `reviews/202612261116-triage.md`, `reviews/00028-*-review-3.md`, `reviews/00029-*-review-3.md`, `reviews/00030-*-review-1.md`. "Unreadable" means a command with an array, a function, quotes inside `${...}` or an open quote. Rows marked * were seen again in this recon.
+Paths are below `docs/dev/project-management/`. Full text: `audit-results/agoge-2026-12-27.md` (Minutes), `reviews/agoge-2026-12-27-review-1.md`, `reviews/202612262039-triage.md`, `reviews/202612261116-triage.md`, the last reviews of PRDs 00028 to 00030. "Unreadable" means a command with an array, a function, quotes inside `${...}` or an open quote. Rows marked * were seen again in this recon.
 
 | Area | Accepted or dropped behaviour |
 |---|---|
-| Unreadable commands * | A sign-off passes when the message holds a separator or parenthesis. A reader in a double-quoted substitution is denied. Only the first readable subject is checked, `-m wip` is not. `git commit -m "docs: explain ls -s"` counts as a sign-off |
-| prefer-tools * | `command -v grep` denied. `status="$(grep -q x f && echo yes)"` passes. `function show { cat f; }; show` and `time { cat x; }` pass. `cat a 2>err.log` and a bare `cat <<X` get the Write advice. An appending `cat` gets a second line about Edit |
-| Here-documents | A here-document that a shell runs through a group, a subshell, `su`, `$BASH` or `source /dev/stdin` is not read by the redirect and commit guards; 0.5.0 denied it |
-| Redirect guard | `docs/dev/tmp/$x/../../a` denied; a quoted target with spaces in an unreadable command passes |
-| Poll loops, commit words | `until curl -sf http://localhost:80/stat; do sleep 1; done` and `ls git commit -s` denied; `git commit -m feat\(x\): y` denied |
+| QA 2026-12-27, finding 4 * | The operator pattern does not match a quoted command, a quoted substitution or a command on two lines |
+| QA 2026-12-27, finding 6 | A Latin-1 locale with a Python before 3.15 lets invisible characters pass |
+| QA 2026-12-27, finding 7 | `git commit -s` is refused with "Remove the trailer" |
+| Git options (`332d73e`) * | Unreadable: an option value that is quoted in part or holds a quoted blank hides the subcommand (`git -c user.name="A B" commit -m "Bad"`, `git --git-dir="$ROOT"/.git reset --hard`). 0.5.0 denied both. Documented, and a test pins it |
+| Cut git call | Unreadable: more than 10 words before the substitution, `"$(pwd)/my dir"` or a `case` inside it is not read on. Text that only names `git -C $(pwd) reset --hard` in quotes asks for facts * |
+| Redirect guard | Unreadable: a quoted blank, `&` or `;` before the folder behind `>`, a folder in a variable, `tee "$(echo ")")/docs/dev/tmp/y"` and `cd docs/dev/tmp && echo x > y` pass. Quoted text with `-> docs/dev/tmp/a` is denied *. `docs/dev/tmp/$x/../../a` is denied |
+| Unreadable commands * | A sign-off passes when the message holds a separator or parenthesis. A reader in a double-quoted substitution is denied, also `X="${X:-$(cat VERSION)}"`. Only the first readable subject is checked, `-m wip` is not. `git commit -m "docs: explain ls -s"` counts as a sign-off |
+| prefer-tools | `command -v grep` denied. `status="$(grep -q x f && echo yes)"`, `function show { cat f; }; show`, `time { cat x; }` and `x="git $(b)" cat f` pass. `cat a 2>err.log` and a bare `cat <<X` get the Write advice |
+| Here-documents | One that a shell runs through a group, a subshell, `su`, `$BASH` or `source /dev/stdin` is not read by the redirect and commit guards (now in the changelog). A very large one with an open quote reaches the 4 s limit |
+| Poll loops, commit words | `until curl -sf http://localhost:80/stat; do sleep 1; done` and `ls git commit -s` denied; `git commit -m feat\(x\): y` denied. Loops on `*.output` are denied in Monitor too (`rules/tools.md`) * |
 | Force push | Aliases, `remote.x.mirror`, `send-pack`, `env -S`, `git submodule foreach`, `git rebase -x` and script files pass; `git push -ofoo` denied; a plain push with a later `f` flag or `+` word in an unreadable command denied |
 | Markers | A widened `nosec` with a bandit test name passes. A code behind an early closing bracket, or behind character 2000, passes. `disable-error-code` behind `ignore-errors=False` passes. Some Rust, Kotlin and Java lists are not read, so a harmless list edit is denied. `noqa: e501` to `E501`, `allow` to `expect`, and a group code narrowed to one rule are denied |
-| gateguard | `gateguard_fact_force.py` has 1023 lines (plan step 20). `crontab -l` beside printed destructive text asks. A held lock blames the command size. A relative state directory makes folders |
-| Dispatcher | `PYTHONSAFEPATH` breaks the import. An invalid `GATEGUARD_BASH_EXTRA_DESTRUCTIVE` blocks each Bash call (chosen, breaking) |
-| Documents (review 00030, R4, R5, R7, R17) | The skill does not name the reading of unreadable commands or `git switch --force`. The README says "non-empty" for the dry-run flag, but a blank value is off. `head -n file` in the rule examples. "Their output" in the README leaves out the normal reminder |
+| gateguard | `gateguard_fact_force.py` has 1023 lines (plan step 24). `crontab -l` beside printed destructive text asks. A held lock blames the command size. A relative state directory makes folders |
+| Dispatcher, flags | `PYTHONSAFEPATH` breaks the import. An invalid operator pattern blocks each Bash and Monitor call (chosen) *. The dry-run preview prints up to 200 characters of the command, raw, with any token in it |
+| Documents (review 00030) | The skill does not name the reading of unreadable commands or `git switch --force`. The README says "non-empty" for the dry-run flag, but a blank value is off *. `head -n file` in the rule examples. "Their output" in the README leaves out the normal reminder |
+| protect-config | An empty new `ruff.toml` gets the text about `target-version`. New linter configs are blocked (PRD 00029) |
 | Reminder | `nag_sweep_fix.py` hides each unexpected error; no reminder after `git commit -q` (documented) |
-| QA report 2026-12-25 | Findings 1 to 5 and 7 fixed; 6 and 8 to 15 dropped with a reason. A regression of a fixed one is new |
+| CI | macOS cells run on Intel until runner-images issue 15291 is closed (open on 2026-12-28, plan step 25) |
+| QA 2026-12-25 | Findings 1 to 5 and 7 fixed; 6 and 8 to 15 dropped. A regression of a fixed one is new |
 
-### Release and repo state
+### Repo state (2026-12-28 10:07)
 
-- `dev/bin/release` needs `../claude-plugins` (present). **Do not run it**: it pulls that repo and releases. `dev/bin/release-checks` is safe on a copy.
-- Latest tag and GitHub release: v0.5.0 (2026-12-22). Both manifests and the marketplace entry say 0.5.0. `CHANGELOG.md` has a long `[Unreleased]` section.
-- Local `master` is 328 commits ahead of `origin/master` (`5dc08a5`, the same on the remote), 0 behind.
-- Last `test` run on GitHub: 51560281936, green, 2026-12-24. The job `python-3-9` has never run there. No open issue or pull request.
-- Plan (`plans/next-master.md`): step 17 push and check CI (current), 18 release, 19 this QA run, 20 split gateguard, 21 back to `macos-latest`.
-- The working tree holds two changed `loop-metrics.jsonl` files and two untracked files of report 202612271015. They belong to the loop.
+Local `master` is 1 commit ahead of `origin/master` (`75b6a7d`). The tree is clean. No open issue or pull request. `prds/backlog/`, `prds/wip/` and `prds/hold/` are empty. Plan: step 23 is this run.
 
 ### Browser, database, externals
 
-- Browser: `git ls-files` has no HTML, JS or `package.json`, and there is no server. The Playwright cache of the machine holds Chromium, Firefox and WebKit, but this repo has nothing to drive.
+- Browser: `git ls-files` has no HTML, JS, TS, CSS or `package.json`, and there is no server.
 - Database: none. The only persisted state is gateguard's per-session JSON plus its lock file.
-- Externals: Claude Code (binary present, model turns not probed), GitHub through `gh` (reachable, read only), the `claude-plugins` sibling (present), the package index through `uv` (reachable). No hook makes a network call.
+- Externals: Claude Code (binary present; plugin commands work, model turns not probed), GitHub through `gh` (reachable, read only), `claude-plugins` sibling (present), package index through `uv` (reachable). No hook makes a network call.
 
 ### Session guards that affect probing
 
-The lane's own session runs installed aegis 0.5.0, warden and an unattended write fence. Seen on 2026-12-27:
-
-- Works: `python3 -B - <<'PYEOF'` with payloads as Python strings, including force push, `rm -rf`, commit and `cat > f` payloads; `sed -n`; `cmd | rg`; a redirect to `"$SCRATCH/name.log"` when `SCRATCH=<literal path>` stands in the same call.
-- Denied by aegis 0.5.0: `cmd | tail -n 4` with a newline behind it (fixed at HEAD). Redirect to a file and use `rg` or `sed -n`, or put the trim on the last line.
-- Denied by the write fence: a redirect target with a loop variable (`$SCRATCH/t-$v.log`). Pipe into `rg` instead of a file.
-- Seen earlier, not repeated: `tee` of a script into the scratch root (warden); a here-document whose text holds a redirect into the guarded folders (aegis).
+- Works: `python3 -B - <<'PYEOF'` with payloads as Python strings, all groups of the table above; `open(path, "w").write(...)` in such a script to create files below `$S`; `sed -n`; `cmd | rg`; `cmd | tail -n 3`.
+- Denied by aegis 0.6.0 (correct): `cat` on a file, `cat > f <<EOF`.
+- Denied by the user's "Echo" hook: an inline Python script that holds the word `tee` and later a `.py` path in an f-string. Not product behaviour. Keep `tee` payloads and `.py` paths in separate scripts.
+- `python3 <file>` with a script below `$S` works.
 
 If a guard denies a probe, record it. Do not work around it.
 
@@ -160,25 +159,25 @@ If a guard denies a probe, record it. Do not work around it.
 
 | Specialist | Verdict | Tactics or reason |
 |---|---|---|
-| walter (journeys) | **armed** | Multi-call journeys through `$S/head/hooks/dispatch.py` with one `session_id`, a transcript file and `GATEGUARD_STATE_DIR=$S/gg`; report `mocked`. Changed first: (a) follow each new denial text word by word and retry: does the named step lead to an allowed call? Take `cat > f`, `cat >> f`, `cat <<X \| cmd`, each commit denial, poll loop, `ruff.toml`, marker, invisible character. (b) Command substitution in daily use: `gh pr create --body "$(cat f)"`, `TOKEN="$(cat f)" cmd`, nested quotes, backticks, `$(...)` inside `"${x:-...}"`, beside v0.5.0. (c) Debug flags across all hooks: `BUVIS_HOOK_DRY_RUN` and `BUVIS_DISABLED_HOOKS` with `nag_sweep_fix`, combined, blank and with spaces. (d) `fix:` commit in a scratch repo, then `nag_sweep_fix.py` with an object `tool_response`: amend, `fix!:`, merge, two commits in one call. Then wider: (e) ordinary agent work that must pass (several `-m`, `--amend --no-edit`, `-F`, `git -C dir commit`, Monitor scripts that tail a log or poll a URL). (f) gateguard: denied, facts, retry; use a payload path outside the temporary directories. |
-| heidi (integration, db) | **armed** | No db. Changed first: (1) the `in_quotes` flag from `shell_scan.py` through `shell_records.py` to `prefer_tools.py`: nested substitutions, backticks, arithmetic, here-document bodies, `<(...)`; do the other guards still judge the same command (a push or `rm -rf` inside a double-quoted substitution)? (2) `_COARSE_TRAILER_RE` and `_takes_text` in `validate_commit_msg.py` against real `git commit --trailer` forms in a scratch repo. (3) `find_markers` and `added_markers`: Edit, MultiEdit and Write over an existing file with an unchanged unread or over-long list. (4) `hook_flags.emit` with odd targets: newline, non-text, lone surrogate, exactly 200 and 201 characters. Then wider: (5) one command, do all readers agree on where it starts and ends; compare with real `bash` using harmless stand-in names and a stub `PATH` in `$S`. (6) `dispatch.py` merge: two blocks on one call, a block beside a gateguard request, Monitor payloads with odd fields. (7) `protect_config.py` against symlinks, letter case, unreadable files. (8) gateguard state: many processes, killed lock holder, read-only directory. (9) The hooks.json command strings through `sh -c` from another cwd and a path with a space. |
-| judy (UX, browser) | **unarmed** | No browser surface: `git ls-files` has no HTML, JS or `package.json`, and there is no server. Cached Playwright browsers have nothing to open here. Deny-message usability is covered by walter. |
-| wendy (release truth) | **armed** | (1) Own the broken CI command: confirm both layers with the exact line of `.github/workflows/test.yml` on 3.10 and 3.13, then with `PYTHONPATH=hooks/tests`, and report it as one finding that blocks plan step 17. (2) The new text of PRD 00030 and the triage fixes: `git diff 6e447e5 HEAD -- CHANGELOG.md README.md rules/ skills/` against behaviour, minus the known document rows above. Check "each denial names its policy", the README table, the temporary directories, the marker languages and the skill's trigger list. (3) Each `CHANGELOG.md` `[Unreleased]` line against behaviour, HEAD beside v0.5.0: each "now denied", "no longer denied" and "accepted loss" form. (4) Breaking changes: does `[Unreleased]` say which user action is needed, and does it name losses against 0.5.0 that only the triage records name (here-documents through `su` or a group)? (5) Manifests, marketplace entry and tag agree. Never run `dev/bin/release`. |
-| peggy (performance) | **armed** | Time `dispatch.py` for each matcher with a Python loop over `subprocess.run`, HEAD beside v0.5.0 and `old`, on one Python; note `uptime`. Changed first: `_COARSE_TRAILER_RE` on large unreadable text with many `--tr` words; `_read_brackets`, which now splits the window for each marker, on files with thousands of markers; the scanner with the new `in_quotes` field on deep quoted substitutions; Monitor `ls` (40 ms, 30 ms in 0.5.0). Then layer 2 of the CI fault: how near is each timed test to its limit without coverage, on 3.10 and 3.13, and which limits are too small under coverage. Then wider: 10 KB to 1 MB inputs with many `git` words, `eval`, `sh -c`, here-documents, `find -exec`. Find a harmless input that hits the 4 s block. The `git checkout` pair scan and 64 quoted `git` words in 1 MB are known. |
-| trudy (runtime security) | **armed** | The hooks are guardrails over untrusted command and file text. Python harness on stdin piping JSON to `$S/head/hooks/dispatch.py`; payloads are data and are never executed. Changed first: (1) the double-quote exemption: does it hide a reader that does more than hand over text, and does it change the verdict of another guard inside `"$(...)"`? (2) The commit check in unreadable commands: which trailer spellings pass (other case, line breaks, `-c trailer.*`, quotes inside the name)? (3) Markers: hide a widened suppression behind an early closing bracket or an over-long list in ordinary-looking code. (4) Denial and preview text: control characters, escape sequences or secrets of the payload that reach stderr or `additionalContext`, now that previews are cut at 200 characters. Then wider: (5) regressions, forms that v0.5.0 denied and HEAD passes, beyond the known rows. (6) Which short text makes a command unreadable or cut off, and which guard then passes it. (7) Fail-open: `RecursionError`, slow regex, lone surrogates, wrong types, NUL, closed streams. (8) gateguard state: symlinked lock or state file, `session_id` path, forged marks. No real host: report `mocked`. |
+| walter (journeys) | **armed** | Multi-call journeys through `$S/v060/hooks/dispatch.py` with one `session_id`, a transcript file and `GATEGUARD_STATE_DIR=$S/gg` (`mocked`), and harmless calls in the own session (`verified`). First the gaps of the last run: (a) agent work with a pull request or commit body: `gh pr create`, `gh issue create`, `gh release create` with `"$(cat <<'EOF' ... EOF)"`, `--body-file -`, `git commit -F -`, bodies with quotes, code fences, `$`, an open quote, beside a `git push` in one call, and in a command with an array. (b) Waiting for work: loops with `kill -0`, `pgrep`, `wait`, `*.output`, `tasks/`, `gh run watch`, a server health check. Which ordinary wait is denied, and does the text lead to a step that works, also for Monitor? (c) Follow the pair "Continue without mypy.ini" plus "Present the facts, then retry" word by word, for each check that blocks beside gateguard. (d) The repaired reads: scripts with an array or function that search the two folders and write elsewhere. (e) Update journey: a session that starts on 0.5.0 state and goes on with 0.6.0, half-answered facts, expired marks. (f) Commit subjects with `$'...'`, `\t`, `\n`, emoji, non-Latin text. |
+| heidi (integration, db) | **armed** | No db. Changed first: (1) `_CutGitCalls` in `shell_records.py` with `_start_draft` and `rest_end` in `shell_scan.py`: do the words it repeats reach another guard wrongly (prefer-tools, force push, poll loops)? Try several cuts in one command, a cut in backticks inside `$(...)`, a stray `)` or backtick, a pipe or redirect behind the cut, a line continuation, exactly 10 and 11 words. (2) `_REDIRECT_TARGET` and `_TEE_ARGUMENTS` against real `bash` with a stub `PATH` in `$S`: generate targets with capitals, `//`, `/./`, `..`, nested substitutions, `~`, braces, `>&`, `<>`, a descriptor number, and compare where bash writes with the verdict. The same for the readable path (`_names_working_dir`). (3) `protect_config.py` `is_new`: broken symlink, directory, unreadable parent, relative path, other letter case. (4) `dispatch.py` merge of two blocks and a fact request, for Bash, Edit and Monitor payloads. (5) State of 0.5.0 and 0.6.0 in parallel in one state directory: many processes, one lock, prune of files of the other version. (6) `hooks.json` command strings through `sh -c` from the scratch install (`$S/cfg/plugins/cache/...`), another cwd and a path with a space. |
+| judy (UX, browser) | **unarmed** | No browser surface: `git ls-files` has no HTML, JS, TS, CSS or `package.json`, and there is no server. Deny-message usability is covered by walter. |
+| wendy (release truth) | **armed** | The published release, minus the known rows. (1) The release body, the installed copy and the manifests agree with the tag (table above): do not repeat. Judge the fact that a new install takes master without a release: effect, owner (`claude-plugins`), and whether a document says it. (2) Each line of the 0.6.0 section against behaviour, v060 beside v050, first the lines that changed since `7c24371`: Monitor calls, the config text, nested substitutions, the cut git call, the narrowed push lines, the accepted losses. (3) Losses against 0.5.0 that the notes do not name. Candidates: redirects in an unreadable command (`git log --oneline 7c24371..v0.6.0 -- hooks`), and the "Dropped" list of review 1. (4) README, `rules/` and `skills/gateguard/SKILL.md` against 0.6.0, among them the update section: does it say that a running session keeps the old version, and that a project-scope record is not updated? (5) Does the text of the breaking change tell the user what to do? Never run `dev/bin/release`. |
+| peggy (performance) | **armed** | Time `dispatch.py` with a Python loop over `subprocess.run`, v060 beside v050 and `old`, one Python, **without `-B`**, versions interleaved; read `uptime` before and after, because a loop of another project runs here. Changed first: (1) `_WORD_PART` with its nested parentheses and `_TEE_ARGUMENTS`: hostile and ordinary text of 10 KB to 1 MB with `>`, `tee`, `$(`, backticks and unclosed parentheses, on 3.10 and 3.13 too (review 1 saw 3.4 to 3.5 s for 300 KB on 3.10; the block is at 4 s). Find a plausible input that hits it. (2) `_CutGitCalls` on many `git $(a)` (343 ms against 206 in `old` at 50 KB: linear up to 1 MB?). (3) The base cost of a call: Monitor `ls` 27 to 37 ms and Bash `ls` 34 to 37 ms against 0.5.0; which import costs it? (4) The growth judge: make one scanner quadratic in a scratch copy, also for the `eval` chain and the many substitutions (not repeated since `5135187`), and check that the test fails. Then make one scanner 5 times slower but linear, and say what still catches it. |
+| trudy (runtime security) | **armed** | The hooks are guardrails over untrusted command and file text. Python harness on stdin piping JSON to `$S/v060/hooks/dispatch.py`; payloads are data and are never executed. Changed first: (1) forms that 0.5.0 denied and 0.6.0 passes, by generation, for the redirect and commit guards in unreadable commands, minus the known rows. (2) Hide a target in the two folders from `_REDIRECT_TARGET`: `>` glued to a word, a descriptor, a brace, `${x}`, a fifth nested level, an unclosed `(`, `tee` behind options, a wrapper or a path. (3) `_CutGitCalls`: which short text before the subcommand drops or replaces the cut (stray `)`, comment, redirect, keyword, `git` twice)? (4) Trailers and subjects: a boilerplate `--trailer` in an unreadable command (other case, line break, `-c trailer.*`, quotes inside the name), and `$'...'` escapes (`\x`, `\u`, `\c`, octal, NUL) that change what git gets against what the check reads. (5) `Got:` repeats a subject raw: can the text pose as another message or an instruction in what the agent sees? Then wider: (6) fail-open on `RecursionError`, slow regex, lone surrogates, wrong types, closed streams. (7) gateguard state: symlinked lock or state file, `session_id` path, forged marks. No model turn: report `mocked`, except for harmless calls that her own session shows. |
 
 ## 3. Mocking strategy
 
-- Claude Code host (model turns not probed): mock it by piping hook-event JSON to `dispatch.py` and `nag_sweep_fix.py`, with a hand-written JSONL transcript in `$S` where gateguard needs one. Anything about host dispatch, matcher selection, `timeout`, `onFailure` or how a verdict is shown is `mocked`, never `verified`.
-- GitHub Actions (cannot run the local commits): mock it with the exact workflow command through `uv` on 3.10 and 3.13. Report the four cells as `mocked`; the local command result itself is `verified`.
-- Never push to a real remote. For git journeys use a bare repo under `$S`.
-- Nothing else needs a mock.
+- Claude Code host: mock it by piping hook-event JSON to `dispatch.py` and `nag_sweep_fix.py`, with a hand-written JSONL transcript in `$S` where gateguard needs one. Anything about host dispatch, matcher selection, `timeout`, `onFailure` or how a verdict is shown is `mocked`, never `verified`, unless the lane saw it on its own Bash call in this session. Edit, Write and Monitor on a host stay `mocked`: the lanes do not have these tools.
+- GitHub Actions: no mock needed. The five jobs are green for the code of HEAD. A local run stands in only for a changed copy.
+- An update from 0.5.0: mock it with 0.5.0 state files and `v060` code, and say so.
+- Never push to a real remote. For git journeys use a bare repo under `$S`. For `gh` forms use the payload text only, never the command.
 
 ## 4. Authoring assignments
 
-- Surface: `hooks/tests/`. Runner: `bash dev/bin/release-checks`, and pytest through `uv` on 3.10 and 3.13 **in the CI form, without `PYTHONPATH`**, once both CI layers are repaired. A change to `dispatch.py` also needs the 3.9 command.
-- First candidate: the CI fault. The regression check is the CI command itself, with exit 0 on 3.10 and 3.13. A repair of collection only is not enough, see layer 2.
-- Worth a durable test: any confirmed hook bypass, false denial, crash or fail-open, as a subprocess test in the matching `test_<hook>.py`; forms across several Bash guards in `test_bash_guard_forms.py`; scanner faults in `test_shell_scan*.py` or `test_shell_read.py`; slow inputs in `test_scan_time.py`; state faults in `test_gateguard_state*.py`; dispatcher faults in `test_dispatch.py`; denial texts in `test_deny_first_line.py`; preview and flags in `test_hook_flags.py`; README claims in `test_readme.py`.
+- Surface: `hooks/tests/`. Runner: the CI form through `uv` on 3.10 and 3.13, and `bash dev/bin/release-checks`. A change to `dispatch.py` also needs the 3.9 command.
+- First candidates, if a lane finds a fault there: the gap groups that hand probes now reach. Pull request bodies in `test_prefer_tools.py`, redirect targets in `test_block_working_document_redirects.py`, cut git calls in `test_shell_git.py` and `test_shell_scan_coarse.py`.
+- Also worth a durable test: a confirmed bypass, false denial, crash or fail-open, as a subprocess test in the matching `test_<hook>.py`; forms across several Bash guards in `test_bash_guard_forms.py`; slow inputs in `test_scan_time.py` with `assert_linear`, not a limit in seconds; state faults in `test_gateguard_state*.py`; dispatcher faults in `test_dispatch.py`; denial texts in `test_deny_first_line.py`; README claims in `test_readme.py`.
 - The master authors on a branch after the lanes report. Specialists put the test in the finding's `fix` field only.
 
 ## 5. Pins and vetoes
@@ -187,5 +186,5 @@ Authorization: not asserted
 
 ## 6. Freshness stamp
 
-- Recon date: 2026-12-27
-- HEAD: 7c24371f4296f9488fb3ac54c1f1b34328e4508a
+- Recon date: 2026-12-28
+- HEAD: a1ca0c680b4fce0f4a9fa59d6b1ae20ad49a7191

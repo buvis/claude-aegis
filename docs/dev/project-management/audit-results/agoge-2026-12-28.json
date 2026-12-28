@@ -1,0 +1,27 @@
+{
+  "fixture": "claude-aegis",
+  "authorization": {"route": "none"},
+  "target_integrity": {
+    "status": "changed",
+    "violations": [
+      {
+        "phase": "recon",
+        "kind": "ref",
+        "ref": "refs/remotes/origin/renovate/configure",
+        "before": null,
+        "after": "010cc4b6b23875902c403b7af194d166847a1f5e",
+        "commit": {"author": "renovate[bot]", "committer": "GitHub", "date": "2026-12-27T20:11:07Z", "subject": "Add renovate.json"},
+        "reflog": "pull: storing head",
+        "restore": "git update-ref -d refs/remotes/origin/renovate/configure 010cc4b6b23875902c403b7af194d166847a1f5e"
+      }
+    ],
+    "touched": []
+  },
+  "findings": [
+    {"domain": "ux", "severity": "LOW", "status": "verified", "lanes": ["walter"], "paths": ["hooks/block_suppression_markers.py", "hooks/_common.py", "rules/coding-style.md", "README.md"], "symbols": ["main"], "title": "A throwaway script with a lint marker in a scratchpad or docs/dev/tmp is denied, and the agent must send the whole file again"},
+    {"domain": "integration", "severity": "LOW", "status": "verified", "lanes": ["heidi"], "paths": ["hooks/block_working_document_redirects.py"], "symbols": ["_verdict"], "title": "In a command with an array or function, a write into the working-document folders passes when the quote closes before the last slash"},
+    {"domain": "release", "severity": "LOW", "status": "verified", "lanes": ["wendy"], "paths": ["CHANGELOG.md", "hooks/gateguard_fact_force.py", "skills/gateguard/SKILL.md"], "symbols": ["SQL_CLIENTS"], "title": "Destructive SQL given to clients outside the list of seven no longer asks for facts, and the release notes do not name the loss"},
+    {"domain": "release", "severity": "LOW", "status": "mocked", "lanes": ["wendy"], "paths": ["README.md"], "title": "Between two releases a new installation gets unreleased master code under the last version number, and the update command says it is up to date"},
+    {"domain": "performance", "severity": "LOW", "status": "verified", "lanes": ["peggy"], "paths": ["hooks/tests/test_scan_time.py", "hooks/block_working_document_redirects.py"], "symbols": ["_REDIRECT_TARGET", "_TEE_ARGUMENTS"], "title": "A quadratic slowdown can return to the redirect guard and all tests stay green"}
+  ]
+}
