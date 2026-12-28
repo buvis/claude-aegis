@@ -124,6 +124,19 @@ def padded_commands(chars: int) -> "list[tuple[str, str, Optional[str]]]":
     ]
 
 
+def folder_commands(chars: int) -> "list[tuple[str, str, Optional[str]]]":
+    """Return (name, command, None) for texts that the redirect check searches.
+
+    It searches the text of a command only if the command cannot be read exactly
+    (here for its array) and names a working-document folder. At half the size of
+    the other texts, a quadratic search fails in all rows and takes minutes less.
+    """
+    return [
+        (f"folder, then {u!r}", "a=(1); rg x docs/dev/tmp/; " + fill(u, chars // 2), None)
+        for u in (">", "> $(a (b) ", "tee ", "tee $(a) ")
+    ]
+
+
 def characters_read(name: str, command: str) -> int:
     """Return the length of the command and of its many payloads, if it has them.
 
@@ -206,6 +219,9 @@ class TestLargeCommandsFinish(unittest.TestCase):
 
     def test_judges_a_call_hidden_in_large_padding(self) -> None:
         self.check_rows(padded_commands)
+
+    def test_redirect_search_of_a_text_that_names_a_folder_is_linear(self) -> None:
+        self.check_rows(folder_commands)
 
 
 if __name__ == "__main__":
