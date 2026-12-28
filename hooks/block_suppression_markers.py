@@ -7,11 +7,18 @@ Exit 0 = allow, Exit 2 = block."""
 
 from __future__ import annotations
 
+import posixpath
 import re
 import sys
 from collections import Counter
 
-from _common import WORKING_DOC_EXTENSIONS, allow, capture_main, read_input
+from _common import (
+    THROWAWAY_DIR_SEGMENTS,
+    WORKING_DOC_EXTENSIONS,
+    allow,
+    capture_main,
+    read_input,
+)
 from lib.hook_flags import emit, is_disabled
 
 _HOOK_ID = "block_suppression_markers"
@@ -266,6 +273,14 @@ def added_markers(old_text: str, new_text: str) -> list[tuple[str, int]]:
     return added
 
 
+def _is_exempt_path(path: str) -> bool:
+    """True for a document, and for a throwaway file after `..` is resolved."""
+    place = "/" + posixpath.normpath(path.replace("\\", "/"))
+    return path.lower().endswith(WORKING_DOC_EXTENSIONS) or any(
+        segment in place for segment in THROWAWAY_DIR_SEGMENTS
+    )
+
+
 def _build_report(additions: list[tuple[str, int, str]]) -> str:
     lines = [
         "Fix the cause of the warning and remove the marker, then retry.",
@@ -290,7 +305,7 @@ def main() -> None:
     target = inp.get("file_path", "") if isinstance(inp, dict) else ""
     ctx = {"tool": tool, "target": target}
 
-    if isinstance(target, str) and target and target.lower().endswith(WORKING_DOC_EXTENSIONS):
+    if isinstance(target, str) and target and _is_exempt_path(target):
         emit("allow", "", hook_id=_HOOK_ID, ctx=ctx)
 
     additions: list[tuple[str, int, str]] = []

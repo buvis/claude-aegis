@@ -268,6 +268,57 @@ class TestWorkingDocExemption(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
 
 
+class TestThrowawayFiles(unittest.TestCase):
+    """No linter reads a session scratchpad or docs/dev/tmp/, so a marker is harmless."""
+
+    def exit_codes(self, path: str) -> set[int]:
+        old, new = "x = 1", "x = 1  " + marker(" noqa")
+        change = {"old_string": old, "new_string": new}
+        inputs = {
+            "Edit": change,
+            "MultiEdit": {"edits": [change]},
+            "Write": {"content": new},
+        }
+        return {
+            block_suppression_markers.run(
+                {"tool_name": tool, "tool_input": {"file_path": path, **fields}}
+            )[0]
+            for tool, fields in inputs.items()
+        }
+
+    def test_allows_a_marker_in_a_throwaway_folder(self) -> None:
+        for path in (
+            "/private/tmp/claude-501/s/1/scratchpad/probe.py",
+            "/repo/docs/dev/tmp/probe.py",
+            "/repo/docs/dev/tmp/deep/er/probe.ts",
+            "docs/dev/tmp/probe.py",
+            "/repo/src/../docs/dev/tmp/probe.py",
+            "C:\\repo\\docs\\dev\\tmp\\probe.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.exit_codes(path), {0})
+
+    def test_blocks_a_marker_in_a_file_that_is_only_near_or_named_like_one(self) -> None:
+        for path in (
+            "/repo/docs/dev/tmp/../../../src/a.py",
+            "/s/scratchpad/../repo/a.py",
+            "/repo/docs/dev/tmpfile.py",
+            "/repo/my-scratchpad/a.py",
+            "/repo/scratchpad.py",
+            "/repo/docs/dev/project-management/spikes/a.py",
+            "/repo/tmp/a.py",
+            "/tmp/clone/src/a.py",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.exit_codes(path), {2})
+
+    def test_gateguard_skips_the_same_folders(self) -> None:
+        self.assertLessEqual(
+            set(_common.THROWAWAY_DIR_SEGMENTS),
+            set(gateguard_fact_force._WORKING_DOC_DIR_SEGMENTS),
+        )
+
+
 def subprocess_result(payload: dict | str | None) -> tuple[int, str, str]:
     if payload is None:
         stdin = ""

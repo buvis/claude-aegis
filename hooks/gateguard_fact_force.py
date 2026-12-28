@@ -45,8 +45,8 @@ try:
 except ImportError:  # Windows: no lock
     fcntl = None
 
+from _common import THROWAWAY_DIR_SEGMENTS, capture_main, read_input
 from _common import WORKING_DOC_EXTENSIONS as _WORKING_DOC_EXTENSIONS
-from _common import capture_main, read_input
 from block_force_push import is_forced_push
 from shell_parse import (
     SHELL_NAMES,
@@ -401,8 +401,8 @@ CLAUDE_SETTINGS_PATH = re.compile(r"(^|/)\.claude/settings(?:\.[^/]+)?\.json$")
 # by definition; gating them produced consecutive-deny retry storms (14x Write
 # in one observed session) with zero investigative signal.
 _WORKING_DOC_DIR_SEGMENTS = (
+    *THROWAWAY_DIR_SEGMENTS,
     "/docs/dev/project-management/",
-    "/docs/dev/tmp/",
     "/.claude/plans/",
     "/.claude/projects/",
     "/.claude/scratch/",
@@ -411,7 +411,6 @@ _WORKING_DOC_DIR_SEGMENTS = (
     "/prds/backlog/",
     "/prds/wip/",
     "/prds/done/",
-    "/scratchpad/",
 )
 
 _TEMP_ROOTS = ("/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/")

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **block-suppression-markers**: a lint-suppression marker in a throwaway file below a `docs/dev/tmp/` or `scratchpad/` folder is no longer blocked. Other temporary folders are still checked.
+
 ## [0.6.0] - 2026-12-27
 
 ### Changed

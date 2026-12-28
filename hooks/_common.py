@@ -17,6 +17,8 @@ from collections.abc import Callable
 from typing import Any, NoReturn
 
 WORKING_DOC_EXTENSIONS = (".md", ".markdown", ".txt", ".rst")
+# Folders of files that are thrown away: no linter reads them, no code uses them.
+THROWAWAY_DIR_SEGMENTS = ("/docs/dev/tmp/", "/scratchpad/")
 
 
 def read_input() -> dict[str, Any]:

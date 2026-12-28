@@ -8,6 +8,8 @@ NEVER silence warnings with suppression markers. Fix the root cause.
 
 The hook blocks any Edit/Write/MultiEdit on a code file that newly adds a suppression marker, or widens one to cover more codes. It recognises common forms across Rust, Python (lint, type-checker, and security suppressions), JavaScript, TypeScript, CSS (Biome and ESLint comments), Java, Kotlin, Go, and C/C++. The canonical, version-tracked list of detected patterns lives in `hooks/block_suppression_markers.py` (see `SUPPRESSION_PATTERNS`). Add new languages there, not here.
 
+A throwaway file below a `docs/dev/tmp/` or `scratchpad/` folder is not checked. Before you copy such a file into the code base, remove its markers: the hook does not see a copy.
+
 If you discover pre-existing suppression markers, surface them and push for action. Do not extend them silently.
 
 ## Linter Configs section
