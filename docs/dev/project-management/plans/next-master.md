@@ -194,9 +194,17 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Quadratic on purpose: all 18 rows of the three changed tests fail on 3.10 and 3.13, and the other 54 rows that read a scanner fail on 3.13. The lowest growth is 2.12 (limit 2), in a whole-call row, because the start of Python hides a part of the growth there.
    Not repeated with the new judge: the mutants of the `eval` chain and of the many substitutions (step 19). Their limit is still 2.
    No independent review read `5135187`. It changes tests only.
->>> 23. Run /run-agoge on aegis
+23. Run /run-agoge on aegis DONE 2026-12-28.
    The release script recommends this run after each release. A run before step 8 would report the open findings of intake 00023 again.
-24. Split gateguard_fact_force.py if it is over 800 lines
+   Result: 0.6.0 holds. 5 findings, all low. Report with the decisions: `audit-results/agoge-2026-12-28.md`.
+   Repaired: a lint marker in a throwaway file below `docs/dev/tmp/` or `scratchpad/` passes now (`0ffb831`), and the search of the redirect guard has timed tests (`f37bb2f`).
+   Dropped: a quote that closes before the last slash of a guarded folder, SQL clients outside the list of seven, and installations from master between two releases. No PRD was needed.
+   Not run: the security lane (trudy). The profile says `Authorization: not asserted`, and the run got no `--authorized <source>`. Its last run was on 2026-12-27.
+   The target check failed once, during recon: a bulk `git pull` added the ref `origin/renovate/configure` (pull request #2 of Renovate). The run then started again on a new snapshot, which stayed unchanged.
+   Closes a gap of step 22: the mutants of the `eval` chain and of the many substitutions fail with the new judge too (3.77 and 3.59 times, limit 2, Python 3.15).
+   Checked at `f37bb2f`: the exact pytest command gives 1494 passed on 3.10 and on 3.13, `dev/bin/release-checks` is green, and both commands of the job `python-3-9` pass with a local 3.9.
+   Not pushed and not released, by instruction of the owner: an autoclaude loop runs in claude-checkup, and a new plugin version stops it. The commits go out with the next push.
+>>> 24. Split gateguard_fact_force.py if it is over 800 lines
    Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
    Do: run `wc -l hooks/gateguard_fact_force.py`. Over 800: write a PRD for the split. At 800 or below: finish this step with the number.
    Order: PRD 00026 deletes the old parser of this file, and PRD 00023 adds to it, so a number from before the batch decides nothing.
