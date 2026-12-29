@@ -1,6 +1,6 @@
 """Hook flag helpers: dry-run preview and per-hook disable switches.
 
-Stdlib only. Python 3.10+. Safe to import from any PreToolUse hook script
+Stdlib only. Python 3.11+. Safe to import from any PreToolUse hook script
 shipped by this plugin.
 """
 

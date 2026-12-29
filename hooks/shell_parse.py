@@ -1,5 +1,5 @@
 """Canonical shell-command parsing: quoting, tokenizing, segmentation, and
-command-word resolution. Stdlib only, Python 3.10+. Same-directory import,
+command-word resolution. Stdlib only, Python 3.11+. Same-directory import,
 like _common.py: `from shell_parse import ...`.
 
 Two readers exist on purpose. shlex keeps an unspaced separator glued to its
