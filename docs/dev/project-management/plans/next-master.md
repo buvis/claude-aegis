@@ -215,3 +215,5 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
 26. Verify CI for the step 23 push DONE 2026-12-30.
    The audit commits and merge `baaff2a` reached `origin/master` at `2d3133d`.
    GitHub test run 52796488975 passed in all seven jobs on 2026-12-30.
+27. Verify the Python 3.11+ CI matrix (waiting for test run 52797571643)
+    Wait check: `test "$(gh run view 52797571643 --repo buvis/claude-aegis --json conclusion --jq .conclusion)" = success`
