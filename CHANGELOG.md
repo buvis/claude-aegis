@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **python**: set Python 3.11 as the minimum supported version.
+
 ### Fixed
 
 - **block-suppression-markers**: a lint-suppression marker in a throwaway file below a `docs/dev/tmp/` or `scratchpad/` folder is no longer blocked. Other temporary folders are still checked.
