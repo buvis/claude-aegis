@@ -212,6 +212,6 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
    When the issue is closed: in `.github/workflows/test.yml`, change `macos-26-intel` to `macos-latest` and delete the comment above that line. Commit type: `ops(ci)`.
    Then the full `test` workflow must pass in all six cells (Python 3.11, 3.13 and 3.15 on Ubuntu and macOS). If a macOS cell gets no runner again, revert that commit.
-26. Verify CI for the step 23 push (waiting for test run 52796488975)
-   Wait check: `test "$(gh run view 52796488975 --repo buvis/claude-aegis --json conclusion --jq .conclusion)" = success`
+26. Verify CI for the step 23 push DONE 2026-12-30.
    The audit commits and merge `baaff2a` reached `origin/master` at `2d3133d`.
+   GitHub test run 52796488975 passed in all seven jobs on 2026-12-30.
