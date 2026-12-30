@@ -20,9 +20,6 @@ to another command (`gh pr create --body "$(...)"`), and no tool does that.
 Policy: see this plugin's rules/tools.md.
 """
 
-# Keeps the `X | None` annotations below out of the runtime: the stock macOS
-# `python3` is 3.9, where they raise TypeError at import. The tested floor
-# stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
 from __future__ import annotations
 
 import re

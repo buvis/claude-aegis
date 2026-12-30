@@ -132,7 +132,6 @@ def _run(
 
 class TestLoopVariableChangesNoVerdict(unittest.TestCase):
     def _temp_state_dir(self) -> str:
-        # Not `enterContext`: it needs Python 3.11, and the floor is 3.10.
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         return tmp.name

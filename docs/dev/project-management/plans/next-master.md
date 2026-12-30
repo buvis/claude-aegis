@@ -204,16 +204,14 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Closes a gap of step 22: the mutants of the `eval` chain and of the many substitutions fail with the new judge too (3.77 and 3.59 times, limit 2, Python 3.15).
    Checked at `f37bb2f`: the exact pytest command gives 1494 passed on 3.10 and on 3.13, `dev/bin/release-checks` is green, and both commands of the job `python-3-9` pass with a local 3.9.
    Not pushed and not released, by instruction of the owner: an autoclaude loop runs in claude-checkup, and a new plugin version stops it. The commits go out with the next push.
->>> 24. Split gateguard_fact_force.py if it is over 800 lines
-   Why: the file has 993 lines (measured 2026-12-26 at `c45b469`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
-   Do: run `wc -l hooks/gateguard_fact_force.py`. Over 800: write a PRD for the split. At 800 or below: finish this step with the number.
-   Order: PRD 00026 deletes the old parser of this file, and PRD 00023 adds to it, so a number from before the batch decides nothing.
+>>> 24. Write a PRD to split gateguard_fact_force.py
+   Why: the file has 1,022 lines (measured 2026-12-30 at `2d3133d`), and the limit is 800. The triage of the second batch left the split open (`reviews/202612141530-triage.md`, PRD 00010), and only the project capsule recorded it.
 25. Go back to `macos-latest` in the test workflow (waiting for GitHub: runner-images issue 15291)
    Wait check: `gh issue view 15291 --repo actions/runner-images --json state --jq .state | grep -q CLOSED`
    Since 2026-12-24 (`04b50b1`) the macOS cells run on `macos-26-intel`, because GitHub gives an arm64 macOS job no machine in most runs. Record: step 2, last check.
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
    When the issue is closed: in `.github/workflows/test.yml`, change `macos-26-intel` to `macos-latest` and delete the comment above that line. Commit type: `ops(ci)`.
-   Then one `test` run must be green in all four cells. If a macOS cell gets no runner again, revert that commit.
-26. Push step 23 and check CI (waiting for owner to lift the push restriction)
-   Wait check: ask: Confirm that master may be pushed. This step does not publish a release.
-   Push the audit commits and the local merge to origin/master. Verify CI on the pushed commit.
+   Then the full `test` workflow must pass in all six cells (Python 3.11, 3.13 and 3.15 on Ubuntu and macOS). If a macOS cell gets no runner again, revert that commit.
+26. Verify CI for the step 23 push (waiting for test run 52796488975)
+   Wait check: `test "$(gh run view 52796488975 --repo buvis/claude-aegis --json conclusion --jq .conclusion)" = success`
+   The audit commits and merge `baaff2a` reached `origin/master` at `2d3133d`.

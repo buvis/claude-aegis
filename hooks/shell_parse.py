@@ -9,9 +9,6 @@ neighbours at token level (`a&&b` is one token), so token-level
 hide a command: it returns one record per command and falls back to a coarse
 reading for text it cannot parse."""
 
-# Keeps the `X | None` annotations below out of the runtime: the stock macOS
-# `python3` is 3.9, where they raise TypeError at import. The tested floor
-# stays 3.10 (see `_common.py`); a hook must only not crash on 3.9.
 from __future__ import annotations
 
 import functools

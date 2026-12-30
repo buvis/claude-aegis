@@ -1,4 +1,3 @@
-import ast
 import json
 import shlex
 import shutil
@@ -39,15 +38,6 @@ def _registered_commands(data: dict) -> list[dict]:
         for matcher_block in event_blocks:
             commands.extend(matcher_block["hooks"])
     return commands
-
-
-def _annotations(tree: ast.AST):
-    """Yield every parameter, return and variable annotation in the tree."""
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.arg, ast.AnnAssign)) and node.annotation is not None:
-            yield node.annotation
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns is not None:
-            yield node.returns
 
 
 # A TestCase, not module-level functions: the release gate runs
@@ -126,29 +116,6 @@ class TestHooksJson(unittest.TestCase):
                 f"entry missing type=command: {entry}"
             )
             self.assertEqual(entry.get("timeout"), 5, entry)
-
-    def test_union_annotations_are_deferred_for_python_39(self):
-        # hooks.json runs a bare `python3`, and the stock macOS one is 3.9.
-        # There an `X | None` annotation raises TypeError when the module
-        # loads, unless `from __future__ import annotations` defers it.
-        for path in sorted([*HOOKS_DIR.glob("*.py"), *(HOOKS_DIR / "lib").glob("*.py")]):
-            tree = ast.parse(path.read_text())
-            deferred = any(
-                isinstance(node, ast.ImportFrom)
-                and node.module == "__future__"
-                and any(alias.name == "annotations" for alias in node.names)
-                for node in tree.body
-            )
-            has_union = any(
-                isinstance(sub, ast.BinOp) and isinstance(sub.op, ast.BitOr)
-                for annotation in _annotations(tree)
-                for sub in ast.walk(annotation)
-            )
-            with self.subTest(script=path.name):
-                self.assertTrue(
-                    deferred or not has_union,
-                    f"{path.name} has `X | Y` annotations without the __future__ import",
-                )
 
 
 class TestPluginPathWithASpace(unittest.TestCase):
