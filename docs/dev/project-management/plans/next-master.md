@@ -214,3 +214,6 @@ Follow-ups of the backlog review of 2026-12-10. Report: `docs/dev/project-manage
    Check: `gh issue view 15291 --repo actions/runner-images --json state,closedAt`. The state was `OPEN` on 2026-12-24.
    When the issue is closed: in `.github/workflows/test.yml`, change `macos-26-intel` to `macos-latest` and delete the comment above that line. Commit type: `ops(ci)`.
    Then one `test` run must be green in all four cells. If a macOS cell gets no runner again, revert that commit.
+26. Push step 23 and check CI (waiting for owner to lift the push restriction)
+   Wait check: ask: Confirm that master may be pushed. This step does not publish a release.
+   Push the audit commits and the local merge to origin/master. Verify CI on the pushed commit.
